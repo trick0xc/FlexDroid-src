@@ -2,18 +2,44 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Signature-level permission guarding the Xposed module-status broadcasts -->
+    <permission
+        android:name="app.djzrevamp.wa.permission.MODULE_STATUS"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="app.djzrevamp.wa.permission.MODULE_STATUS" />
+
+    <!-- Loader detection: Magisk, KernelSU, APatch (and variants) -->
+    <queries>
+        <package android:name="com.topjohnwu.magisk" />
+        <package android:name="io.github.huskydg.magisk" />
+        <package android:name="io.github.vvb2060.magisk" />
+        <package android:name="me.weishu.kernelsu" />
+        <package android:name="com.rifsxd.ksunext" />
+        <package android:name="me.bmax.apatch" />
+        <package android:name="me.garfieldhan.apatch.next" />
+    </queries>
+
     <application
-        android:name=".WaRevampApp"
+        android:name=".app.WaRevampApp"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.WaRevamp"
         tools:targetApi="34">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".app.ui.main.MainActivity"
             android:exported="true"
             android:theme="@style/Theme.WaRevamp">
             <intent-filter>
@@ -21,5 +47,44 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".features.themes.app.ThemeMediaActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Exposed to WhatsApp side so it can read pinned-bubble metadata -->
+        <provider
+            android:name=".app.data.pins.BubblePinsProvider"
+            android:authorities="${applicationId}.pins"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <!-- FileProvider for sharing crash / feature reports -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.reports"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/report_paths" />
+        </provider>
+
+        <!-- libXposed service provider -->
+        <provider
+            android:name="io.github.libxposed.service.XposedProvider"
+            android:authorities="${applicationId}.XposedService"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <uses-library
+            android:name="androidx.window.extensions"
+            android:required="false" />
+        <uses-library
+            android:name="androidx.window.sidecar"
+            android:required="false" />
     </application>
 </manifest>

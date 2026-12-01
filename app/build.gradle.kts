@@ -7,14 +7,14 @@ plugins {
 }
 
 android {
-    namespace = "app.warevamp"
+    namespace = "app.djzrevamp.wa"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.warevamp"
-        minSdk = 26
+        applicationId = "app.djzrevamp.wa"
+        minSdk = 28
         targetSdk = 35
-        versionCode = 50 // 0.5
+        versionCode = 5
         versionName = "0.5-alpha"
 
         vectorDrawables.useSupportLibrary = true
@@ -97,6 +97,15 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
 
-    // DexKit — runtime dex inspection (matches libdexkit.so in original APK)
-    implementation(libs.dexkit)
+    // --- Features from original WaRevamp APK ---
+    // libXposed service: supplies the XposedProvider class declared in the manifest
+    implementation(libs.libxposed.service)
+    // libXposed api: only reached from hook classes loaded inside the WA process
+    compileOnly(libs.libxposed.api)
+
+    // Libs the original APK bundled but not yet exercised by the port.
+    // Re-enable as the port lands:
+    //   implementation(libs.dexkit)        // runtime DEX inspection
+    //   implementation(libs.material.kolor) // Material You color scheme
+    //   implementation(libs.libsu.core)     // root helpers
 }

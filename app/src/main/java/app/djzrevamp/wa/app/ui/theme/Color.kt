@@ -1,4 +1,4 @@
-package app.warevamp.ui.theme
+package app.djzrevamp.wa.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

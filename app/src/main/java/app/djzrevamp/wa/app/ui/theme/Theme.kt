@@ -1,4 +1,4 @@
-package app.warevamp.ui.theme
+package app.djzrevamp.wa.app.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme

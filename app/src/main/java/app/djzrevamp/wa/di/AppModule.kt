@@ -1,4 +1,4 @@
-package app.warevamp.di
+package app.djzrevamp.wa.di
 
 import dagger.Module
 import dagger.hilt.InstallIn

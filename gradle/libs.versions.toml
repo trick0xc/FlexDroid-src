@@ -3,7 +3,6 @@
 agp = "8.7.3"
 kotlin = "2.1.0"
 ksp = "2.1.0-1.0.29"
-compose-compiler = "1.5.15"
 
 # AndroidX core
 activity = "1.9.3"
@@ -12,9 +11,8 @@ core-ktx = "1.15.0"
 lifecycle = "2.8.7"
 navigation = "2.8.4"
 material = "1.12.0"
-constraintlayout = "2.2.0"
 
-# Compose BOM (keeps compose-ui/foundation/material3 in sync)
+# Compose BOM
 compose-bom = "2024.12.01"
 
 # DI
@@ -24,8 +22,12 @@ hilt-navigation-compose = "1.2.0"
 # Coroutines
 coroutines = "1.9.0"
 
-# DexKit (used by the original APK)
-dexkit = "2.0.3"
+# Features used by original WaRevamp
+dexkit = "2.0.1"
+libxposed-api = "102.0.0"
+libxposed-service = "102.0.0"
+material-kolor = "2.1.1"
+libsu = "6.0.0"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity" }
@@ -59,8 +61,18 @@ hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-com
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 
-# DexKit — runtime DEX inspection, present in original APK as libdexkit.so
-dexkit = { group = "org.luckypray", name = "dexkit-android", version.ref = "dexkit" }
+# DexKit — runtime DEX inspection
+dexkit = { group = "org.luckypray", name = "dexkit", version.ref = "dexkit" }
+
+# libXposed — Xposed API + service client (module uses XposedProvider + ModuleService)
+libxposed-api = { group = "io.github.libxposed", name = "api", version.ref = "libxposed-api" }
+libxposed-service = { group = "io.github.libxposed", name = "service", version.ref = "libxposed-service" }
+
+# Material You dynamic color generator
+material-kolor = { group = "com.materialkolor", name = "material-kolor", version.ref = "material-kolor" }
+
+# libsu — topjohnwu root helper (via jitpack)
+libsu-core = { group = "com.github.topjohnwu.libsu", name = "core", version.ref = "libsu" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

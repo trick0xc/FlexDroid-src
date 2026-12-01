@@ -1,11 +1,11 @@
-package app.warevamp
+package app.djzrevamp.wa.app.ui.main
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import app.warevamp.ui.nav.AppNavHost
-import app.warevamp.ui.theme.WaRevampTheme
+import app.djzrevamp.wa.app.ui.nav.AppNavHost
+import app.djzrevamp.wa.app.ui.theme.WaRevampTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint

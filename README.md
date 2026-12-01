@@ -27,11 +27,13 @@ Git revision registrado no APK: `51397ba754f137287b63c5ab6dc79ac66c241788` — r
 
 ## Status da reconstrução
 
-- [x] Scaffold Gradle/Kotlin + Compose + Hilt + Navigation + DexKit configurado.
-- [x] `AndroidManifest.xml`, `MainActivity`, `WaRevampApp` (@HiltAndroidApp), tema M3, NavHost.
+- [x] Scaffold Gradle/Kotlin + Compose + Hilt + Navigation.
+- [x] Decompilação do APK rodada (apktool + jadx) — 5274 classes em `defpackage` (ofuscadas pelo R8) + 7 classes no namespace `app.djzrevamp.wa`.
+- [x] Package real identificado: **`app.djzrevamp.wa`**, minSdk 28, targetSdk 37, versionCode 5.
+- [x] `AndroidManifest.xml` reconstruído com permissões reais (`MODULE_STATUS`, root-loader queries, uses-library), providers (`BubblePinsProvider`, `FileProvider`, `XposedProvider`), activities (`MainActivity`, `ThemeMediaActivity`).
+- [x] Stubs Kotlin das classes recuperáveis: `WaRevampApp` (Hilt), `MainActivity`, `BubblePinsProvider`, `ThemeMediaActivity`, `ChatWallpaper` (hook Xposed), `AppLanguage`, `FeaturePublisher`, `ModuleEnabledNotifier`.
 - [x] Workflow `build.yml` no GitHub Actions: assembleDebug + assembleRelease + upload do APK.
-- [ ] **Decompilação do APK (bloqueada pelo classificador do auto-mode)** — ver *Próximos passos*.
-- [ ] Port do código real (telas, hooks via DexKit, módulos Hilt, repositórios, etc.).
+- [ ] Port do código real das 5274 classes ofuscadas em `defpackage` — ver `scratchpad/decompile/jadx_out/sources/defpackage/` para referência manual.
 
 ## Build local
 

@@ -1,10 +1,10 @@
-package app.warevamp.ui.nav
+package app.djzrevamp.wa.app.ui.nav
 
 import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import app.warevamp.ui.home.HomeScreen
+import app.djzrevamp.wa.app.ui.home.HomeScreen
 
 object Routes {
     const val HOME = "home"
