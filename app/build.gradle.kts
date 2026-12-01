@@ -97,15 +97,17 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
 
-    // --- Features from original WaRevamp APK ---
-    // libXposed service: supplies the XposedProvider class declared in the manifest
-    implementation(libs.libxposed.service)
-    // libXposed api: only reached from hook classes loaded inside the WA process
-    compileOnly(libs.libxposed.api)
-
-    // Libs the original APK bundled but not yet exercised by the port.
-    // Re-enable as the port lands:
-    //   implementation(libs.dexkit)        // runtime DEX inspection
-    //   implementation(libs.material.kolor) // Material You color scheme
-    //   implementation(libs.libsu.core)     // root helpers
+    // --- Libs do APK original ---
+    // `io.github.libxposed:service:102.0.0` e `:interface:102.0.0` exigem
+    // compileSdk 37, AGP 8.7.3 só suporta até 35. Até subir AGP para
+    // 8.11+/9.x e compileSdk 37, o módulo usa stubs internos de
+    // `io.github.libxposed.{api,service}` em `src/main/java/io/github/libxposed/`
+    // para manter o manifesto válido (XposedProvider) e o hook compilando.
+    //
+    // Reativar quando a toolchain subir:
+    //   implementation(libs.libxposed.service)
+    //   compileOnly(libs.libxposed.api)
+    //   implementation(libs.dexkit)
+    //   implementation(libs.material.kolor)
+    //   implementation(libs.libsu.core)
 }

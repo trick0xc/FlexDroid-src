@@ -15,7 +15,7 @@ import io.github.libxposed.api.XposedInterface.Hooker
  */
 object ChatWallpaper {
 
-    val picker: Hooker = Hooker { /* no-op until the field swap is ported */ }
+    val picker: Hooker = Hooker { _ -> null /* no-op until the field swap is ported */ }
 
     /** Reflectively find a non-static field of [owner] that holds a value equal to [current]. */
     fun findField(owner: Any, current: Any?): java.lang.reflect.Field? {
