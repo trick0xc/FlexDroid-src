@@ -92,6 +92,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
 
+    // DataStore (persisted feature toggles)
+    implementation(libs.androidx.datastore.preferences)
+
     // DI
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)

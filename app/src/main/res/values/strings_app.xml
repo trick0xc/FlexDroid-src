@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UI-level strings added by the Kotlin rewrite. -->
+<resources>
+    <string name="module_enabled">Module enabled</string>
+    <string name="module_disabled">Module disabled</string>
+    <string name="module_unavailable">LSPosed service not reachable</string>
+    <string name="module_enabled_count">%1$d features turned on</string>
+    <string name="root_loaders_detected">Detected root loader</string>
+    <string name="apps_show_all">Show all apps</string>
+    <string name="apps_module_off_cta">Open LSPosed</string>
+    <string name="about_version_label">Version</string>
+    <string name="about_source_label">Source</string>
+    <string name="about_source_value">https://github.com/dhg0x/wa</string>
+</resources>
