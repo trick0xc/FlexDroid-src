@@ -1,16 +1,24 @@
-*.iml
+# Gradle
 .gradle/
-local.properties
-.idea/
 build/
-captures/
-.externalNativeBuild/
-.cxx/
-*.apk
-*.aab
-*.ap_
-*.dex
+local.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Kotlin
+*.class
+
+# Secrets
 *.keystore
 *.jks
 keystore.properties
-.DS_Store
+
+# Captures
+captures/

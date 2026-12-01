@@ -44,7 +44,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: WaRevamp-debug-${{ github.sha }}
+          name: WAplusXposed-debug-${{ github.sha }}
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -53,7 +53,7 @@ jobs:
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: WaRevamp-release-${{ github.sha }}
+          name: WAplusXposed-release-${{ github.sha }}
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
           retention-days: 30

@@ -2,20 +2,22 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.hilt)
 }
 
 android {
-    namespace = "app.djzrevamp.wa"
+    namespace = "com.waplus.xposed"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.djzrevamp.wa"
+        applicationId = "com.waplus.xposed"
         minSdk = 28
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5-alpha"
+        versionCode = 1
+        versionName = "1.0"
+
+        ndk {
+            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a"))
+        }
 
         vectorDrawables.useSupportLibrary = true
     }
@@ -92,25 +94,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
 
-    // DataStore (persisted feature toggles)
-    implementation(libs.androidx.datastore.preferences)
-
-    // DI
-    implementation(libs.hilt.android)
-    implementation(libs.hilt.navigation.compose)
-    ksp(libs.hilt.compiler)
-
-    // --- Libs do APK original ---
-    // `io.github.libxposed:service:102.0.0` e `:interface:102.0.0` exigem
-    // compileSdk 37, AGP 8.7.3 só suporta até 35. Até subir AGP para
-    // 8.11+/9.x e compileSdk 37, o módulo usa stubs internos de
-    // `io.github.libxposed.{api,service}` em `src/main/java/io/github/libxposed/`
-    // para manter o manifesto válido (XposedProvider) e o hook compilando.
-    //
-    // Reativar quando a toolchain subir:
-    //   implementation(libs.libxposed.service)
-    //   compileOnly(libs.libxposed.api)
-    //   implementation(libs.dexkit)
-    //   implementation(libs.material.kolor)
-    //   implementation(libs.libsu.core)
+    // Xposed API (classic, provided at runtime by LSPosed/Xposed framework)
+    compileOnly(files("libs/api-82.jar"))
 }
