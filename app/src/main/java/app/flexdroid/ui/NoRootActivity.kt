@@ -32,6 +32,9 @@ class NoRootActivity : AppCompatActivity() {
     private lateinit var steps: List<MaterialButton>
     private var target: String? = null
     private var ready: List<File> = emptyList()
+    /** The chosen app is already a repackaged one: the new copy installs over it, data kept. */
+    private var over = false
+    private lateinit var owned: LinearLayout
 
     private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val chosen = result.data?.getStringExtra(Extras.PACKAGE)
@@ -46,7 +49,10 @@ class NoRootActivity : AppCompatActivity() {
                     val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                     if (ask != null) runCatching { startActivity(ask) }
                 }
-                PackageInstaller.STATUS_SUCCESS -> say(getString(R.string.noroot_installed))
+                PackageInstaller.STATUS_SUCCESS -> {
+                    say(getString(R.string.noroot_installed))
+                    listOwned()
+                }
                 else -> say(
                     getString(R.string.noroot_install_failed, status) + " " +
                         intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
@@ -90,6 +96,9 @@ class NoRootActivity : AppCompatActivity() {
             button(R.string.noroot_step_remove) { remove() },
             button(R.string.noroot_step_install) { install() }
         )
+        owned = LinearLayout(this)
+        owned.orientation = LinearLayout.VERTICAL
+        page.addView(owned)
         log = TextView(this)
         log.textSize = 12f
         log.typeface = android.graphics.Typeface.MONOSPACE
@@ -108,8 +117,39 @@ class NoRootActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    override fun onResume() {
+        super.onResume()
+        listOwned()
+    }
+
+    /** The apps already repackaged, and whether the FlexDroid inside them is this one. */
+    private fun listOwned() {
+        val context = applicationContext
+        Bg.run({ Repacker.installed(context) }) { result ->
+            if (isDestroyed) return@run
+            owned.removeAllViews()
+            val apps = result.getOrDefault(emptyList())
+            if (apps.isEmpty()) return@run
+            val head = TextView(this)
+            head.setText(R.string.noroot_owned)
+            head.textSize = 13f
+            head.setTextColor(getColor(R.color.accent))
+            head.setPadding(0, dp(18), 0, dp(4))
+            owned.addView(head)
+            apps.forEach { app ->
+                val row = TextView(this)
+                row.textSize = 15f
+                row.setPadding(0, dp(8), 0, dp(8))
+                row.text = Apps.label(this, app.packageName) + "\n" +
+                    getString(if (app.current) R.string.noroot_current else R.string.noroot_outdated)
+                if (!app.current) row.setOnClickListener { repack(app.packageName) }
+                owned.addView(row)
+            }
+        }
+    }
+
     private fun paint() {
-        steps[1].isEnabled = ready.isNotEmpty()
+        steps[1].isEnabled = ready.isNotEmpty() && !over
         steps[2].isEnabled = ready.isNotEmpty()
     }
 
@@ -119,6 +159,9 @@ class NoRootActivity : AppCompatActivity() {
 
     private fun repack(packageName: String) {
         target = packageName
+        over = runCatching {
+            Repacker.isRepacked(packageManager.getApplicationInfo(packageName, 0).sourceDir)
+        }.getOrDefault(false)
         ready = emptyList()
         log.text = ""
         steps.forEach { it.isEnabled = false }
@@ -129,7 +172,7 @@ class NoRootActivity : AppCompatActivity() {
             steps[0].isEnabled = true
             result.onSuccess {
                 ready = it
-                say(getString(R.string.noroot_repacked))
+                say(getString(if (over) R.string.noroot_repacked_over else R.string.noroot_repacked))
             }.onFailure {
                 // The patcher wraps the real reason, so the whole chain is shown.
                 say(getString(R.string.noroot_failed) + " " + generateSequence(it) { e -> e.cause }.take(5).joinToString("\n← "))

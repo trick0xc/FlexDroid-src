@@ -380,4 +380,8 @@
     <string name="noroot_install_failed">A instalação falhou (%1$d).</string>
     <string name="native_jni">Método Java · dá para aplicar patch</string>
     <string name="native_view_only">Funções marcadas "Método Java" abrem a classe para adicionar a unit. As outras são só para consulta, por enquanto.</string>
+    <string name="noroot_owned">Apps reempacotados</string>
+    <string name="noroot_current">Com esta versão do FlexDroid</string>
+    <string name="noroot_outdated">Com um FlexDroid antigo · toque para reempacotar</string>
+    <string name="noroot_repacked_over">Pronto. Este app já era reempacotado, então vá direto ao passo 3: instala por cima e mantém os dados.</string>
 </resources>

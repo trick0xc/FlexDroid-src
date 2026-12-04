@@ -380,4 +380,8 @@
     <string name="noroot_install_failed">The install failed (%1$d).</string>
     <string name="native_jni">Java method · can be patched</string>
     <string name="native_view_only">Functions marked "Java method" open their class to add a unit. The others are only for looking, for now.</string>
+    <string name="noroot_owned">Repackaged apps</string>
+    <string name="noroot_current">Carries this version of FlexDroid</string>
+    <string name="noroot_outdated">Carries an older FlexDroid · tap to repackage</string>
+    <string name="noroot_repacked_over">Done. This app was repackaged before, so go straight to step 3: it installs over it and keeps the data.</string>
 </resources>
