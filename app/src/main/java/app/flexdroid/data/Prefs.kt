@@ -23,6 +23,18 @@ object Prefs {
     fun setGridHome(context: Context, value: Boolean) =
         prefs(context).edit().putBoolean("grid_home", value).apply()
 
+    /** Look for a new version of the app when it opens. */
+    fun autoUpdate(context: Context): Boolean = prefs(context).getBoolean("auto_update", true)
+
+    fun setAutoUpdate(context: Context, value: Boolean) =
+        prefs(context).edit().putBoolean("auto_update", value).apply()
+
+    /** When the releases were last looked at, so that it happens a few times a day at most. */
+    fun lastUpdateCheck(context: Context): Long = prefs(context).getLong("update_checked", 0)
+
+    fun setLastUpdateCheck(context: Context, value: Long) =
+        prefs(context).edit().putLong("update_checked", value).apply()
+
     /** Name written into new patches as their author. */
     fun author(context: Context): String = prefs(context).getString(AUTHOR, "").orEmpty()
 

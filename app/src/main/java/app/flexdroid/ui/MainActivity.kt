@@ -31,6 +31,7 @@ import app.flexdroid.data.Cloud
 import app.flexdroid.data.PatchStore
 import app.flexdroid.data.Prefs
 import app.flexdroid.data.ScopeHelper
+import app.flexdroid.data.Updater
 import app.flexdroid.dex.DexRepo
 import app.flexdroid.model.Patch
 import app.flexdroid.model.Shared
@@ -170,6 +171,10 @@ class MainActivity : AppCompatActivity() {
 
         // Changing the language recreates the screen: come back to the tab that was open.
         savedInstanceState?.getInt(STATE_TAB, 0)?.takeIf { it != 0 }?.let { showTab(it) }
+
+        if (Prefs.autoUpdate(this) &&
+            System.currentTimeMillis() - Prefs.lastUpdateCheck(this) > 6 * 60 * 60 * 1000L
+        ) checkUpdate(silent = true)
 
         showStatus(false)
         YukiHook.Status.observeFrameworkService(lifecycle) { available ->
@@ -375,6 +380,20 @@ class MainActivity : AppCompatActivity() {
                 .show()
         }
         language.addView(languageButton, matchWidth(8))
+
+        val update = card()
+        val updateSwitch = MaterialSwitch(this).apply {
+            setText(R.string.setting_update)
+            textSize = 16f
+            isChecked = Prefs.autoUpdate(this@MainActivity)
+            setOnCheckedChangeListener { _, checked -> Prefs.setAutoUpdate(this@MainActivity, checked) }
+        }
+        update.addView(updateSwitch, matchWidth(0))
+        note(update, R.string.setting_update_help)
+        val updateButton = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+        updateButton.setText(R.string.update_check)
+        updateButton.setOnClickListener { checkUpdate(silent = false) }
+        update.addView(updateButton, matchWidth(8))
 
         val author = card()
         val authorLabel = TextView(this)
@@ -594,6 +613,65 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             .show()
+    }
+
+    /**
+     * Looks at the published releases. [silent] is the check made when the app opens:
+     * it only speaks when there is something new.
+     */
+    private fun checkUpdate(silent: Boolean) {
+        if (!silent) Toast.makeText(this, R.string.update_checking, Toast.LENGTH_SHORT).show()
+        Bg.run({ Updater.latest() }) { result ->
+            if (isDestroyed) return@run
+            if (result.isSuccess) Prefs.setLastUpdateCheck(this, System.currentTimeMillis())
+            val release = result.getOrNull()
+            when {
+                release != null && Updater.isNewer(release.version, BuildConfig.VERSION_NAME) -> offerUpdate(release)
+                silent -> Unit
+                result.isFailure -> Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show()
+                else -> Toast.makeText(this, R.string.update_none, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun offerUpdate(release: Updater.Release) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.update_title, release.version))
+            .setMessage(release.notes.ifEmpty { getString(R.string.update_message) })
+            .setNegativeButton(R.string.update_later, null)
+            .setNeutralButton(R.string.update_open_page) { _, _ -> openPage(release) }
+            .setPositiveButton(R.string.update_now) { _, _ -> installUpdate(release) }
+            .show()
+    }
+
+    private fun openPage(release: Updater.Release) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(release.pageUrl))) }
+    }
+
+    /** Downloads the APK and installs it with root; without root the release page is opened instead. */
+    private fun installUpdate(release: Updater.Release) {
+        val progress = MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.update_title, release.version))
+            .setMessage(getString(R.string.update_downloading, 0))
+            .setCancelable(false)
+            .show()
+        val appContext = applicationContext
+        Bg.run({
+            val file = Updater.download(appContext, release) { percent ->
+                runOnUiThread { if (progress.isShowing) progress.setMessage(getString(R.string.update_downloading, percent)) }
+            }
+            runOnUiThread { if (progress.isShowing) progress.setMessage(getString(R.string.update_installing)) }
+            Updater.install(file)
+        }) { result ->
+            if (isDestroyed) return@run
+            progress.dismiss()
+            // A working install closes the app before this runs, so being here means it failed.
+            val (ok, output) = result.getOrDefault(Pair(false, result.exceptionOrNull()?.message.orEmpty()))
+            if (!ok || !output.contains("Success")) {
+                Toast.makeText(this, R.string.update_install_failed, Toast.LENGTH_LONG).show()
+                openPage(release)
+            }
+        }
     }
 
     private fun openPatch(id: String) {

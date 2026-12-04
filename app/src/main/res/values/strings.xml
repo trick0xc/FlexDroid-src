@@ -228,4 +228,18 @@
     <string name="backup_exported">%1$d patch(es) saved to the file.</string>
     <string name="backup_imported">%1$d patch(es) restored.</string>
     <string name="backup_failed">Could not read or write the backup file.</string>
+    <string name="setting_update">Look for updates when the app opens</string>
+    <string name="setting_update_help">Checks the FlexDroid releases on GitHub, every 6 hours at most.</string>
+    <string name="update_check">Check for an update now</string>
+    <string name="update_checking">Checking for an update…</string>
+    <string name="update_none">You already have the latest version.</string>
+    <string name="update_failed">Could not check for updates.</string>
+    <string name="update_title">New version %1$s</string>
+    <string name="update_message">There is a new version of FlexDroid.</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_open_page">View on GitHub</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_installing">Installing… The app will close; open it again afterwards.</string>
+    <string name="update_install_failed">Could not install by itself (no root?). Opening the page to download the APK.</string>
 </resources>

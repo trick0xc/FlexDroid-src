@@ -228,4 +228,18 @@
     <string name="backup_exported">%1$d patch(es) salvos no arquivo.</string>
     <string name="backup_imported">%1$d patch(es) restaurados.</string>
     <string name="backup_failed">Não foi possível ler ou gravar o arquivo de backup.</string>
+    <string name="setting_update">Procurar atualizações ao abrir o app</string>
+    <string name="setting_update_help">Consulta os releases do FlexDroid no GitHub, no máximo a cada 6 horas.</string>
+    <string name="update_check">Procurar atualização agora</string>
+    <string name="update_checking">Procurando atualização…</string>
+    <string name="update_none">Você já está na versão mais recente.</string>
+    <string name="update_failed">Não foi possível consultar as atualizações.</string>
+    <string name="update_title">Nova versão %1$s</string>
+    <string name="update_message">Há uma versão nova do FlexDroid.</string>
+    <string name="update_now">Atualizar</string>
+    <string name="update_later">Depois</string>
+    <string name="update_open_page">Ver no GitHub</string>
+    <string name="update_downloading">Baixando… %1$d%%</string>
+    <string name="update_installing">Instalando… O app vai fechar; abra de novo em seguida.</string>
+    <string name="update_install_failed">Não deu para instalar sozinho (sem root?). Abrindo a página para baixar o APK.</string>
 </resources>
