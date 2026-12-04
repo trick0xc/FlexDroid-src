@@ -210,7 +210,7 @@
     <string name="cloud_reported">Denuncia enviada. Gracias.</string>
     <string name="err_already_reported">Ya denunciaste este parche.</string>
     <string name="err_not_verified">Tu correo aún no está confirmado. Abre el enlace que enviamos y luego toca “Ya confirmé” en Ajustes.</string>
-    <string name="err_no_name">Elige tu nombre de autor en Ajustes antes de publicar.</string>
+    <string name="err_no_name">Elige primero tu nombre de autor en Ajustes.</string>
     <string name="err_name_taken">Ese nombre ya pertenece a otra cuenta.</string>
     <string name="err_bad_name">Usa de 3 a 24 caracteres: letras sin acento, números, _ y -.</string>
     <string name="account_unverified">Enviamos un enlace de confirmación a %1$s (mira también el spam). Abre el enlace y vuelve aquí.</string>
@@ -248,4 +248,11 @@
     <string name="repair_none">No se encontró ningún método parecido. Puede haber sido eliminado o muy cambiado.</string>
     <string name="repair_no_hints">Esta unit no tiene pistas para la búsqueda: el método no usaba ningún texto, o la unit se creó con una versión antigua de FlexDroid.</string>
     <string name="repair_done">La unit ahora apunta al método nuevo. Comprueba que es el correcto.</string>
+    <string name="cloud_comments">Comentarios</string>
+    <string name="comments_title">Comentarios · %1$s</string>
+    <string name="comments_empty">Nadie ha comentado todavía.</string>
+    <string name="comment_hint">Escribe un comentario</string>
+    <string name="comment_send">Enviar</string>
+    <string name="comment_tap_delete">toca para borrar</string>
+    <string name="err_not_signed_in_comment">Entra en tu cuenta en Ajustes para comentar.</string>
 </resources>

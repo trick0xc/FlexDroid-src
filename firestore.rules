@@ -101,6 +101,24 @@ service cloud.firestore {
 
       // Only the account that published a patch can remove it.
       allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+
+      // Comments on a patch. Anyone reads them; a confirmed account writes under its own
+      // name; a comment is never edited, and its writer or the patch's owner can remove it.
+      match /comments/{cid} {
+        allow read: if true;
+        allow create: if verified()
+          && request.resource.data.keys().hasOnly(['uid', 'author', 'text', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.author
+               == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && request.resource.data.createdAt == request.time
+          && exists(/databases/$(database)/documents/patches/$(id));
+        allow delete: if request.auth != null
+          && (resource.data.uid == request.auth.uid
+              || get(/databases/$(database)/documents/patches/$(id)).data.ownerUid == request.auth.uid);
+      }
     }
   }
 }

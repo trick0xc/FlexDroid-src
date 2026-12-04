@@ -295,6 +295,58 @@ object Cloud {
         commit(listOf(report, increment(id, "reports")), token)
     }
 
+    class Comment(val id: String, val uid: String, val author: String, val text: String, val createdAt: Long)
+
+    /** The newest comments on a patch. Needs no account. */
+    fun comments(id: String): List<Comment> {
+        val answer = JSONObject(
+            http(
+                "GET", "$FIRESTORE/$COLLECTION/${checked(id)}/comments?pageSize=100&orderBy=createdAt%20desc",
+                null, JSON, null
+            ).ifBlank { "{}" }
+        )
+        val documents = answer.optJSONArray("documents") ?: return emptyList()
+        val result = ArrayList<Comment>()
+        for (i in 0 until documents.length()) {
+            val document = documents.getJSONObject(i)
+            val fields = document.optJSONObject("fields") ?: continue
+            result += Comment(
+                id = document.getString("name").substringAfterLast('/'),
+                uid = text(fields, "uid"),
+                author = text(fields, "author"),
+                text = text(fields, "text"),
+                createdAt = time(fields, "createdAt")
+            )
+        }
+        return result
+    }
+
+    /** Adds a comment under the account's author name. */
+    fun addComment(context: Context, id: String, comment: String) {
+        val (token, uid) = verifiedSession(context)
+        val author = name(context)
+        if (author.isEmpty()) throw CloudException(NO_NAME)
+        val fields = JSONObject()
+            .put("uid", string(uid)).put("author", string(author)).put("text", string(comment.take(500)))
+        val path = "$DOCUMENTS/$COLLECTION/${checked(id)}/comments/${UUID.randomUUID()}"
+        val write = JSONObject()
+            .put("update", JSONObject().put("name", path).put("fields", fields))
+            .put("currentDocument", JSONObject().put("exists", false))
+            .put(
+                "updateTransforms",
+                JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
+            )
+        commit(listOf(write), token)
+    }
+
+    /** Removes a comment: one's own, or any comment on one's own patch. */
+    fun deleteComment(context: Context, id: String, commentId: String) {
+        http(
+            "DELETE", "$FIRESTORE/$COLLECTION/${checked(id)}/comments/${checked(commentId)}",
+            null, JSON, session(context).first
+        )
+    }
+
     /** Removes a patch this account published. The rules refuse anyone else's. */
     fun delete(context: Context, id: String) {
         http("DELETE", "$FIRESTORE/$COLLECTION/${checked(id)}", null, "application/json", session(context).first)

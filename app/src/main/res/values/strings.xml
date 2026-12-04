@@ -210,7 +210,7 @@
     <string name="cloud_reported">Report sent. Thank you.</string>
     <string name="err_already_reported">You have already reported this patch.</string>
     <string name="err_not_verified">Your e-mail has not been confirmed yet. Open the link we sent, then tap “I have confirmed” in Settings.</string>
-    <string name="err_no_name">Choose your author name in Settings before publishing.</string>
+    <string name="err_no_name">Choose your author name in Settings first.</string>
     <string name="err_name_taken">That name already belongs to another account.</string>
     <string name="err_bad_name">Use 3 to 24 characters: plain letters, digits, _ and -.</string>
     <string name="account_unverified">We sent a confirmation link to %1$s (check the spam folder too). Open the link and come back here.</string>
@@ -248,4 +248,11 @@
     <string name="repair_none">No similar method was found. It may have been removed or changed a lot.</string>
     <string name="repair_no_hints">This unit has no clues to search with: the method used no text, or the unit was made with an old version of FlexDroid.</string>
     <string name="repair_done">Unit now points to the new method. Check that it is the right one.</string>
+    <string name="cloud_comments">Comments</string>
+    <string name="comments_title">Comments · %1$s</string>
+    <string name="comments_empty">No comments yet.</string>
+    <string name="comment_hint">Write a comment</string>
+    <string name="comment_send">Send</string>
+    <string name="comment_tap_delete">tap to delete</string>
+    <string name="err_not_signed_in_comment">Sign in to your account in Settings to comment.</string>
 </resources>

@@ -268,22 +268,148 @@ class CloudPanel(
             text.append("\n").append(activity.getString(R.string.cloud_code_warning))
         }
 
+        val density = activity.resources.displayMetrics.density
+        val margin = (24 * density).toInt()
+        val content = LinearLayout(activity)
+        content.orientation = LinearLayout.VERTICAL
+        content.setPadding(margin, margin / 2, margin, 0)
+        val details = TextView(activity)
+        details.text = text
+        details.textSize = 14f
+        details.setTextIsSelectable(true)
+        content.addView(details)
+
+        var shown: androidx.appcompat.app.AlertDialog? = null
+        fun link(label: Int, onClick: () -> Unit) {
+            val view = TextView(activity)
+            view.setText(label)
+            view.textSize = 15f
+            view.setTextColor(activity.getColor(R.color.accent))
+            view.setPadding(0, (14 * density).toInt(), 0, (4 * density).toInt())
+            view.setOnClickListener {
+                shown?.dismiss()
+                onClick()
+            }
+            content.addView(view)
+        }
+        link(R.string.cloud_comments) { showComments(entry) }
+        if (entry.ownerUid.isNotEmpty() && entry.ownerUid == Cloud.uid(activity)) {
+            link(R.string.cloud_remove) { remove(entry) }
+        } else {
+            link(R.string.cloud_report) { askReport(entry) }
+        }
+        val scroll = android.widget.ScrollView(activity)
+        scroll.addView(content)
+
         val local = localCopy(entry)
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(entry.name)
-            .setMessage(text)
+            .setView(scroll)
             .setNegativeButton(R.string.cancel, null)
         if (local != null && hasUpdate(entry)) {
             dialog.setPositiveButton(R.string.cloud_update) { _, _ -> update(entry, patch, local) }
         } else {
             dialog.setPositiveButton(R.string.cloud_download) { _, _ -> download(entry, patch) }
         }
-        if (entry.ownerUid.isNotEmpty() && entry.ownerUid == Cloud.uid(activity)) {
-            dialog.setNeutralButton(R.string.cloud_remove) { _, _ -> remove(entry) }
-        } else {
-            dialog.setNeutralButton(R.string.cloud_report) { _, _ -> askReport(entry) }
+        shown = dialog.show()
+    }
+
+    /** What people wrote about a patch, newest first, and a field to add to it. */
+    private fun showComments(entry: Cloud.Entry) {
+        val density = activity.resources.displayMetrics.density
+        val margin = (24 * density).toInt()
+        val content = LinearLayout(activity)
+        content.orientation = LinearLayout.VERTICAL
+        content.setPadding(margin, margin / 2, margin, 0)
+        val state = TextView(activity)
+        state.setText(R.string.cloud_loading)
+        state.setTextColor(activity.getColor(R.color.hint_text))
+        content.addView(state)
+        val input = EditText(activity)
+        input.setHint(R.string.comment_hint)
+        input.maxLines = 4
+        val scroll = android.widget.ScrollView(activity)
+        scroll.addView(content)
+        val box = LinearLayout(activity)
+        box.orientation = LinearLayout.VERTICAL
+        box.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        val inputParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        inputParams.setMargins(margin, 0, margin, 0)
+        box.addView(input, inputParams)
+
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(activity.getString(R.string.comments_title, entry.name))
+            .setView(box)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.comment_send, null)
+            .show()
+        val context = activity.applicationContext
+        val me = Cloud.uid(activity)
+        val dates = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
+
+        fun load() {
+            Bg.run({ Cloud.comments(entry.id) }) { result ->
+                if (activity.isDestroyed || !dialog.isShowing) return@run
+                content.removeAllViews()
+                val comments = result.getOrNull()
+                if (comments == null || comments.isEmpty()) {
+                    state.text = if (comments == null) CloudText.of(activity, result.exceptionOrNull())
+                    else activity.getString(R.string.comments_empty)
+                    content.addView(state)
+                    return@run
+                }
+                for (comment in comments) {
+                    val mine = me != null && (comment.uid == me || entry.ownerUid == me)
+                    val head = TextView(activity)
+                    head.text = listOfNotNull(
+                        comment.author.ifBlank { "?" },
+                        if (comment.createdAt > 0) dates.format(java.util.Date(comment.createdAt)) else null,
+                        if (mine) activity.getString(R.string.comment_tap_delete) else null
+                    ).joinToString(" · ")
+                    head.textSize = 12f
+                    head.setTextColor(activity.getColor(if (comment.uid == entry.ownerUid) R.color.accent else R.color.hint_text))
+                    val body = TextView(activity)
+                    body.text = comment.text
+                    body.textSize = 15f
+                    body.setPadding(0, 0, 0, (14 * density).toInt())
+                    if (mine) {
+                        val delete = {
+                            Bg.run({ Cloud.deleteComment(context, entry.id, comment.id) }) { done ->
+                                if (!activity.isDestroyed && dialog.isShowing) {
+                                    if (done.isSuccess) load()
+                                    else Toast.makeText(activity, CloudText.of(activity, done.exceptionOrNull()), Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                        head.setOnClickListener { delete() }
+                    }
+                    content.addView(head)
+                    content.addView(body)
+                }
+            }
         }
-        dialog.show()
+        load()
+
+        // Set here so that a failed send leaves the dialog and the text in place.
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val written = input.text.toString().trim()
+            if (written.isEmpty()) return@setOnClickListener
+            if (me == null) {
+                toast(R.string.err_not_signed_in_comment)
+                return@setOnClickListener
+            }
+            Bg.run({ Cloud.addComment(context, entry.id, written) }) { result ->
+                if (activity.isDestroyed) return@run
+                if (result.isSuccess) {
+                    input.setText("")
+                    if (dialog.isShowing) load()
+                } else {
+                    Toast.makeText(activity, CloudText.of(activity, result.exceptionOrNull()), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 
     /** A downloaded patch arrives switched off; the user turns it on after looking at it. */
