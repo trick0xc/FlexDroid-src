@@ -12,7 +12,15 @@ val gitHash: String = providers.exec {
     isIgnoreExitValue = true
 }.standardOutput.asText.map { it.trim() }.getOrElse("").ifEmpty { "dev" }
 
+// The part that repackages apps to run without root embeds LSPatch (GPL-3.0). It is built only
+// with -Pnonroot, so a normal build carries none of it.
+val nonRoot = providers.gradleProperty("nonroot").isPresent
+
 android {
+    if (nonRoot) {
+        sourceSets["main"].java.srcDir("src/nonroot/java")
+        sourceSets["main"].assets.srcDir("src/nonroot/assets")
+    }
     namespace = "app.flexdroid"
     //noinspection GradleDependency
     compileSdk = 37
@@ -22,8 +30,8 @@ android {
         minSdk = 28
         //noinspection OldTargetApi
         targetSdk = 34
-        versionCode = 43
-        versionName = "0.27.3 ($gitHash)"
+        versionCode = 44
+        versionName = "0.28.0 ($gitHash)"
     }
 
     packaging {
@@ -90,7 +98,7 @@ kotlin {
 
 dependencies {
     // LSPatch's patcher (GPL-3.0), fetched by the build into app/libs; see .github/workflows/build.yml.
-    implementation(fileTree("libs") { include("*.jar") })
+    if (nonRoot) implementation(fileTree("libs") { include("*.jar") })
     compileOnly(libs.libxposed.api)
     implementation(platform(libs.yukihook.bom))
     implementation(libs.yukihook.core)

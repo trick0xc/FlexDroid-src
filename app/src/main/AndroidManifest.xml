@@ -61,7 +61,10 @@
         <activity android:name=".ui.ClassBrowserActivity" />
         <activity android:name=".ui.NativeLibsActivity" />
         <activity android:name=".ui.ProfileActivity" />
-        <activity android:name=".ui.NoRootActivity" />
+        <!-- Present only in builds made with -Pnonroot. -->
+        <activity
+            android:name=".ui.NoRootActivity"
+            tools:ignore="MissingClass" />
 
         <!-- Read by apps repackaged to run without root; see PatchProvider. -->
         <provider

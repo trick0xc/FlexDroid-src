@@ -95,13 +95,17 @@ class DashPanel(
         margins.marginStart = dp(20)
         margins.marginEnd = dp(20)
         (logPage as? LinearLayout)?.addView(process, 1, margins)
-        val noRoot = MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
-        noRoot.setText(R.string.noroot_title)
-        noRoot.setOnClickListener { activity.startActivity(android.content.Intent(activity, NoRootActivity::class.java)) }
-        val noRootMargins = spaced(4)
-        noRootMargins.marginStart = dp(20)
-        noRootMargins.marginEnd = dp(20)
-        (logPage as? LinearLayout)?.addView(noRoot, 2, noRootMargins)
+        // Only builds made with the no-root part carry its screen.
+        val noRootScreen = runCatching { Class.forName("app.flexdroid.ui.NoRootActivity") }.getOrNull()
+        if (noRootScreen != null) {
+            val noRoot = MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+            noRoot.setText(R.string.noroot_title)
+            noRoot.setOnClickListener { activity.startActivity(android.content.Intent(activity, noRootScreen)) }
+            val noRootMargins = spaced(4)
+            noRootMargins.marginStart = dp(20)
+            noRootMargins.marginEnd = dp(20)
+            (logPage as? LinearLayout)?.addView(noRoot, 2, noRootMargins)
+        }
         buildSocial()
         buildAccount(card(user))
     }

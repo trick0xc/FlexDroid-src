@@ -3,6 +3,11 @@ name: Build
 on:
   push:
   workflow_dispatch:
+    inputs:
+      nonroot:
+        description: 'Embed LSPatch (GPL-3.0) for the no-root mode'
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -21,6 +26,7 @@ jobs:
 
       # The patcher that repackages an app to run without root. GPL-3.0: https://github.com/JingMatrix/LSPatch
       - name: Fetch LSPatch
+        if: inputs.nonroot
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -33,14 +39,14 @@ jobs:
           # drops a .so that arrives as a resource of a jar.
           # The jar's signing key is a desktop keystore (JKS), which Android cannot open; the one
           # kept in this repository is the key of LSPatch's own Android manager (BKS).
-          unzip -q -o app/libs/*.jar 'assets/lspatch/*' -d app/src/main
+          unzip -q -o app/libs/*.jar 'assets/lspatch/*' -d app/src/nonroot
           zip -q -d app/libs/*.jar 'assets/*'
           ls -la app/libs
 
       - name: Build debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug --stacktrace ${{ inputs.nonroot && '-Pnonroot' || '' }}
 
       - name: Check Xposed module entry
         run: |
@@ -51,7 +57,12 @@ jobs:
             unzip -p "$apk" "META-INF/xposed/$f"
           done
           unzip -p "$apk" META-INF/xposed/java_init.list | grep -q .
-          # The pieces LSPatch puts into an app it repackages have to travel inside the APK.
+
+      # The pieces LSPatch puts into an app it repackages have to travel inside the APK.
+      - name: Check LSPatch pieces
+        if: inputs.nonroot
+        run: |
+          apk=$(ls app/build/outputs/apk/debug/*.apk)
           unzip -l "$apk" | grep -E 'assets/(lspatch|keystore)'
           unzip -l "$apk" | grep -q 'assets/lspatch/loader.dex'
           unzip -l "$apk" | grep -q 'assets/lspatch/so/arm64-v8a/liblspatch.so'
@@ -65,7 +76,7 @@ jobs:
 
       # Every build of the main branch is published as a release with the APK.
       - name: Publish release
-        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && !inputs.nonroot
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -81,7 +92,7 @@ jobs:
       # The public releases live in dhg0x/FlexDroid. This needs the FLEXDROID_TOKEN secret:
       # a token that may write the contents of that repository. Without it the step is skipped.
       - name: Publish release to dhg0x/FlexDroid
-        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && !inputs.nonroot
         env:
           GH_TOKEN: ${{ secrets.FLEXDROID_TOKEN }}
         run: |
