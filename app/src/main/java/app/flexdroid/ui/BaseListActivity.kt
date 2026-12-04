@@ -54,6 +54,13 @@ abstract class BaseListActivity : AppCompatActivity() {
         header.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 
+    /** A small heading above the list, like the section titles of a grouped table. */
+    protected fun showSection(text: CharSequence?) {
+        val section = findViewById<TextView>(R.id.section)
+        section.text = text?.toString()?.uppercase()
+        section.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
+    }
+
     protected fun showEmpty(text: CharSequence?) {
         empty.text = text
         empty.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE

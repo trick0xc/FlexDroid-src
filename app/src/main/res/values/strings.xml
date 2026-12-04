@@ -35,9 +35,9 @@
     <string name="restart_app">Reiniciar o app alvo (root)</string>
     <string name="delete_patch">Excluir patch</string>
     <string name="patch_header">App: %1$s\n%2$s\n%3$s</string>
-    <string name="scope_yes">Escopo do LSPosed: este app está incluído.</string>
-    <string name="scope_no">Escopo do LSPosed: este app NÃO está incluído. Use o menu para pedir.</string>
-    <string name="scope_unknown">Escopo do LSPosed: desconhecido (módulo inativo).</string>
+    <string name="scope_yes">No escopo do LSPosed</string>
+    <string name="scope_no">Fora do escopo do LSPosed: use o menu ⋮ para pedir</string>
+    <string name="scope_unknown">Escopo desconhecido (módulo inativo)</string>
     <string name="scope_requested">Pedido enviado. Confirme na notificação do LSPosed.</string>
     <string name="scope_approved">Escopo aprovado. Reinicie o app alvo.</string>
     <string name="scope_failed">Não foi possível pedir o escopo: %1$s. Marque o app manualmente no LSPosed.</string>
@@ -149,5 +149,7 @@
     <string name="value_arg">argumento %1$d</string>
     <string name="value_self">o próprio objeto</string>
     <string name="value_empty">vazio</string>
+    <string name="units_section">Units · %1$d</string>
+    <string name="methods_section">Métodos · %1$d</string>
     <string name="unit_saved">Unit salva. Reinicie o app alvo para aplicar.</string>
 </resources>

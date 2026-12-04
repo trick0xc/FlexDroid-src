@@ -114,6 +114,7 @@ class MethodListActivity : BaseListActivity() {
                 payload = method
             )
         })
+        showSection(getString(R.string.methods_section, methods.size))
         showEmpty(if (methods.isEmpty() && parentRow == null) getString(R.string.no_methods) else null)
 
         if (selected.isEmpty()) {

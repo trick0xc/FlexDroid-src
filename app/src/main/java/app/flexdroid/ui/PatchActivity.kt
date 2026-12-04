@@ -4,14 +4,19 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.widget.EditText
+import android.widget.ImageView
+import android.widget.TextView
 import android.widget.LinearLayout
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
 import app.flexdroid.R
 import app.flexdroid.data.PatchStore
+import app.flexdroid.data.Prefs
 import app.flexdroid.dex.DexRepo
 import app.flexdroid.data.ScopeHelper
 import app.flexdroid.model.Patch
@@ -93,14 +98,8 @@ class PatchActivity : BaseListActivity() {
             false -> getString(R.string.scope_no)
             null -> getString(R.string.scope_unknown)
         }
-        val details = listOfNotNull(
-            patch.description.ifBlank { null },
-            if (patch.author.isBlank()) null else getString(R.string.by_author, patch.author)
-        )
-        showHeader(
-            (details + getString(R.string.patch_header, appLabel(patch), patch.packageName, scope))
-                .joinToString("\n")
-        )
+        showInfo(patch, scope)
+        showSection(getString(R.string.units_section, patch.units.size))
         adapter.submit(patch.units.map { unit ->
             Row(
                 title = Summary.styled(unit),
@@ -149,6 +148,31 @@ class PatchActivity : BaseListActivity() {
                 .putExtra(Extras.PATCH_ID, patchId)
                 .putExtra(Extras.SIGNATURE, unit.signature)
         )
+    }
+
+    /** The card at the top: the target app, the patch details and the patch's own switch. */
+    private fun showInfo(patch: Patch, scope: String) {
+        findViewById<View>(R.id.info_card).visibility = View.VISIBLE
+        findViewById<ImageView>(R.id.info_icon).setImageDrawable(
+            runCatching { packageManager.getApplicationIcon(patch.packageName) }.getOrNull()
+        )
+        findViewById<TextView>(R.id.info_title).text = appLabel(patch)
+        findViewById<TextView>(R.id.info_subtitle).text = listOfNotNull(
+            patch.packageName,
+            patch.description.ifBlank { null },
+            if (patch.author.isBlank()) null else getString(R.string.by_author, patch.author)
+        ).joinToString("\n")
+        findViewById<TextView>(R.id.info_status).text = scope
+
+        val toggle = findViewById<MaterialSwitch>(R.id.info_switch)
+        // Cleared first so that showing the saved state does not count as a change.
+        toggle.setOnCheckedChangeListener(null)
+        toggle.isChecked = patch.enabled
+        toggle.setOnCheckedChangeListener { _, checked ->
+            val current = PatchStore.get(patchId) ?: return@setOnCheckedChangeListener
+            PatchStore.put(current.copy(enabled = checked))
+            if (Prefs.autoRestart(this)) Restarter.restart(this, current.packageName, onlyIfRunning = true)
+        }
     }
 
     private fun appLabel(patch: Patch): String =
