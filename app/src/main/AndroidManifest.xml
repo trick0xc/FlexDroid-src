@@ -55,6 +55,7 @@
             android:name=".ui.CloudPatchActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.ClassBrowserActivity" />
+        <activity android:name=".ui.NativeLibsActivity" />
         <activity android:name=".ui.MethodListActivity" />
         <activity
             android:name=".ui.UnitEditorActivity"

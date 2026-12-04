@@ -205,6 +205,7 @@ class ClassBrowserActivity : BaseListActivity() {
             .setCheckable(true)
             .setChecked(hideLibraries)
         menu.add(Menu.NONE, MENU_REPROCESS, Menu.NONE, R.string.reprocess)
+        menu.add(Menu.NONE, MENU_NATIVE, Menu.NONE, R.string.native_title)
         return true
     }
 
@@ -220,6 +221,12 @@ class ClassBrowserActivity : BaseListActivity() {
             load()
             return true
         }
+        if (item.itemId == MENU_NATIVE) {
+            startActivity(
+                android.content.Intent(this, NativeLibsActivity::class.java).putExtra(Extras.PACKAGE, targetPackage)
+            )
+            return true
+        }
         return super.onOptionsItemSelected(item)
     }
 
@@ -227,6 +234,7 @@ class ClassBrowserActivity : BaseListActivity() {
         const val MAX_METHOD_ROWS = 500
         const val MENU_LIBRARIES = 1
         const val MENU_REPROCESS = 2
+        const val MENU_NATIVE = 3
 
         /** Big apps have hundreds of thousands of classes; the search narrows them down. */
         const val MAX_ROWS = 2000

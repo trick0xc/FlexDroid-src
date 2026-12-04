@@ -347,4 +347,11 @@
     <string name="mod_reason">Motivo</string>
     <string name="mod_done_approved">Patch aprovado.</string>
     <string name="mod_done_rejected">Patch rejeitado.</string>
+    <string name="native_title">Bibliotecas nativas (.so)</string>
+    <string name="native_help">As bibliotecas binárias dentro do app. Toque em uma para ver as funções que ela exporta.</string>
+    <string name="native_libraries">Bibliotecas · %1$d</string>
+    <string name="native_functions">%1$s · %2$d funções</string>
+    <string name="native_none">Este app não tem bibliotecas nativas.</string>
+    <string name="native_no_functions">Esta biblioteca não exporta funções.</string>
+    <string name="native_view_only">Por enquanto esta lista é só para consulta: units para funções nativas chegam em uma próxima versão.</string>
 </resources>
