@@ -18,6 +18,30 @@ Tipos que aceitam valor: `boolean`, `byte`, `short`, `char`, `int`, `long`,
 `float`, `double`, as classes equivalentes (`Integer`, `Boolean`…), `String` e
 `CharSequence`. Os demais objetos só aceitam `null`.
 
+## Units com código
+
+No editor de cada unit há um campo **Código (Java)**. O que você escrever ali é
+o corpo de um método que roda antes do método original, interpretado pelo
+BeanShell dentro do app alvo:
+
+```java
+// encerra o método sem executar o original
+if ("receipt".equals(arg0.tag)) return;
+```
+
+- `args`, `arg0`, `arg1`… são os argumentos; `self` é o objeto (ou `null` em
+  métodos `static`). Campos e métodos privados podem ser acessados.
+- Um `return` encerra o método com aquele valor e o original não executa. Sem
+  `return`, o original executa normalmente.
+- `hook.callOriginal()` executa o original e devolve o resultado;
+  `hook.log(x)` escreve no logcat (tag `FlexDroid`); `hook.findClass("nome")`
+  carrega uma classe do app.
+- `global.nome = valor` guarda um valor que as outras units do mesmo patch
+  enxergam (útil para um interruptor compartilhado).
+- Não dá para declarar classes (`class Foo { }`); use variáveis `global`.
+- Se o código falhar durante a execução, o erro vai para o logcat e o método
+  original executa.
+
 ## Requisitos
 
 - Android 9 ou superior com root.

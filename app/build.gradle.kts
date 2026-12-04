@@ -82,6 +82,7 @@ dependencies {
     ksp(libs.yukihook.compiler)
 
     implementation(libs.dexlib2)
+    implementation(libs.beanshell)
 
     implementation(libs.androidx.activity)
     implementation(libs.androidx.appcompat)

@@ -35,6 +35,7 @@ object Summary {
                 parts += context.getString(R.string.summary_arg, index, value(override))
             }
         }
+        if (unit.script.isNotBlank()) parts += context.getString(R.string.summary_script)
         return if (parts.isEmpty()) context.getString(R.string.no_changes) else parts.joinToString("; ")
     }
 

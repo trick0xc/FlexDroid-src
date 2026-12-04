@@ -15,6 +15,7 @@ yukihook-compiler = { module = "com.highcapable.yukihookapi:yukihook-compiler", 
 yukihook-extension-kavaref = { module = "com.highcapable.yukihookapi:yukihook-extension-kavaref", version.ref = "yukihook" }
 kavaref-core = { module = "com.highcapable.kavaref:kavaref-core", version.ref = "kavaref" }
 kavaref-extension = { module = "com.highcapable.kavaref:kavaref-extension", version.ref = "kavaref" }
+beanshell = { module = "org.apache-extras.beanshell:bsh", version = "2.0b6" }
 dexlib2 = { module = "com.android.tools.smali:smali-dexlib2", version.ref = "dexlib2" }
 
 androidx-activity = { module = "androidx.activity:activity", version = "1.13.0" }

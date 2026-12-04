@@ -29,9 +29,11 @@ object PatchApplier {
         val seen = HashSet<String>()
         var installed = 0
         for (patch in patches) {
+            // Created on first use and shared by the script units of the patch.
+            val engine = lazy { ScriptEngine(classLoader) }
             for (unit in patch.units) {
                 if (!unit.hasEffect || !seen.add(unit.signature)) continue
-                runCatching { install(param, classLoader, unit) }
+                runCatching { install(param, classLoader, unit, engine) }
                     .onSuccess { installed++ }
                     .onFailure {
                         Log.e(Shared.TAG, "Patch \"${patch.name}\": could not hook ${unit.signature}", it)
@@ -41,7 +43,12 @@ object PatchApplier {
         Log.i(Shared.TAG, "$packageName (${param.processName}): $installed unit(s) active")
     }
 
-    private fun install(param: PackageParam, classLoader: ClassLoader, unit: PatchUnit) {
+    private fun install(
+        param: PackageParam,
+        classLoader: ClassLoader,
+        unit: PatchUnit,
+        engine: Lazy<ScriptEngine>
+    ) {
         val member = resolve(classLoader, unit)
 
         val arguments = unit.argOverrides.entries
@@ -62,7 +69,13 @@ object PatchApplier {
                 resultValue = Types.parse(unit.returnType, returnOverride.value)
             }
         }
-        if (arguments.isEmpty() && !replaceResult) return
+        val script = if (unit.script.isNotBlank()) {
+            engine.value.compile(unit.script, unit.paramTypes.size)
+        } else null
+        if (arguments.isEmpty() && !replaceResult && script == null) return
+        val isConstructor = unit.isConstructor
+        val returnType = unit.returnType
+        val label = unit.signature
 
         // hook() is declared inside PackageParam as an extension of Member.
         with(param) {
@@ -70,6 +83,22 @@ object PatchApplier {
                 before {
                     for (planned in arguments) {
                         if (planned.index < args.size) args[planned.index] = planned.value
+                    }
+                    if (script != null) {
+                        val api = ScriptEngine.ScriptApi(classLoader) { callOriginal() }
+                        val returned = try {
+                            val value = script.run(args, instanceOrNull, api)
+                            if (value === ScriptEngine.CONTINUE) value else Types.coerce(returnType, value)
+                        } catch (e: Throwable) {
+                            // A broken script must not break the app: fall back to the original.
+                            Log.e(Shared.TAG, "Script failed in $label", e)
+                            ScriptEngine.CONTINUE
+                        }
+                        // A constructor cannot be skipped, so its script result is ignored.
+                        if (returned !== ScriptEngine.CONTINUE && !isConstructor) {
+                            result = returned
+                            return@before
+                        }
                     }
                     // Setting the result here skips the original method.
                     if (replaceResult) result = resultValue

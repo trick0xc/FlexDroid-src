@@ -93,4 +93,40 @@ object Types {
         Mode.NULL -> isNullable(descriptor) || (isReturn && descriptor == "V")
         Mode.VALUE -> runCatching { parse(descriptor, override.value) }.isSuccess
     }
+
+    /**
+     * Fits a value produced by a script into a method's return type: numbers are
+     * converted to the declared numeric type and a missing value becomes zero/false.
+     * @throws IllegalArgumentException when the value cannot be returned from the method
+     */
+    fun coerce(descriptor: String, value: Any?): Any? {
+        val base = boxed[descriptor] ?: descriptor
+        if (base == "V") return null
+        if (value == null) {
+            return when (descriptor) {
+                "Z" -> false
+                "B" -> 0.toByte()
+                "S" -> 0.toShort()
+                "C" -> 0.toChar()
+                "I" -> 0
+                "J" -> 0L
+                "F" -> 0f
+                "D" -> 0.0
+                else -> null
+            }
+        }
+        fun mismatch(): Nothing =
+            throw IllegalArgumentException("${value.javaClass.name} cannot be returned as ${readable(descriptor)}")
+        return when (base) {
+            "Z" -> value as? Boolean ?: mismatch()
+            "C" -> value as? Char ?: mismatch()
+            "B" -> (value as? Number)?.toByte() ?: mismatch()
+            "S" -> (value as? Number)?.toShort() ?: mismatch()
+            "I" -> (value as? Number)?.toInt() ?: mismatch()
+            "J" -> (value as? Number)?.toLong() ?: mismatch()
+            "F" -> (value as? Number)?.toFloat() ?: mismatch()
+            "D" -> (value as? Number)?.toDouble() ?: mismatch()
+            else -> value
+        }
+    }
 }

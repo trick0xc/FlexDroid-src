@@ -1,5 +1,6 @@
 package app.flexdroid.ui
 
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.view.Menu
@@ -14,8 +15,11 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import app.flexdroid.R
 import app.flexdroid.data.PatchStore
+import app.flexdroid.hook.ScriptEngine
 import app.flexdroid.model.Mode
 import app.flexdroid.model.Override
 import app.flexdroid.model.PatchUnit
@@ -52,6 +56,8 @@ class UnitEditorActivity : AppCompatActivity() {
     private lateinit var signature: String
     private lateinit var content: LinearLayout
     private val slots = ArrayList<Slot>()
+    private lateinit var scriptInput: EditText
+    private var paramCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,6 +103,55 @@ class UnitEditorActivity : AppCompatActivity() {
                 current = unit.argOverrides[index] ?: Override.KEEP
             )
         }
+        addScript(unit)
+    }
+
+    private fun addScript(unit: PatchUnit) {
+        paramCount = unit.paramTypes.size
+        addText(getString(R.string.script_title), large = true, topMargin = 28)
+        addText(getString(R.string.script_help), large = false)
+
+        scriptInput = EditText(this).apply {
+            setText(unit.script)
+            hint = getString(R.string.script_hint)
+            typeface = Typeface.MONOSPACE
+            textSize = 13f
+            minLines = 6
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setHorizontallyScrolling(true)
+        }
+        content.addView(scriptInput, matchWidth())
+
+        val check = MaterialButton(this)
+        check.setText(R.string.script_check)
+        check.setOnClickListener {
+            val error = scriptError()
+            showMessage(
+                if (error == null) getString(R.string.script_ok) else getString(R.string.script_error, error)
+            )
+        }
+        content.addView(
+            check,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+    }
+
+    /** The syntax error of the typed code, or null when it is empty or fine. */
+    private fun scriptError(): String? {
+        val code = scriptInput.text.toString()
+        return if (code.isBlank()) null else ScriptEngine.check(code, paramCount)
+    }
+
+    private fun showMessage(text: String) {
+        MaterialAlertDialogBuilder(this)
+            .setMessage(text)
+            .setPositiveButton(R.string.ok, null)
+            .show()
     }
 
     private fun optionsFor(type: String, isReturn: Boolean): List<Option> {
@@ -171,7 +226,13 @@ class UnitEditorActivity : AppCompatActivity() {
             if (isReturn) returnOverride = override
             else if (override.mode != Mode.KEEP) argOverrides[slot.index] = override
         }
-        replaceUnit(unit.copy(returnOverride = returnOverride, argOverrides = argOverrides))
+        val error = scriptError()
+        if (error != null) {
+            showMessage(getString(R.string.script_error, error))
+            return
+        }
+        val script = scriptInput.text.toString().trim()
+        replaceUnit(unit.copy(returnOverride = returnOverride, argOverrides = argOverrides, script = script))
         Toast.makeText(this, R.string.unit_saved, Toast.LENGTH_SHORT).show()
         finish()
     }

@@ -39,7 +39,9 @@ data class PatchUnit(
     val returnType: String,
     val isStatic: Boolean,
     val returnOverride: Override = Override.KEEP,
-    val argOverrides: Map<Int, Override> = emptyMap()
+    val argOverrides: Map<Int, Override> = emptyMap(),
+    /** Optional Java-like code that runs before the method; see ScriptEngine. */
+    val script: String = ""
 ) {
     val isConstructor: Boolean get() = methodName == "<init>"
 
@@ -48,7 +50,8 @@ data class PatchUnit(
         get() = className + "->" + methodName + paramTypes.joinToString("", "(", ")") + returnType
 
     val hasEffect: Boolean
-        get() = returnOverride.mode != Mode.KEEP || argOverrides.values.any { it.mode != Mode.KEEP }
+        get() = returnOverride.mode != Mode.KEEP || script.isNotBlank() ||
+            argOverrides.values.any { it.mode != Mode.KEEP }
 
     fun toJson(): JSONObject {
         val args = JSONObject()
@@ -63,6 +66,7 @@ data class PatchUnit(
             .put("static", isStatic)
             .put("returnOverride", returnOverride.toJson())
             .put("argOverrides", args)
+            .put("script", script)
     }
 
     companion object {
@@ -81,7 +85,8 @@ data class PatchUnit(
                 returnType = json.optString("return", "V"),
                 isStatic = json.optBoolean("static"),
                 returnOverride = Override.fromJson(json.optJSONObject("returnOverride")),
-                argOverrides = argOverrides
+                argOverrides = argOverrides,
+                script = json.optString("script")
             )
         }
     }
