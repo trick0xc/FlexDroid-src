@@ -379,21 +379,32 @@ class CloudPatchActivity : AppCompatActivity() {
                     list.addView(state)
                     return@run
                 }
-                for (comment in comments) {
-                    val removable = me != null && (comment.uid == me || entry.ownerUid == me)
+                // A comment taken back is seen only by who wrote it, who can put it back.
+                val seen = comments.filter { !it.deleted || it.uid == me }
+                if (seen.isEmpty()) {
+                    state.text = getString(R.string.comments_empty)
+                    list.addView(state)
+                    return@run
+                }
+                for (comment in seen) {
+                    val own = me != null && comment.uid == me
                     val head = text(
                         listOfNotNull(
                             comment.author.ifBlank { "?" },
                             if (comment.createdAt > 0) dates.format(Date(comment.createdAt)) else null,
-                            if (removable) getString(R.string.comment_tap_delete) else null
+                            when {
+                                own && comment.deleted -> getString(R.string.comment_tap_restore)
+                                own -> getString(R.string.comment_tap_delete)
+                                else -> null
+                            }
                         ).joinToString(" · "),
                         12f,
                         // The patch's author stands out among the commenters.
                         getColor(if (comment.uid == entry.ownerUid) R.color.accent else R.color.hint_text)
                     )
-                    if (removable) {
+                    if (own) {
                         head.setOnClickListener {
-                            Bg.run({ Cloud.deleteComment(context, entry.id, comment.id) }) { done ->
+                            Bg.run({ Cloud.setCommentDeleted(context, entry.id, comment.id, !comment.deleted) }) { done ->
                                 if (isDestroyed) return@run
                                 if (done.isSuccess) load() else toast(CloudText.of(this, done.exceptionOrNull()))
                             }
@@ -422,6 +433,10 @@ class CloudPatchActivity : AppCompatActivity() {
                     list.addView(top)
                     val words = text(comment.text, 15f)
                     words.setPadding(0, 0, 0, dp(14))
+                    if (comment.deleted) {
+                        words.alpha = 0.45f
+                        words.paintFlags = words.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                    }
                     list.addView(words)
                 }
             }

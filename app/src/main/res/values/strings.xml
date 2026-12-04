@@ -296,4 +296,5 @@
     <string name="cloud_seg_popular">Popular</string>
     <string name="cloud_seg_search">Search</string>
     <string name="account_submitted">Submitted patches</string>
+    <string name="comment_tap_restore">deleted · tap to restore</string>
 </resources>

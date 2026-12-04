@@ -481,7 +481,9 @@ object Cloud {
         val text: String,
         val createdAt: Long,
         /** How many accounts found the comment useful. */
-        val points: Long
+        val points: Long,
+        /** Taken back by its writer, who still sees it and can put it back. */
+        val deleted: Boolean = false
     )
 
     /** The newest comments on a patch. Needs no account. */
@@ -503,7 +505,8 @@ object Cloud {
                 author = text(fields, "author"),
                 text = text(fields, "text"),
                 createdAt = time(fields, "createdAt"),
-                points = number(fields, "points")
+                points = number(fields, "points"),
+                deleted = fields.optJSONObject("deleted")?.optBoolean("booleanValue") == true
             )
         }
         return result
@@ -553,12 +556,15 @@ object Cloud {
         commit(listOf(write), token)
     }
 
-    /** Removes a comment: one's own, or any comment on one's own patch. */
-    fun deleteComment(context: Context, id: String, commentId: String) {
-        http(
-            "DELETE", "$FIRESTORE/$COLLECTION/${checked(id)}/comments/${checked(commentId)}",
-            null, JSON, session(context).first
-        )
+    /** Takes one's own comment back, or puts it back. The rules refuse anyone else's. */
+    fun setCommentDeleted(context: Context, id: String, commentId: String, deleted: Boolean) {
+        val path = "$DOCUMENTS/$COLLECTION/${checked(id)}/comments/${checked(commentId)}"
+        val fields = JSONObject().put("deleted", JSONObject().put("booleanValue", deleted))
+        val write = JSONObject()
+            .put("update", JSONObject().put("name", path).put("fields", fields))
+            .put("updateMask", JSONObject().put("fieldPaths", JSONArray().put("deleted")))
+            .put("currentDocument", JSONObject().put("exists", true))
+        commit(listOf(write), session(context).first)
     }
 
     /** Removes a patch this account published. The rules refuse anyone else's. */

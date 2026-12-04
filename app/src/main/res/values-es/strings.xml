@@ -296,4 +296,5 @@
     <string name="cloud_seg_popular">Populares</string>
     <string name="cloud_seg_search">Buscar</string>
     <string name="account_submitted">Parches enviados</string>
+    <string name="comment_tap_restore">borrado · toca para restaurar</string>
 </resources>

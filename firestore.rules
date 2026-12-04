@@ -249,9 +249,14 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
           && request.resource.data.createdAt == request.time
           && exists(/databases/$(database)/documents/patches/$(id));
-        allow delete: if request.auth != null
-          && (resource.data.uid == request.auth.uid
-              || get(/databases/$(database)/documents/patches/$(id)).data.ownerUid == request.auth.uid);
+        // Only who wrote a comment removes it.
+        allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+
+        // Taking a comment back and putting it back: the writer flips "deleted", nothing else.
+        allow update: if request.auth != null
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted'])
+          && request.resource.data.deleted is bool;
 
         // A point for a comment: one per account, given together with likes/{account}.
         allow update: if verified()
