@@ -45,6 +45,9 @@ jobs:
             unzip -p "$apk" "META-INF/xposed/$f"
           done
           unzip -p "$apk" META-INF/xposed/java_init.list | grep -q .
+          # The pieces LSPatch puts into an app it repackages have to travel inside the APK.
+          unzip -l "$apk" | grep -E 'assets/(lspatch|keystore)'
+          unzip -l "$apk" | grep -q 'assets/lspatch/loader.dex'
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
