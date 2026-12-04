@@ -27,6 +27,7 @@ class LogPanel(
     init {
         list.layoutManager = LinearLayoutManager(activity)
         list.adapter = adapter
+        list.clipToOutline = true
         status.setText(R.string.log_waiting)
     }
 
@@ -96,11 +97,19 @@ class LogPanel(
     private fun toRow(line: String): Row {
         val match = LINE.find(line) ?: return Row(title = line, code = true)
         val (time, level, message) = match.destructured
-        return Row(title = message, subtitle = "$time  $level", code = true)
+        // Errors and warnings stand out; the rest keeps the normal colour.
+        val color = when (level) {
+            "E" -> ERROR
+            "W" -> WARNING
+            else -> null
+        }
+        return Row(title = message, subtitle = "$time  $level", code = true, titleColor = color)
     }
 
     private companion object {
         const val MAX_LINES = 1000
+        val ERROR = android.graphics.Color.parseColor("#F0655A")
+        val WARNING = android.graphics.Color.parseColor("#E0A53C")
         val LINE = Regex("""^(\S+ \S+)\s+(\w)/FlexDroid\(\s*\d+\):\s?(.*)$""")
     }
 }

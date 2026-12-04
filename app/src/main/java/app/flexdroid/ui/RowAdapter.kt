@@ -29,6 +29,8 @@ class Row(
     val dim: Boolean = false,
     /** Shows an arrow at the end: the row opens something (a class) instead of being selected. */
     val chevron: Boolean = false,
+    /** Colour of the title, or null for the normal text colour. */
+    val titleColor: Int? = null,
     val payload: Any? = null
 )
 
@@ -61,6 +63,7 @@ class RowAdapter(
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val icon: ImageView = view.findViewById(R.id.icon)
         val title: TextView = view.findViewById(R.id.title)
+        val normalTitleColor: Int = title.currentTextColor
         val subtitle: TextView = view.findViewById(R.id.subtitle)
         val extra: TextView = view.findViewById(R.id.extra)
         val toggle: MaterialSwitch = view.findViewById(R.id.toggle)
@@ -76,6 +79,7 @@ class RowAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val row = rows[position]
         holder.title.text = row.title
+        holder.title.setTextColor(row.titleColor ?: holder.normalTitleColor)
         holder.itemView.alpha = if (row.dim) 0.45f else 1f
         holder.title.typeface = if (row.code) Typeface.MONOSPACE else Typeface.DEFAULT
         holder.check.visibility = if (row.selected) View.VISIBLE else View.GONE

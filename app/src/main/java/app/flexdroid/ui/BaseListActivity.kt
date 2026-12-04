@@ -41,7 +41,11 @@ abstract class BaseListActivity : AppCompatActivity() {
         empty = findViewById(R.id.empty)
         action = findViewById(R.id.action)
         list.layoutManager = LinearLayoutManager(this)
-        list.addItemDecoration(DividerItemDecoration(this, DividerItemDecoration.VERTICAL))
+        // The rows sit in one rounded block, like a grouped table, with lines that start after the margin.
+        list.clipToOutline = true
+        val divider = DividerItemDecoration(this, DividerItemDecoration.VERTICAL)
+        getDrawable(R.drawable.divider)?.let { divider.setDrawable(it) }
+        list.addItemDecoration(divider)
     }
 
     override fun onSupportNavigateUp(): Boolean {
