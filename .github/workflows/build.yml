@@ -26,8 +26,10 @@ jobs:
         run: |
           mkdir -p app/libs
           gh release download v1.2 --repo JingMatrix/LSPatch --pattern 'lspatch-*-release.jar' --dir app/libs
+          # The jar bundles libraries the app already has; one copy of each is enough.
+          zip -q -d app/libs/*.jar 'com/google/common/*' 'com/google/thirdparty/*' 'org/checkerframework/*' \
+            'com/google/errorprone/*' 'com/google/j2objc/*' 'javax/annotation/*' 'META-INF/maven/*' 'java/*'
           ls -la app/libs
-          unzip -l app/libs/*.jar | awk '{print $4}' | cut -d/ -f1-3 | sort | uniq -c | sort -rn | head -60
 
       - name: Build debug APK
         run: |
