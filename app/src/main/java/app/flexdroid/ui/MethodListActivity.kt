@@ -22,6 +22,9 @@ class MethodListActivity : BaseListActivity() {
 
     /** Shown as the first row when the app itself contains the superclass. */
     private var superclass: String? = null
+
+    /** The superclass as declared, even when it belongs to Android and cannot be opened. */
+    private var declaredSuperclass: String? = null
     private var loaded = false
 
     /** Signatures of the methods ticked on this screen. */
@@ -48,14 +51,19 @@ class MethodListActivity : BaseListActivity() {
             val info = index.classInfo(className)
             // Inherited methods live in the superclass, so offer a way up when it is part of the app.
             val parent = info?.superclass?.takeIf { index.classNames.binarySearch(it) >= 0 }
-            Pair(parent, info?.methods ?: emptyList())
+            Triple(parent, info?.superclass, info?.methods ?: emptyList())
         }) { result ->
             if (isDestroyed) return@run
             progress.visibility = View.GONE
             loaded = true
             result.onSuccess {
                 superclass = it.first
-                methods = it.second
+                declaredSuperclass = it.second
+                methods = it.third
+                showHeader(
+                    className + "\n" + getString(R.string.extends_class, declaredSuperclass ?: "?") +
+                        "\n" + getString(R.string.select_methods)
+                )
                 render()
             }.onFailure {
                 showEmpty(getString(R.string.load_failed, it.message ?: it.javaClass.simpleName))

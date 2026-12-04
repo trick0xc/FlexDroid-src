@@ -9,6 +9,7 @@ import android.widget.FrameLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.highcapable.yukihookapi.YukiHook
+import app.flexdroid.BuildConfig
 import app.flexdroid.R
 import app.flexdroid.data.PatchStore
 import app.flexdroid.data.Root
@@ -36,15 +37,20 @@ class MainActivity : BaseListActivity() {
         super.onCreate(savedInstanceState)
         setTitle(R.string.app_name)
         list.adapter = adapter
-        showHeader(getString(R.string.status_inactive))
+        showStatus(false)
         showAction(R.string.new_patch) {
             pickApp.launch(Intent(this, AppPickerActivity::class.java))
         }
         YukiHook.Status.observeFrameworkService(lifecycle) { available ->
             runOnUiThread {
-                showHeader(getString(if (available) R.string.status_active else R.string.status_inactive))
+                showStatus(available)
             }
         }
+    }
+
+    private fun showStatus(active: Boolean) {
+        val status = getString(if (active) R.string.status_active else R.string.status_inactive)
+        showHeader(status + "\n" + getString(R.string.version, BuildConfig.VERSION_NAME))
     }
 
     override fun onResume() {

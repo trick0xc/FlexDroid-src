@@ -51,6 +51,8 @@
     <string name="processing">Processando o app: dex %1$d de %2$d.\nIsso só acontece na primeira vez; depois abre na hora.</string>
     <string name="reprocess">Processar o app de novo</string>
     <string name="superclass">↑ Superclasse: %1$s</string>
+    <string name="extends_class">Herda de: %1$s</string>
+    <string name="version">Versão %1$s</string>
     <string name="check_mark">✓</string>
     <string name="add_selected">Adicionar %1$d unit(s)</string>
     <string name="select_methods">Toque nos métodos para selecionar</string>
