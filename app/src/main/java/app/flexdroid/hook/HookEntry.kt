@@ -27,5 +27,9 @@ class HookEntry : YukiHookXposedModule {
         loadApp(excludeSelf = true) {
             PatchApplier.apply(this)
         }
+        // Patches made for the Android system run inside system_server.
+        loadSystem {
+            PatchApplier.apply(this, Shared.SYSTEM)
+        }
     }
 }

@@ -12,8 +12,12 @@ import java.lang.reflect.Member
 /** Runs inside the target app: reads the enabled patches and installs one hook per unit. */
 object PatchApplier {
 
-    /** A value decided ahead of time, so the hook callback does no parsing. */
-    private class Planned(val index: Int, val value: Any?)
+    /** Gives the replacement value for one call. Built ahead of time, so the hook does no parsing. */
+    private fun interface Producer {
+        fun get(self: Any?, args: Array<Any?>): Any?
+    }
+
+    private class Planned(val index: Int, val producer: Producer)
 
     /** A unit whose class was not there yet; tried again with each class loader the app creates. */
     private class Pending(val patchName: String, val unit: PatchUnit)
@@ -23,8 +27,8 @@ object PatchApplier {
     /** Stops a retry from starting another one when hooking itself creates a class loader. */
     private val retrying = ThreadLocal<Boolean>()
 
-    fun apply(param: PackageParam) {
-        val packageName = param.packageName
+    /** @param packageName the app the patches are looked up for; the system passes [Shared.SYSTEM] */
+    fun apply(param: PackageParam, packageName: String = param.packageName) {
         val json = runCatching { param.preferences(Shared.PREFS_NAME).getString(Shared.KEY_PATCHES, "") }
             .onFailure { Log.e(Shared.TAG, "Could not read patches for $packageName", it) }
             .getOrDefault("")
@@ -113,21 +117,15 @@ object PatchApplier {
         val arguments = unit.argOverrides.entries
             .filter { it.value.mode != Mode.KEEP && it.key in unit.paramTypes.indices }
             .map { (index, override) ->
-                val type = unit.paramTypes[index]
-                require(Types.isValid(type, override, isReturn = false)) { "Bad value for argument $index" }
-                Planned(index, if (override.mode == Mode.NULL) null else Types.parse(type, override.value))
+                Planned(index, producer(classLoader, unit.paramTypes[index], override, isReturn = false))
             }
 
         val returnOverride = unit.returnOverride
         // Constructors have no return value to replace.
         val replaceResult = returnOverride.mode != Mode.KEEP && !unit.isConstructor
-        var resultValue: Any? = null
-        if (replaceResult) {
-            require(Types.isValid(unit.returnType, returnOverride, isReturn = true)) { "Bad return value" }
-            if (returnOverride.mode == Mode.VALUE) {
-                resultValue = Types.parse(unit.returnType, returnOverride.value)
-            }
-        }
+        val resultProducer = if (replaceResult) {
+            producer(classLoader, unit.returnType, returnOverride, isReturn = true)
+        } else null
         val script = if (unit.script.isNotBlank()) {
             engine.value.compile(unit.script, unit.paramTypes.size)
         } else null
@@ -150,7 +148,7 @@ object PatchApplier {
                     if (onlyClass != null && !onlyClass.isInstance(self)) return@before
                     if (logCalls) Log.i(Shared.TAG, describeCall(shortLabel, self, args))
                     for (planned in arguments) {
-                        if (planned.index < args.size) args[planned.index] = planned.value
+                        if (planned.index < args.size) args[planned.index] = planned.producer.get(self, args)
                     }
                     if (script != null) {
                         val api = ScriptEngine.ScriptApi(classLoader) { callOriginal() }
@@ -169,7 +167,7 @@ object PatchApplier {
                         }
                     }
                     // Setting the result here skips the original method.
-                    if (replaceResult) result = resultValue
+                    if (resultProducer != null) result = resultProducer.get(self, args)
                 }
             }
         }
@@ -184,6 +182,46 @@ object PatchApplier {
         }
         val owner = if (self == null) "" else " em " + self.javaClass.name
         return "chamada: $label$owner $values"
+    }
+
+    private fun producer(classLoader: ClassLoader, type: String, override: app.flexdroid.model.Override, isReturn: Boolean): Producer {
+        require(Types.isValid(type, override, isReturn)) { "Bad value for ${Types.readable(type)}" }
+        return when (override.mode) {
+            Mode.KEEP, Mode.NULL -> Producer { _, _ -> null }
+            Mode.VALUE -> {
+                val value = Types.parse(type, override.value)
+                Producer { _, _ -> value }
+            }
+            Mode.ARG -> {
+                val index = override.value.toInt()
+                Producer { _, args -> args.getOrNull(index) }
+            }
+            Mode.SELF -> Producer { self, _ -> self }
+            // A new one per call: the app may add to it.
+            Mode.EMPTY -> if (Types.isArray(type)) {
+                val component = toClass(classLoader, type.substring(1))
+                Producer { _, _ -> java.lang.reflect.Array.newInstance(component, 0) }
+            } else {
+                Producer { _, _ -> Types.newEmpty(type) }
+            }
+            Mode.ENUM -> {
+                val constant = enumConstant(toClass(classLoader, type), override.value.trim())
+                Producer { _, _ -> constant }
+            }
+        }
+    }
+
+    /** Finds an enum constant by its name or, when [text] is a number, by its position. */
+    private fun enumConstant(type: Class<*>, text: String): Any {
+        val constants = type.enumConstants
+        require(constants != null && constants.isNotEmpty()) { "${type.name} is not an enum" }
+        val position = text.toIntOrNull()
+        if (position != null) {
+            require(position in constants.indices) { "${type.name} has no constant at position $position" }
+            return constants[position]!!
+        }
+        return constants.firstOrNull { (it as Enum<*>).name == text }
+            ?: throw IllegalArgumentException("${type.name} has no constant named $text")
     }
 
     private fun resolve(classLoader: ClassLoader, unit: PatchUnit): Member {

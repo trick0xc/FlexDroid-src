@@ -29,8 +29,8 @@
     <string name="no_apps">Nenhum app encontrado.</string>
 
     <string name="add_units">Adicionar units</string>
-    <string name="no_units">Este patch ainda não tem units.\nToque em “Adicionar units” para escolher métodos do app.</string>
-    <string name="rename">Renomear</string>
+    <string name="no_units">Este patch ainda não tem units.\nToque em “Adicionar units” para escolher métodos do app.\n\nDepois: deslize uma unit para remover, segure e arraste para reordenar.</string>
+    <string name="rename">Nome e detalhes</string>
     <string name="request_scope">Pedir escopo ao LSPosed</string>
     <string name="restart_app">Reiniciar o app alvo (root)</string>
     <string name="delete_patch">Excluir patch</string>
@@ -60,7 +60,6 @@
     <string name="check_mark">✓</string>
     <string name="add_selected">Adicionar %1$d unit(s)</string>
     <string name="select_methods">Toque nos métodos para selecionar</string>
-    <string name="view_log">Log dos hooks (root)</string>
     <string name="log_empty">Nenhuma linha no log. Abra o app alvo com um patch ativo e tente de novo.</string>
     <string name="no_root">Sem acesso root.</string>
     <string name="section_return">Retorno</string>
@@ -100,7 +99,7 @@
     <string name="only_class_help">Use quando o método vem de uma superclasse compartilhada: a unit age só nos objetos desta classe e deixa os outros como estão.</string>
     <string name="section_monitor">Monitorar</string>
     <string name="log_calls">Registrar chamadas no log</string>
-    <string name="log_calls_help">Cada chamada aparece em “Log dos hooks” na tela inicial, com a classe do objeto e os argumentos. Serve para descobrir qual método é usado.</string>
+    <string name="log_calls_help">Cada chamada aparece na aba “Log”, com a classe do objeto e os argumentos. Serve para descobrir qual método é usado.</string>
     <string name="advanced_closed">Avançado: código Java  ▸</string>
     <string name="advanced_open">Avançado: código Java  ▾</string>
     <string name="search_classes">Buscar classe</string>
@@ -120,5 +119,34 @@
     <string name="restart_not_needed">O app alvo está fechado: o patch vale quando ele abrir.</string>
     <string name="native_method">nativo (JNI)</string>
     <string name="unit_missing">⚠ não existe nesta versão do app</string>
+    <string name="tab_log">Log</string>
+    <string name="tab_settings">Ajustes</string>
+    <string name="log_clear">Limpar</string>
+    <string name="log_waiting">Aguardando… Abra o app alvo com um patch ligado.</string>
+    <string name="log_count">%1$d linha(s), ao vivo</string>
+    <string name="setting_auto_restart">Reiniciar o app ao ligar ou desligar um patch</string>
+    <string name="setting_auto_restart_help">Usa root. Só reinicia se o app estiver aberto.</string>
+    <string name="setting_author">Seu nome de autor</string>
+    <string name="setting_author_help">Vai nos patches novos e aparece para quem receber o patch.</string>
+    <string name="setting_forget">Apagar apps processados</string>
+    <string name="setting_forget_done">Apagado. Cada app será processado de novo ao ser aberto.</string>
+    <string name="setting_forget_help">Libera o espaço usado pelas listas de classes já extraídas.</string>
+    <string name="system_app">Sistema Android</string>
+    <string name="system_app_note">android · roda no system_server</string>
+    <string name="system_warning_title">Patch no sistema</string>
+    <string name="system_warning">Um patch errado no sistema pode impedir o aparelho de ligar. Se isso acontecer, inicie em modo de segurança do Magisk (segure volume − durante a inicialização) e desative o FlexDroid no LSPosed.\n\nO patch só vale depois de reiniciar o aparelho, e o LSPosed precisa ter “Estrutura do sistema” marcada no escopo do módulo.</string>
+    <string name="system_warning_ok">Entendi</string>
+    <string name="restart_system">Patch do sistema: reinicie o aparelho para aplicar.</string>
+    <string name="patch_description">Descrição</string>
+    <string name="patch_author">Autor</string>
+    <string name="by_author">por %1$s</string>
+    <string name="opt_empty">Vazio</string>
+    <string name="opt_enum">Constante</string>
+    <string name="opt_self">O próprio objeto</string>
+    <string name="opt_arg">Argumento %1$d</string>
+    <string name="enum_hint">Nome da constante ou posição (0, 1, 2…)</string>
+    <string name="value_arg">argumento %1$d</string>
+    <string name="value_self">o próprio objeto</string>
+    <string name="value_empty">vazio</string>
     <string name="unit_saved">Unit salva. Reinicie o app alvo para aplicar.</string>
 </resources>

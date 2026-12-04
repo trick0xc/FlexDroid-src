@@ -3,8 +3,15 @@ package app.flexdroid.model
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** How a return value or an argument is overridden. */
-enum class Mode { KEEP, VALUE, NULL }
+/**
+ * How a return value or an argument is overridden.
+ * - [VALUE]: the typed text, parsed for the slot's type
+ * - [ARG]: one of the method's arguments; the value is its index
+ * - [SELF]: the object the method was called on
+ * - [EMPTY]: a new empty list, set, map or array
+ * - [ENUM]: an enum constant, given by name or by position
+ */
+enum class Mode { KEEP, VALUE, NULL, ARG, SELF, EMPTY, ENUM }
 
 /**
  * An override for one slot (the return value or one argument).
@@ -115,7 +122,9 @@ data class Patch(
     val enabled: Boolean = true,
     val units: List<PatchUnit> = emptyList(),
     /** Index of the card colour chosen by the user, or -1 to pick one from the id. */
-    val color: Int = -1
+    val color: Int = -1,
+    val description: String = "",
+    val author: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -123,6 +132,8 @@ data class Patch(
         .put("package", packageName)
         .put("enabled", enabled)
         .put("color", color)
+        .put("description", description)
+        .put("author", author)
         .put("units", JSONArray(units.map { it.toJson() }))
 
     companion object {
@@ -138,7 +149,9 @@ data class Patch(
                 packageName = json.getString("package"),
                 enabled = json.optBoolean("enabled", true),
                 units = parsed,
-                color = json.optInt("color", -1)
+                color = json.optInt("color", -1),
+                description = json.optString("description"),
+                author = json.optString("author")
             )
         }
 
@@ -167,4 +180,7 @@ object Shared {
     const val PREFS_NAME = "flexdroid_patches"
     const val KEY_PATCHES = "patches"
     const val TAG = "FlexDroid"
+
+    /** Package name that stands for the Android system itself (system_server). */
+    const val SYSTEM = "android"
 }

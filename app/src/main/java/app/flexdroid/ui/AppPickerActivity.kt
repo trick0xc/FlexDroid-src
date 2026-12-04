@@ -7,6 +7,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import app.flexdroid.R
+import app.flexdroid.model.Shared
 
 /** Lists the installed apps and returns the chosen package name. */
 class AppPickerActivity : BaseListActivity() {
@@ -42,7 +43,7 @@ class AppPickerActivity : BaseListActivity() {
     private fun loadApps(): List<AppEntry> {
         val pm = packageManager
         return pm.getInstalledApplications(0)
-            .filter { it.packageName != packageName }
+            .filter { it.packageName != packageName && it.packageName != Shared.SYSTEM }
             .map { info ->
                 AppEntry(
                     packageName = info.packageName,
@@ -59,7 +60,19 @@ class AppPickerActivity : BaseListActivity() {
             (showSystem || !app.isSystem) &&
                 (needle.isEmpty() || app.label.contains(needle, true) || app.packageName.contains(needle, true))
         }
-        adapter.submit(visible.map {
+        // The Android system itself comes first: it is not a normal app but can be patched too.
+        val systemLabel = getString(R.string.system_app)
+        val system = if (needle.isEmpty() || systemLabel.contains(needle, true)) {
+            listOf(
+                Row(
+                    title = systemLabel,
+                    subtitle = getString(R.string.system_app_note),
+                    iconPackage = Shared.SYSTEM,
+                    payload = Shared.SYSTEM
+                )
+            )
+        } else emptyList()
+        adapter.submit(system + visible.map {
             Row(title = it.label, subtitle = it.packageName, iconPackage = it.packageName, payload = it.packageName)
         })
         val loading = progress.visibility == View.VISIBLE

@@ -24,6 +24,26 @@ object Types {
         "I" to "int", "J" to "long", "F" to "float", "D" to "double"
     )
 
+    private val emptyMakers: Map<String, () -> Any> = mapOf(
+        "Ljava/util/List;" to { ArrayList<Any?>() },
+        "Ljava/util/Collection;" to { ArrayList<Any?>() },
+        "Ljava/lang/Iterable;" to { ArrayList<Any?>() },
+        "Ljava/util/ArrayList;" to { ArrayList<Any?>() },
+        "Ljava/util/Set;" to { HashSet<Any?>() },
+        "Ljava/util/HashSet;" to { HashSet<Any?>() },
+        "Ljava/util/Map;" to { HashMap<Any?, Any?>() },
+        "Ljava/util/HashMap;" to { HashMap<Any?, Any?>() }
+    )
+
+    fun isArray(descriptor: String): Boolean = descriptor.startsWith("[")
+
+    /** True when "empty" can be offered: arrays and the common collection types. */
+    fun hasEmpty(descriptor: String): Boolean = isArray(descriptor) || descriptor in emptyMakers
+
+    /** A new empty collection for the type. Arrays are made by the caller, which has the class. */
+    fun newEmpty(descriptor: String): Any =
+        emptyMakers[descriptor]?.invoke() ?: throw IllegalArgumentException("No empty value for $descriptor")
+
     fun isPrimitive(descriptor: String): Boolean = descriptor.length == 1
 
     /** True when `null` is a legal value for the type. */
@@ -92,6 +112,10 @@ object Types {
         Mode.KEEP -> true
         Mode.NULL -> isNullable(descriptor) || (isReturn && descriptor == "V")
         Mode.VALUE -> runCatching { parse(descriptor, override.value) }.isSuccess
+        Mode.ARG -> (override.value.toIntOrNull() ?: -1) >= 0
+        Mode.SELF -> !isPrimitive(descriptor)
+        Mode.EMPTY -> hasEmpty(descriptor)
+        Mode.ENUM -> !isPrimitive(descriptor) && !isArray(descriptor) && override.value.isNotBlank()
     }
 
     /**

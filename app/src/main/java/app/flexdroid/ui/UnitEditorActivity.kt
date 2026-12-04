@@ -20,6 +20,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import app.flexdroid.R
 import app.flexdroid.data.PatchStore
+import app.flexdroid.dex.DexRepo
 import app.flexdroid.hook.ScriptEngine
 import app.flexdroid.model.Mode
 import app.flexdroid.model.Override
@@ -31,7 +32,7 @@ class UnitEditorActivity : AppCompatActivity() {
 
     /** One choice in a slot's dropdown. [fixedValue] is used when no text has to be typed. */
     private class Option(val label: String, val mode: Mode, val fixedValue: String? = null) {
-        val needsInput: Boolean get() = mode == Mode.VALUE && fixedValue == null
+        val needsInput: Boolean get() = fixedValue == null && (mode == Mode.VALUE || mode == Mode.ENUM)
         override fun toString(): String = label
     }
 
@@ -47,8 +48,9 @@ class UnitEditorActivity : AppCompatActivity() {
             val option = options[chips.indexOfFirst { it.isChecked }.coerceIn(0, options.lastIndex)]
             return when (option.mode) {
                 Mode.KEEP -> Override.KEEP
-                Mode.NULL -> Override(Mode.NULL)
-                Mode.VALUE -> Override(Mode.VALUE, option.fixedValue ?: input.text.toString())
+                Mode.NULL, Mode.SELF, Mode.EMPTY -> Override(option.mode)
+                Mode.VALUE, Mode.ENUM, Mode.ARG ->
+                    Override(option.mode, option.fixedValue ?: input.text.toString())
             }
         }
     }
@@ -64,6 +66,10 @@ class UnitEditorActivity : AppCompatActivity() {
     private val slots = ArrayList<Slot>()
     private lateinit var scriptInput: EditText
     private var paramCount = 0
+
+    /** Descriptors, among the unit's types, of classes that are enums in the target app. */
+    private var enumTypes: Set<String> = emptySet()
+    private lateinit var unit: PatchUnit
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,8 +88,24 @@ class UnitEditorActivity : AppCompatActivity() {
             finish()
             return
         }
-        build(unit)
-        findViewById<View>(R.id.action).setOnClickListener { save() }
+        this.unit = unit
+        // Whether a type is an enum is only known from the processed app, so look first.
+        val appContext = applicationContext
+        val targetPackage = PatchStore.get(patchId)?.packageName.orEmpty()
+        Bg.run({ findEnums(appContext, targetPackage, unit) }) { result ->
+            if (isDestroyed) return@run
+            enumTypes = result.getOrDefault(emptySet())
+            build(unit)
+            findViewById<View>(R.id.action).setOnClickListener { save() }
+        }
+    }
+
+    private fun findEnums(context: android.content.Context, targetPackage: String, unit: PatchUnit): Set<String> {
+        if (!DexRepo.isExtracted(context, targetPackage)) return emptySet()
+        val index = DexRepo.get(context, targetPackage)
+        return (unit.paramTypes + unit.returnType).distinct().filter { type ->
+            type.startsWith("L") && index.classInfo(Types.readable(type))?.superclass == "java.lang.Enum"
+        }.toSet()
     }
 
     private fun currentUnit(): PatchUnit? =
@@ -226,6 +248,21 @@ class UnitEditorActivity : AppCompatActivity() {
             Types.Kind.TEXT -> options += Option(getString(R.string.opt_value), Mode.VALUE)
             Types.Kind.OBJECT -> Unit
         }
+        if (Types.hasEmpty(type)) options += Option(getString(R.string.opt_empty), Mode.EMPTY)
+        if (type in enumTypes) options += Option(getString(R.string.opt_enum), Mode.ENUM)
+        if (isReturn && !Types.isPrimitive(type)) {
+            // The object itself or an argument can be handed back when the types agree.
+            val anyObject = type == "Ljava/lang/Object;"
+            val ownType = "L" + unit.className.replace('.', '/') + ";"
+            if (!unit.isStatic && (anyObject || type == ownType)) {
+                options += Option(getString(R.string.opt_self), Mode.SELF)
+            }
+            unit.paramTypes.forEachIndexed { position, argType ->
+                if (argType == type || (anyObject && !Types.isPrimitive(argType))) {
+                    options += Option(getString(R.string.opt_arg, position), Mode.ARG, position.toString())
+                }
+            }
+        }
         if (Types.isNullable(type)) options += Option(getString(R.string.opt_null), Mode.NULL)
         return options
     }
@@ -254,12 +291,15 @@ class UnitEditorActivity : AppCompatActivity() {
         target.addView(group, matchWidth(4))
 
         val input = field().apply {
-            hint = getString(R.string.value_hint)
+            hint = getString(if (type in enumTypes) R.string.enum_hint else R.string.value_hint)
             setSingleLine()
             inputType = when (type) {
                 "Ljava/lang/String;", "Ljava/lang/CharSequence;", "C", "Ljava/lang/Character;" ->
                     InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                else -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or
+                // Only an enum constant can be typed for an object.
+                else -> if (Types.kind(type) == Types.Kind.OBJECT) {
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                } else InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or
                     InputType.TYPE_NUMBER_FLAG_DECIMAL
             }
             visibility = View.GONE

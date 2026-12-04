@@ -5,7 +5,9 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.EditText
-import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import app.flexdroid.R
@@ -14,6 +16,7 @@ import app.flexdroid.dex.DexRepo
 import app.flexdroid.data.ScopeHelper
 import app.flexdroid.model.Patch
 import app.flexdroid.model.PatchUnit
+import app.flexdroid.model.Shared
 
 /** One patch: its target app and the list of units. */
 class PatchActivity : BaseListActivity() {
@@ -25,14 +28,39 @@ class PatchActivity : BaseListActivity() {
 
     private val adapter = RowAdapter(
         onClick = { row -> editUnit(row.payload as PatchUnit) },
-        onLongClick = { row -> confirmRemove(row.payload as PatchUnit) },
         onToggle = { row, isChecked -> setUnitEnabled(row.payload as PatchUnit, isChecked) }
     )
+
+    /** Swipe a unit sideways to remove it; hold and drag to change the order. */
+    private val gestures = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
+        ItemTouchHelper.UP or ItemTouchHelper.DOWN,
+        ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+    ) {
+        override fun onMove(
+            recyclerView: RecyclerView,
+            viewHolder: RecyclerView.ViewHolder,
+            target: RecyclerView.ViewHolder
+        ): Boolean {
+            adapter.move(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+            return true
+        }
+
+        override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+            val unit = adapter.current.getOrNull(viewHolder.bindingAdapterPosition)?.payload as? PatchUnit
+            if (unit == null) refresh() else confirmRemove(unit)
+        }
+
+        override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+            super.clearView(recyclerView, viewHolder)
+            saveOrder()
+        }
+    })
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         patchId = intent.getStringExtra(Extras.PATCH_ID).orEmpty()
         list.adapter = adapter
+        gestures.attachToRecyclerView(list)
         showAction(R.string.add_units) {
             val patch = PatchStore.get(patchId) ?: return@showAction
             if (!Apps.isInstalled(this, patch.packageName)) {
@@ -65,8 +93,13 @@ class PatchActivity : BaseListActivity() {
             false -> getString(R.string.scope_no)
             null -> getString(R.string.scope_unknown)
         }
+        val details = listOfNotNull(
+            patch.description.ifBlank { null },
+            if (patch.author.isBlank()) null else getString(R.string.by_author, patch.author)
+        )
         showHeader(
-            getString(R.string.patch_header, Apps.label(this, patch.packageName), patch.packageName, scope)
+            (details + getString(R.string.patch_header, appLabel(patch), patch.packageName, scope))
+                .joinToString("\n")
         )
         adapter.submit(patch.units.map { unit ->
             Row(
@@ -76,6 +109,7 @@ class PatchActivity : BaseListActivity() {
                 else Summary.changes(this, unit),
                 code = true,
                 checked = unit.enabled,
+                dim = !unit.enabled,
                 payload = unit
             )
         })
@@ -117,11 +151,25 @@ class PatchActivity : BaseListActivity() {
         )
     }
 
+    private fun appLabel(patch: Patch): String =
+        if (patch.packageName == Shared.SYSTEM) getString(R.string.system_app) else Apps.label(this, patch.packageName)
+
     private fun setUnitEnabled(unit: PatchUnit, enabled: Boolean) {
         val patch = PatchStore.get(patchId) ?: return
         PatchStore.put(
             patch.copy(units = patch.units.map { if (it.signature == unit.signature) it.copy(enabled = enabled) else it })
         )
+        // Posted so the list is not rebuilt while the switch is still animating.
+        list.post { if (!isDestroyed) refresh() }
+    }
+
+    /** Stores the units in the order they have on screen after a drag. */
+    private fun saveOrder() {
+        val patch = PatchStore.get(patchId) ?: return
+        val order = adapter.current.mapNotNull { (it.payload as? PatchUnit)?.signature }
+        val bySignature = patch.units.associateBy { it.signature }
+        val sorted = order.mapNotNull { bySignature[it] }
+        if (sorted.size == patch.units.size && sorted != patch.units) PatchStore.put(patch.copy(units = sorted))
     }
 
     /** Sends the patch as text, to be pasted into "Importar patch" on another device. */
@@ -147,6 +195,8 @@ class PatchActivity : BaseListActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.remove_unit_title)
             .setMessage(Summary.title(unit))
+            // A swiped row has left the screen; bring it back when nothing is removed.
+            .setOnDismissListener { refresh() }
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.delete) { _, _ ->
                 val patch = PatchStore.get(patchId) ?: return@setPositiveButton
@@ -182,27 +232,37 @@ class PatchActivity : BaseListActivity() {
         return true
     }
 
+    /** Name, description and author; they travel with the patch when it is shared. */
     private fun rename(patch: Patch) {
-        val input = EditText(this).apply {
-            setText(patch.name)
-            setSingleLine()
-            selectAll()
+        fun field(text: String, hintRes: Int, lines: Int) = EditText(this).apply {
+            setText(text)
+            setHint(hintRes)
+            if (lines == 1) setSingleLine() else maxLines = lines
         }
-        val container = FrameLayout(this).apply {
+        val name = field(patch.name, R.string.patch_name, 1)
+        val description = field(patch.description, R.string.patch_description, 4)
+        val author = field(patch.author, R.string.patch_author, 1)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             val margin = (20 * resources.displayMetrics.density).toInt()
             setPadding(margin, margin / 2, margin, 0)
-            addView(input)
+            addView(name)
+            addView(description)
+            addView(author)
         }
         MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.patch_name)
+            .setTitle(R.string.rename)
             .setView(container)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.ok) { _, _ ->
-                val name = input.text.toString().trim()
-                if (name.isNotEmpty()) {
-                    PatchStore.put(patch.copy(name = name))
-                    refresh()
-                }
+                PatchStore.put(
+                    patch.copy(
+                        name = name.text.toString().trim().ifEmpty { patch.name },
+                        description = description.text.toString().trim(),
+                        author = author.text.toString().trim()
+                    )
+                )
+                refresh()
             }
             .show()
     }

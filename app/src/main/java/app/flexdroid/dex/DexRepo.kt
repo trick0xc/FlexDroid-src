@@ -10,6 +10,9 @@ import java.io.File
  */
 object DexRepo {
 
+    private const val SYSTEM_PACKAGE = "android"
+    private val SYSTEM_FILES = listOf("/system/framework/services.jar", "/system/framework/framework.jar")
+
     private var cachedKey: String? = null
     private var cached: DexIndex? = null
 
@@ -22,8 +25,13 @@ object DexRepo {
 
     @Synchronized
     fun get(context: Context, packageName: String, progress: (Int, Int) -> Unit = { _, _ -> }): DexIndex {
-        val info = context.packageManager.getApplicationInfo(packageName, 0)
-        val paths = listOf(info.sourceDir) + (info.splitSourceDirs?.toList() ?: emptyList())
+        val paths = if (packageName == SYSTEM_PACKAGE) {
+            // The system's own "APK" has no code; its classes are in these files.
+            SYSTEM_FILES.filter { File(it).isFile }
+        } else {
+            val info = context.packageManager.getApplicationInfo(packageName, 0)
+            listOf(info.sourceDir) + (info.splitSourceDirs?.toList() ?: emptyList())
+        }
         // An update replaces the APK, which changes its path or its modification time.
         val key = paths.joinToString("|") { it + "@" + File(it).lastModified() }
         cached?.let { if (cachedKey == key) return it }
@@ -33,6 +41,14 @@ object DexRepo {
         cached = index
         cachedKey = key
         return index
+    }
+
+    /** Throws away every saved index, to free the space they take. */
+    @Synchronized
+    fun forgetAll(context: Context) {
+        cached = null
+        cachedKey = null
+        File(context.filesDir, "extracted").deleteRecursively()
     }
 
     /** Throws away the saved index so that the next [get] extracts the app again. */

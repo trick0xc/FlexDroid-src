@@ -6,6 +6,7 @@ import android.os.Looper
 import android.widget.Toast
 import app.flexdroid.R
 import app.flexdroid.data.Root
+import app.flexdroid.model.Shared
 
 /** Restarts the target app with root so that a changed patch takes effect. */
 object Restarter {
@@ -17,6 +18,11 @@ object Restarter {
      * @param onlyIfRunning leaves a closed app alone: it reads the patches when it next starts anyway
      */
     fun restart(activity: Activity, target: String, onlyIfRunning: Boolean) {
+        if (target == Shared.SYSTEM) {
+            // The system only reads the patches when the device starts.
+            toast(activity, R.string.restart_system)
+            return
+        }
         // The name goes into a root shell command, so accept only package-name characters.
         if (!target.matches(Regex("[A-Za-z0-9._]+"))) return
         val command = if (onlyIfRunning) {

@@ -32,12 +32,12 @@ object Summary {
             parts += if (unit.returnType == "V") {
                 context.getString(R.string.summary_skip)
             } else {
-                context.getString(R.string.summary_return, value(ret))
+                context.getString(R.string.summary_return, value(context, ret))
             }
         }
         unit.argOverrides.toSortedMap().forEach { (index, override) ->
             if (override.mode != Mode.KEEP) {
-                parts += context.getString(R.string.summary_arg, index, value(override))
+                parts += context.getString(R.string.summary_arg, index, value(context, override))
             }
         }
         if (unit.logCalls) parts += context.getString(R.string.summary_log)
@@ -48,6 +48,11 @@ object Summary {
         return if (parts.isEmpty()) context.getString(R.string.no_changes) else parts.joinToString("; ")
     }
 
-    private fun value(override: Override): String =
-        if (override.mode == Mode.NULL) "null" else override.value
+    private fun value(context: Context, override: Override): String = when (override.mode) {
+        Mode.NULL -> "null"
+        Mode.ARG -> context.getString(R.string.value_arg, override.value.toIntOrNull() ?: 0)
+        Mode.SELF -> context.getString(R.string.value_self)
+        Mode.EMPTY -> context.getString(R.string.value_empty)
+        Mode.KEEP, Mode.VALUE, Mode.ENUM -> override.value
+    }
 }

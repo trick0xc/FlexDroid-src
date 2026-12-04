@@ -27,7 +27,17 @@ Tipos que aceitam valor: `boolean`, `byte`, `short`, `char`, `int`, `long`,
 - **Busca de métodos:** na tela de classes, o botão "Métodos" faz a busca
   procurar pelo nome do método no app inteiro.
 - **Compartilhar, importar e duplicar:** o menu do patch envia o patch como
-  texto; "Importar patch", na tela inicial, recebe esse texto.
+  texto; "Importar patch", na aba Ajustes, recebe esse texto.
+
+- **Abas:** Patches, Log (ao vivo, com root) e Ajustes.
+- **Mais valores sem código:** além de texto, número e `null`, um retorno pode
+  ser um dos argumentos, o próprio objeto, uma lista/conjunto/mapa/array vazio
+  ou uma constante de enum.
+- **Descrição e autor:** em "Nome e detalhes", no menu do patch.
+- **Gestos:** deslize uma unit para remover; segure e arraste para reordenar.
+- **Patches do sistema:** "Sistema Android" aparece no topo da lista de apps.
+  Vale só após reiniciar o aparelho, e um patch errado pode impedir a
+  inicialização (recupere pelo modo de segurança do Magisk).
 
 ## Métodos herdados e monitor
 
@@ -36,7 +46,7 @@ Tipos que aceitam valor: `boolean`, `byte`, `short`, `char`, `int`, `long`,
   Assim dá para bloquear o método herdado só naquela classe, sem afetar as
   outras que usam a mesma superclasse. O campo fica em "Quando aplicar".
 - **Registrar chamadas no log:** liga um registro de cada chamada do método
-  (classe do objeto e argumentos), visível em "Log dos hooks". Serve para
+  (classe do objeto e argumentos), visível na aba Log. Serve para
   descobrir qual método o app usa, sem escrever código.
 
 ## Units com código

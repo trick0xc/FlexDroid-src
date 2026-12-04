@@ -25,6 +25,8 @@ class Row(
     val selected: Boolean = false,
     /** Uses a monospace face for the title, for method signatures. */
     val code: Boolean = false,
+    /** Draws the row faded, for something that is switched off. */
+    val dim: Boolean = false,
     val payload: Any? = null
 )
 
@@ -36,6 +38,18 @@ class RowAdapter(
 
     private var rows: List<Row> = emptyList()
     private val icons = LruCache<String, Drawable>(64)
+
+    /** The rows as shown now, including the order changes made by [move]. */
+    val current: List<Row> get() = rows
+
+    /** Moves a row while it is being dragged. */
+    fun move(from: Int, to: Int) {
+        if (from !in rows.indices || to !in rows.indices) return
+        val changed = ArrayList(rows)
+        changed.add(to, changed.removeAt(from))
+        rows = changed
+        notifyItemMoved(from, to)
+    }
 
     fun submit(newRows: List<Row>) {
         rows = newRows
@@ -59,6 +73,7 @@ class RowAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val row = rows[position]
         holder.title.text = row.title
+        holder.itemView.alpha = if (row.dim) 0.45f else 1f
         holder.title.typeface = if (row.code) Typeface.MONOSPACE else Typeface.DEFAULT
         holder.check.visibility = if (row.selected) View.VISIBLE else View.GONE
         bindText(holder.subtitle, row.subtitle)
