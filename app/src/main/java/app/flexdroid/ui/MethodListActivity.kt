@@ -8,9 +8,11 @@ import app.flexdroid.data.PatchStore
 import app.flexdroid.dex.DexRepo
 import app.flexdroid.dex.MethodInfo
 import app.flexdroid.model.PatchUnit
-import app.flexdroid.model.Types
 
-/** Methods of one class. Tapping a method adds it to the patch as a unit and opens the editor. */
+/**
+ * Methods of one class. Tapping selects methods; the button adds all selected
+ * ones to the patch as units. A method that is already a unit opens its editor.
+ */
 class MethodListActivity : BaseListActivity() {
 
     private lateinit var patchId: String
@@ -18,7 +20,10 @@ class MethodListActivity : BaseListActivity() {
     private var methods: List<MethodInfo> = emptyList()
     private var loaded = false
 
-    private val adapter = RowAdapter(onClick = { row -> pick(row.payload as MethodInfo) })
+    /** Signatures of the methods ticked on this screen. */
+    private val selected = LinkedHashSet<String>()
+
+    private val adapter = RowAdapter(onClick = { row -> tap(row.payload as MethodInfo) })
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,7 +31,7 @@ class MethodListActivity : BaseListActivity() {
         className = intent.getStringExtra(Extras.CLASS_NAME).orEmpty()
         val targetPackage = intent.getStringExtra(Extras.PACKAGE).orEmpty()
         title = className.substringAfterLast('.')
-        showHeader(className)
+        showHeader(className + "\n" + getString(R.string.select_methods))
         list.adapter = adapter
 
         progress.visibility = View.VISIBLE
@@ -57,32 +62,56 @@ class MethodListActivity : BaseListActivity() {
         isStatic = method.isStatic
     )
 
+    private fun existing(): Set<String> =
+        PatchStore.get(patchId)?.units?.map { it.signature }?.toSet() ?: emptySet()
+
     private fun render() {
-        val existing = PatchStore.get(patchId)?.units?.map { it.signature }?.toSet() ?: emptySet()
+        val existing = existing()
+        selected.removeAll(existing)
         adapter.submit(methods.map { method ->
-            val details = listOf(method.modifiers, Types.short(method.returnType))
-                .filter { it.isNotEmpty() }
-                .joinToString(" ")
+            val signature = toUnit(method).signature
             Row(
-                title = method.name + Summary.params(method.paramTypes),
-                subtitle = details,
-                extra = if (toUnit(method).signature in existing) getString(R.string.already_added) else null,
+                title = Summary.signature(method.isStatic, method.returnType, method.name, method.paramTypes),
+                extra = if (signature in existing) getString(R.string.already_added) else null,
+                selected = signature in selected,
+                code = true,
                 payload = method
             )
         })
         showEmpty(if (methods.isEmpty()) getString(R.string.no_methods) else null)
+
+        if (selected.isEmpty()) {
+            hideAction()
+        } else {
+            showAction(R.string.add_selected) { addSelected() }
+            action.text = getString(R.string.add_selected, selected.size)
+        }
     }
 
-    private fun pick(method: MethodInfo) {
-        val patch = PatchStore.get(patchId) ?: return
-        val unit = toUnit(method)
-        if (patch.units.none { it.signature == unit.signature }) {
-            PatchStore.put(patch.copy(units = patch.units + unit))
+    private fun tap(method: MethodInfo) {
+        val signature = toUnit(method).signature
+        if (signature in existing()) {
+            startActivity(
+                Intent(this, UnitEditorActivity::class.java)
+                    .putExtra(Extras.PATCH_ID, patchId)
+                    .putExtra(Extras.SIGNATURE, signature)
+            )
+            return
         }
+        if (!selected.add(signature)) selected.remove(signature)
+        render()
+    }
+
+    /** Adds the ticked methods as units and goes back to the patch. */
+    private fun addSelected() {
+        val patch = PatchStore.get(patchId) ?: return
+        val existing = existing()
+        val added = methods.map { toUnit(it) }.filter { it.signature in selected && it.signature !in existing }
+        PatchStore.put(patch.copy(units = patch.units + added))
         startActivity(
-            Intent(this, UnitEditorActivity::class.java)
+            Intent(this, PatchActivity::class.java)
                 .putExtra(Extras.PATCH_ID, patchId)
-                .putExtra(Extras.SIGNATURE, unit.signature)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         )
     }
 }

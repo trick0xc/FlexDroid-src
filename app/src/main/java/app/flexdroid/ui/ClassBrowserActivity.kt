@@ -42,10 +42,24 @@ class ClassBrowserActivity : BaseListActivity() {
             filter()
         }
 
+        load()
+    }
+
+    /** Opens the saved index, or processes the app when there is none yet. */
+    private fun load() {
+        loaded = false
+        adapter.submit(emptyList())
+        showEmpty(null)
         progress.visibility = View.VISIBLE
         showHeader(getString(R.string.loading_classes))
         val appContext = applicationContext
-        Bg.run({ DexRepo.get(appContext, targetPackage).classNames }) { result ->
+        Bg.run({
+            DexRepo.get(appContext, targetPackage) { done, total ->
+                runOnUiThread {
+                    if (!isDestroyed && !loaded) showHeader(getString(R.string.processing, done, total))
+                }
+            }.classNames
+        }) { result ->
             if (isDestroyed) return@run
             progress.visibility = View.GONE
             loaded = true
@@ -94,6 +108,7 @@ class ClassBrowserActivity : BaseListActivity() {
         menu.add(Menu.NONE, MENU_LIBRARIES, Menu.NONE, R.string.hide_libraries)
             .setCheckable(true)
             .setChecked(hideLibraries)
+        menu.add(Menu.NONE, MENU_REPROCESS, Menu.NONE, R.string.reprocess)
         return true
     }
 
@@ -104,11 +119,17 @@ class ClassBrowserActivity : BaseListActivity() {
             filter()
             return true
         }
+        if (item.itemId == MENU_REPROCESS && loaded) {
+            DexRepo.forget(applicationContext, targetPackage)
+            load()
+            return true
+        }
         return super.onOptionsItemSelected(item)
     }
 
     private companion object {
         const val MENU_LIBRARIES = 1
+        const val MENU_REPROCESS = 2
 
         /** Big apps have hundreds of thousands of classes; the search narrows them down. */
         const val MAX_ROWS = 2000

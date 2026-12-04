@@ -37,7 +37,7 @@
     <string name="scope_requested">Pedido enviado. Confirme na notificação do LSPosed.</string>
     <string name="scope_approved">Escopo aprovado. Reinicie o app alvo.</string>
     <string name="scope_failed">Não foi possível pedir o escopo: %1$s. Marque o app manualmente no LSPosed.</string>
-    <string name="restart_done">App alvo encerrado. Abra-o de novo para aplicar o patch.</string>
+    <string name="restart_done">App alvo reiniciado com o patch aplicado.</string>
     <string name="restart_failed">Sem acesso root. Feche o app alvo manualmente (forçar parada).</string>
     <string name="remove_unit_title">Remover unit?</string>
     <string name="no_changes">sem alterações</string>
@@ -47,7 +47,17 @@
 
     <string name="pick_class">Escolha a classe</string>
     <string name="hide_libraries">Ocultar bibliotecas (android, kotlin, google…)</string>
-    <string name="loading_classes">Lendo as classes do APK…</string>
+    <string name="loading_classes">Abrindo o app…</string>
+    <string name="processing">Processando o app: dex %1$d de %2$d.\nIsso só acontece na primeira vez; depois abre na hora.</string>
+    <string name="reprocess">Processar o app de novo</string>
+    <string name="check_mark">✓</string>
+    <string name="add_selected">Adicionar %1$d unit(s)</string>
+    <string name="select_methods">Toque nos métodos para selecionar</string>
+    <string name="view_log">Log dos hooks (root)</string>
+    <string name="log_empty">Nenhuma linha no log. Abra o app alvo com um patch ativo e tente de novo.</string>
+    <string name="no_root">Sem acesso root.</string>
+    <string name="section_return">Retorno</string>
+    <string name="section_args">Argumentos</string>
     <string name="class_count">%1$d classe(s)</string>
     <string name="class_count_limited">Mostrando %1$d de %2$d classes. Refine a busca.</string>
     <string name="no_classes">Nenhuma classe encontrada.</string>

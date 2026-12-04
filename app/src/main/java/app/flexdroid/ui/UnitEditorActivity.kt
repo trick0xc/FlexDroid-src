@@ -83,10 +83,11 @@ class UnitEditorActivity : AppCompatActivity() {
         PatchStore.get(patchId)?.units?.firstOrNull { it.signature == signature }
 
     private fun build(unit: PatchUnit) {
-        addText(Summary.title(unit), large = true)
+        addText(Summary.title(unit), large = true, mono = true)
         addText(unit.className, large = false)
 
         if (!unit.isConstructor) {
+            addSection(getString(R.string.section_return))
             addSlot(
                 index = RETURN_INDEX,
                 type = unit.returnType,
@@ -95,6 +96,7 @@ class UnitEditorActivity : AppCompatActivity() {
             )
             if (unit.returnType != "V") addText(getString(R.string.return_note), large = false)
         }
+        if (unit.paramTypes.isNotEmpty()) addSection(getString(R.string.section_args))
         unit.paramTypes.forEachIndexed { index, type ->
             addSlot(
                 index = index,
@@ -108,7 +110,7 @@ class UnitEditorActivity : AppCompatActivity() {
 
     private fun addScript(unit: PatchUnit) {
         paramCount = unit.paramTypes.size
-        addText(getString(R.string.script_title), large = true, topMargin = 28)
+        addSection(getString(R.string.script_title))
         addText(getString(R.string.script_help), large = false)
 
         scriptInput = EditText(this).apply {
@@ -171,7 +173,7 @@ class UnitEditorActivity : AppCompatActivity() {
 
     private fun addSlot(index: Int, type: String, label: String, current: Override) {
         val options = optionsFor(type, isReturn = index == RETURN_INDEX)
-        addText(label, large = true, topMargin = 20)
+        addText(label, large = true, topMargin = 12)
 
         val spinner = Spinner(this)
         spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options)
@@ -244,9 +246,22 @@ class UnitEditorActivity : AppCompatActivity() {
         PatchStore.put(patch.copy(units = units))
     }
 
-    private fun addText(text: String, large: Boolean, topMargin: Int = 4) {
+    /** A small accent-coloured heading, like the section titles of a grouped list. */
+    private fun addSection(text: String) {
+        val view = TextView(this)
+        view.text = text.uppercase()
+        view.textSize = 12f
+        view.letterSpacing = 0.08f
+        view.setTextColor(getColor(R.color.accent))
+        val params = matchWidth()
+        params.topMargin = (28 * resources.displayMetrics.density).toInt()
+        content.addView(view, params)
+    }
+
+    private fun addText(text: String, large: Boolean, topMargin: Int = 4, mono: Boolean = false) {
         val view = TextView(this)
         view.text = text
+        if (mono) view.typeface = Typeface.MONOSPACE
         view.textSize = if (large) 16f else 13f
         view.setTextIsSelectable(true)
         val params = matchWidth()

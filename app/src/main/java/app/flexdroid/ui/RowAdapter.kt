@@ -1,5 +1,6 @@
 package app.flexdroid.ui
 
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.util.LruCache
 import android.view.LayoutInflater
@@ -20,6 +21,10 @@ class Row(
     val iconPackage: String? = null,
     /** Shows a switch in this state when not null. */
     val checked: Boolean? = null,
+    /** Shows a check mark at the end of the row. */
+    val selected: Boolean = false,
+    /** Uses a monospace face for the title, for method signatures. */
+    val code: Boolean = false,
     val payload: Any? = null
 )
 
@@ -43,6 +48,7 @@ class RowAdapter(
         val subtitle: TextView = view.findViewById(R.id.subtitle)
         val extra: TextView = view.findViewById(R.id.extra)
         val toggle: MaterialSwitch = view.findViewById(R.id.toggle)
+        val check: TextView = view.findViewById(R.id.check)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
@@ -53,6 +59,8 @@ class RowAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val row = rows[position]
         holder.title.text = row.title
+        holder.title.typeface = if (row.code) Typeface.MONOSPACE else Typeface.DEFAULT
+        holder.check.visibility = if (row.selected) View.VISIBLE else View.GONE
         bindText(holder.subtitle, row.subtitle)
         bindText(holder.extra, row.extra)
 

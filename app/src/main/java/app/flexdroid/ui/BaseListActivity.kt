@@ -8,6 +8,7 @@ import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
@@ -40,6 +41,7 @@ abstract class BaseListActivity : AppCompatActivity() {
         empty = findViewById(R.id.empty)
         action = findViewById(R.id.action)
         list.layoutManager = LinearLayoutManager(this)
+        list.addItemDecoration(DividerItemDecoration(this, DividerItemDecoration.VERTICAL))
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -55,6 +57,10 @@ abstract class BaseListActivity : AppCompatActivity() {
     protected fun showEmpty(text: CharSequence?) {
         empty.text = text
         empty.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
+    }
+
+    protected fun hideAction() {
+        action.visibility = View.GONE
     }
 
     protected fun showAction(textRes: Int, onClick: () -> Unit) {

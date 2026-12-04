@@ -10,6 +10,7 @@ import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import app.flexdroid.R
 import app.flexdroid.data.PatchStore
+import app.flexdroid.data.Root
 import app.flexdroid.data.ScopeHelper
 import app.flexdroid.model.Patch
 import app.flexdroid.model.PatchUnit
@@ -67,6 +68,7 @@ class PatchActivity : BaseListActivity() {
                 title = Summary.title(unit),
                 subtitle = unit.className,
                 extra = Summary.changes(this, unit),
+                code = true,
                 payload = unit
             )
         })
@@ -159,13 +161,14 @@ class PatchActivity : BaseListActivity() {
         val target = patch.packageName
         // The name goes into a root shell command, so accept only package-name characters.
         if (!target.matches(Regex("[A-Za-z0-9._]+"))) return
-        Bg.run({
-            val process = Runtime.getRuntime().exec(arrayOf("su", "-c", "am force-stop $target"))
-            process.waitFor() == 0
-        }) { result ->
+        Bg.run({ Root.run("am force-stop $target").first }) { result ->
             if (isDestroyed) return@run
-            val stopped = result.getOrDefault(false)
-            toast(getString(if (stopped) R.string.restart_done else R.string.restart_failed))
+            if (result.getOrDefault(false)) {
+                packageManager.getLaunchIntentForPackage(target)?.let { startActivity(it) }
+                toast(getString(R.string.restart_done))
+            } else {
+                toast(getString(R.string.restart_failed))
+            }
         }
     }
 

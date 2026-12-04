@@ -10,11 +10,16 @@ import app.flexdroid.model.Types
 /** Text shown for a unit in lists. */
 object Summary {
 
-    /** `Bar.method(int, String)` */
-    fun title(unit: PatchUnit): String {
-        val owner = unit.className.substringAfterLast('.')
-        return owner + "." + unit.methodName + params(unit.paramTypes)
-    }
+    /** The unit's method in the style of [signature]. */
+    fun title(unit: PatchUnit): String =
+        signature(unit.isStatic, unit.returnType, unit.methodName, unit.paramTypes)
+
+    /**
+     * `-(boolean) isEnabled(int, String)`. As in Objective-C, `+` marks a static
+     * method and `-` an instance method.
+     */
+    fun signature(isStatic: Boolean, returnType: String, name: String, paramTypes: List<String>): String =
+        (if (isStatic) "+" else "-") + "(" + Types.short(returnType) + ") " + name + params(paramTypes)
 
     fun params(paramTypes: List<String>): String =
         paramTypes.joinToString(", ", "(", ")") { Types.short(it) }

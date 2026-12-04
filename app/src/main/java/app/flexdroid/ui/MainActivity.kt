@@ -2,6 +2,8 @@ package app.flexdroid.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.Menu
+import android.view.MenuItem
 import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,6 +11,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.highcapable.yukihookapi.YukiHook
 import app.flexdroid.R
 import app.flexdroid.data.PatchStore
+import app.flexdroid.data.Root
 import app.flexdroid.data.ScopeHelper
 import app.flexdroid.model.Patch
 import java.util.UUID
@@ -104,7 +107,43 @@ class MainActivity : BaseListActivity() {
             .show()
     }
 
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(Menu.NONE, MENU_LOG, Menu.NONE, R.string.view_log)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == MENU_LOG) {
+            showLog()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
+    /** Shows what the hooks wrote to logcat: units installed, failures, script errors. */
+    private fun showLog() {
+        Bg.run({ Root.run("logcat -d -t 400 -s FlexDroid") }) { result ->
+            if (isDestroyed) return@run
+            val (ok, output) = result.getOrDefault(Pair(false, ""))
+            val lines = output.lines().filter { it.isNotBlank() && !it.startsWith("-----") }
+            val text = when {
+                !ok -> getString(R.string.no_root)
+                lines.isEmpty() -> getString(R.string.log_empty)
+                else -> lines.joinToString("\n\n")
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.view_log)
+                .setMessage(text)
+                .setPositiveButton(R.string.ok, null)
+                .show()
+        }
+    }
+
     private fun openPatch(id: String) {
         startActivity(Intent(this, PatchActivity::class.java).putExtra(Extras.PATCH_ID, id))
+    }
+
+    private companion object {
+        const val MENU_LOG = 1
     }
 }

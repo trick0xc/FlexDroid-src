@@ -7,8 +7,11 @@ retorno ou os argumentos dele em tempo de execução.
 ## Como funciona
 
 1. **Novo patch** – escolha o app alvo e dê um nome ao patch.
-2. **Adicionar units** – o FlexDroid lê as classes direto do APK do app; busque a
-   classe, toque nela e escolha o método. Cada método escolhido vira uma *unit*.
+2. **Adicionar units** – na primeira vez o FlexDroid processa o APK inteiro do
+   app (todas as classes e métodos) e salva o resultado em
+   `files/extracted/<pacote>`; depois disso a lista abre na hora, até o app ser
+   atualizado. Busque a classe, toque nela, marque os métodos e toque em
+   “Adicionar”. Cada método vira uma *unit*.
 3. **Editar a unit** – para o retorno e para cada argumento, escolha entre não
    alterar, definir um valor ou `null`. Em métodos `void` dá para anular o método
    (ele não executa).
@@ -46,6 +49,9 @@ if ("receipt".equals(arg0.tag)) return;
 
 - Android 9 ou superior com root.
 - Um framework Xposed com a API moderna (libxposed 101+), como o LSPosed atual.
+- O root é usado para reiniciar o app alvo e para mostrar o log dos hooks
+  (menu da tela inicial). A injeção do código no app alvo continua sendo feita
+  pelo LSPosed: root sozinho não troca métodos de outro app em execução.
 - O app alvo precisa estar no escopo do módulo no LSPosed. O FlexDroid pede o
   escopo ao criar o patch; se o pedido não aparecer, marque o app manualmente.
 
