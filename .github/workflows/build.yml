@@ -55,3 +55,21 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "FlexDroid $tag" \
             --notes "APK de teste gerado a partir do commit $GITHUB_SHA. Requer root e LSPosed."
+
+      # The public releases live in dhg0x/FlexDroid. This needs the FLEXDROID_TOKEN secret:
+      # a token that may write the contents of that repository. Without it the step is skipped.
+      - name: Publish release to dhg0x/FlexDroid
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ secrets.FLEXDROID_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::FLEXDROID_TOKEN is not set; nothing was published to dhg0x/FlexDroid."
+            exit 0
+          fi
+          version=$(grep -oP 'versionName = "\K[0-9.]+' app/build.gradle.kts)
+          tag="v$version-$(git rev-parse --short HEAD)"
+          gh release create "$tag" "FlexDroid-$tag.apk" \
+            --repo dhg0x/FlexDroid \
+            --title "FlexDroid $tag" \
+            --notes "Requer root e LSPosed. / Requires root and LSPosed."
