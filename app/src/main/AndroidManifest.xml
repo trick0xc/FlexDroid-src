@@ -10,6 +10,9 @@
     <!-- Only for the shared patch library (the "Nuvem" tab). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Without root: the repackaged app replaces the original. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <application
         android:name=".App"
@@ -58,6 +61,13 @@
         <activity android:name=".ui.ClassBrowserActivity" />
         <activity android:name=".ui.NativeLibsActivity" />
         <activity android:name=".ui.ProfileActivity" />
+        <activity android:name=".ui.NoRootActivity" />
+
+        <!-- Read by apps repackaged to run without root; see PatchProvider. -->
+        <provider
+            android:name=".data.PatchProvider"
+            android:authorities="app.flexdroid.patches"
+            android:exported="true" />
 
         <!-- Looks a few times a day for new patches of the followed accounts. -->
         <service

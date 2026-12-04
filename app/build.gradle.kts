@@ -22,8 +22,8 @@ android {
         minSdk = 28
         //noinspection OldTargetApi
         targetSdk = 34
-        versionCode = 39
-        versionName = "0.26.0 ($gitHash)"
+        versionCode = 40
+        versionName = "0.27.0 ($gitHash)"
     }
 
     packaging {
@@ -89,6 +89,8 @@ kotlin {
 }
 
 dependencies {
+    // LSPatch's patcher (GPL-3.0), fetched by the build into app/libs; see .github/workflows/build.yml.
+    implementation(fileTree("libs") { include("*.jar") })
     compileOnly(libs.libxposed.api)
     implementation(platform(libs.yukihook.bom))
     implementation(libs.yukihook.core)

@@ -71,9 +71,21 @@ object PatchApplier {
 
     /** The enabled patches of the session's package, or null when they cannot be read. */
     private fun read(session: Session): List<Patch>? = runCatching {
-        val json = session.param.preferences(Shared.PREFS_NAME).getString(Shared.KEY_PATCHES, "")
+        val remote = runCatching {
+            session.param.preferences(Shared.PREFS_NAME).getString(Shared.KEY_PATCHES, "")
+        }.getOrNull()
+        // An app repackaged to run without root has no framework to bring the patches: ask FlexDroid.
+        val json = if (remote.isNullOrBlank()) fromApp() ?: remote.orEmpty() else remote
         Patch.listFromJson(json).filter { it.enabled && it.packageName == session.packageName }
     }.onFailure { Log.e(Shared.TAG, "Could not read patches for ${session.packageName}", it) }.getOrNull()
+
+    /** The patches as FlexDroid's own provider gives them, or null when it cannot be reached. */
+    private fun fromApp(): String? = runCatching {
+        val app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null)
+            as? android.content.Context ?: return null
+        app.contentResolver.call(android.net.Uri.parse("content://app.flexdroid.patches"), "patches", null, null)
+            ?.getString("json")
+    }.getOrNull()
 
     /** Takes out whatever the session had installed and installs [patches] instead. */
     @Synchronized

@@ -19,6 +19,16 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      # The patcher that repackages an app to run without root. GPL-3.0: https://github.com/JingMatrix/LSPatch
+      - name: Fetch LSPatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p app/libs
+          gh release download v1.2 --repo JingMatrix/LSPatch --pattern 'lspatch-*-release.jar' --dir app/libs
+          ls -la app/libs
+          unzip -l app/libs/*.jar | awk '{print $4}' | cut -d/ -f1-3 | sort | uniq -c | sort -rn | head -60
+
       - name: Build debug APK
         run: |
           chmod +x gradlew

@@ -367,4 +367,16 @@
     <string name="follow_new_patch">%1$s publicó un patch</string>
     <string name="profile_their_patches">Patches publicados</string>
     <string name="profile_summary">%1$d patches · %2$d descargas</string>
+    <string name="noroot_title">Sin root (LSPatch)</string>
+    <string name="noroot_help">Experimental. Reempaqueta una app con FlexDroid dentro, sin root ni LSPosed. La app reempaquetada tiene otra firma: hay que desinstalar la original antes, y sus datos se pierden si no haces copia. Algunas apps notan el cambio y pueden no funcionar o bloquear la cuenta.</string>
+    <string name="noroot_step_repack">1. Elegir app y reempaquetar</string>
+    <string name="noroot_step_remove">2. Desinstalar la original</string>
+    <string name="noroot_step_install">3. Instalar la reempaquetada</string>
+    <string name="noroot_working">Reempaquetando %1$s… puede tardar unos minutos.</string>
+    <string name="noroot_repacked">Listo. Haz la copia de la app y sigue con los pasos 2 y 3.</string>
+    <string name="noroot_failed">Falló:</string>
+    <string name="noroot_allow_install">Permite que FlexDroid instale apps y toca el paso 3 de nuevo.</string>
+    <string name="noroot_installing">Instalando…</string>
+    <string name="noroot_installed">Instalada. Abre la app: los patches activados se aplican.</string>
+    <string name="noroot_install_failed">La instalación falló (%1$d).</string>
 </resources>
