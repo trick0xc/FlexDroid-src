@@ -101,8 +101,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun toggle(patch: Patch, checked: Boolean) {
         PatchStore.put(patch.copy(enabled = checked))
-        // The target reads the patches when it starts, so restart it if it is open.
-        if (Prefs.autoRestart(this)) Restarter.restart(this, patch.packageName, onlyIfRunning = true)
+        // A running app picks the change up by itself, unless the patch says it needs a restart.
+        if (Prefs.autoRestart(this) || patch.needsRestart) Restarter.restart(this, patch.packageName, onlyIfRunning = true)
         // Posted so the list is not rebuilt while the switch is still animating.
         header.post { refresh() }
     }

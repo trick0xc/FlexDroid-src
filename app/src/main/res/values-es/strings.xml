@@ -276,4 +276,6 @@
     <string name="err_not_signed_in_download">Entra en tu cuenta en Ajustes para descargar parches.</string>
     <string name="err_not_signed_in_vote">Entra en tu cuenta en Ajustes para votar.</string>
     <string name="err_vote_needs_download">Solo quien descargó el parche puede votarlo.</string>
+    <string name="patch_needs_restart">Necesita reiniciar la app</string>
+    <string name="patch_needs_restart_help">Actívalo cuando el parche solo haga efecto al abrir la app de nuevo (por ejemplo, valores que la app lee una vez al abrir). Al activar o desactivar el parche, la app objetivo se reinicia. Usa root.</string>
 </resources>

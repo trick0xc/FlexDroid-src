@@ -276,4 +276,6 @@
     <string name="err_not_signed_in_download">Entre na sua conta em Ajustes para baixar patches.</string>
     <string name="err_not_signed_in_vote">Entre na sua conta em Ajustes para votar.</string>
     <string name="err_vote_needs_download">Só quem baixou o patch pode votar nele.</string>
+    <string name="patch_needs_restart">Precisa reiniciar o app</string>
+    <string name="patch_needs_restart_help">Ligue quando o patch só fizer efeito com o app aberto de novo (por exemplo, valores que o app lê uma vez ao abrir). Ao ligar ou desligar o patch, o app alvo é reiniciado. Usa root.</string>
 </resources>

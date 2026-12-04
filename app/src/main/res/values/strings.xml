@@ -276,4 +276,6 @@
     <string name="err_not_signed_in_download">Sign in to your account in Settings to download patches.</string>
     <string name="err_not_signed_in_vote">Sign in to your account in Settings to vote.</string>
     <string name="err_vote_needs_download">Only those who downloaded the patch can vote on it.</string>
+    <string name="patch_needs_restart">Needs an app restart</string>
+    <string name="patch_needs_restart_help">Switch on when the patch only takes effect once the app is opened again (for example, values the app reads once when it starts). Switching the patch on or off then restarts the target app. Uses root.</string>
 </resources>

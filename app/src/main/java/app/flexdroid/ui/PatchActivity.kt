@@ -245,7 +245,9 @@ class PatchActivity : BaseListActivity() {
         toggle.setOnCheckedChangeListener { _, checked ->
             val current = PatchStore.get(patchId) ?: return@setOnCheckedChangeListener
             PatchStore.put(current.copy(enabled = checked))
-            if (Prefs.autoRestart(this)) Restarter.restart(this, current.packageName, onlyIfRunning = true)
+            if (Prefs.autoRestart(this) || current.needsRestart) {
+                Restarter.restart(this, current.packageName, onlyIfRunning = true)
+            }
         }
     }
 
@@ -426,6 +428,15 @@ class PatchActivity : BaseListActivity() {
             addView(description)
             addView(author)
         }
+        val restart = com.google.android.material.materialswitch.MaterialSwitch(this)
+        restart.setText(R.string.patch_needs_restart)
+        restart.isChecked = patch.needsRestart
+        container.addView(restart)
+        val restartHelp = android.widget.TextView(this)
+        restartHelp.setText(R.string.patch_needs_restart_help)
+        restartHelp.textSize = 13f
+        restartHelp.setTextColor(getColor(R.color.hint_text))
+        container.addView(restartHelp)
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.rename)
             .setView(container)
@@ -435,7 +446,8 @@ class PatchActivity : BaseListActivity() {
                     patch.copy(
                         name = name.text.toString().trim().ifEmpty { patch.name },
                         description = description.text.toString().trim(),
-                        author = author.text.toString().trim()
+                        author = author.text.toString().trim(),
+                        needsRestart = restart.isChecked
                     )
                 )
                 refresh()

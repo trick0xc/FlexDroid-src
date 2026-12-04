@@ -381,7 +381,7 @@ class CloudPatchActivity : AppCompatActivity() {
                 PatchStore.put(
                     local.copy(
                         name = patch.name, description = patch.description, author = patch.author,
-                        units = patch.units, sourceStamp = entry.updatedAt
+                        units = patch.units, needsRestart = patch.needsRestart, sourceStamp = entry.updatedAt
                     )
                 )
                 toast(getString(R.string.cloud_updated))

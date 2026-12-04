@@ -141,7 +141,13 @@ data class Patch(
     val cloudId: String = "",
     /** For a patch downloaded from the library: its id there and the date of the copy taken. */
     val sourceId: String = "",
-    val sourceStamp: Long = 0
+    val sourceStamp: Long = 0,
+    /**
+     * Set by whoever made the patch when its changes only show after the target app is
+     * started again, e.g. values the app reads once when it opens. Switching such a patch
+     * restarts the app.
+     */
+    val needsRestart: Boolean = false
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -154,6 +160,7 @@ data class Patch(
         .put("cloudId", cloudId)
         .put("sourceId", sourceId)
         .put("sourceStamp", sourceStamp)
+        .put("needsRestart", needsRestart)
         .put("units", JSONArray(units.map { it.toJson() }))
 
     companion object {
@@ -174,7 +181,8 @@ data class Patch(
                 author = json.optString("author"),
                 cloudId = json.optString("cloudId"),
                 sourceId = json.optString("sourceId"),
-                sourceStamp = json.optLong("sourceStamp")
+                sourceStamp = json.optLong("sourceStamp"),
+                needsRestart = json.optBoolean("needsRestart")
             )
         }
 
