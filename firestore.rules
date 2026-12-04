@@ -9,6 +9,11 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
     }
 
+    // The day of the request (UTC), as written in the ids of the download tickets.
+    function today() {
+      return string(request.time.year()) + '-' + string(request.time.month()) + '-' + string(request.time.day());
+    }
+
     // Author names. Each one belongs to a single account, and each account has a single
     // name: authors/{name in lower case} and users/{account} are created together and
     // never change afterwards.
@@ -47,20 +52,96 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/patches/$(request.resource.data.patchId));
     }
 
+    // Downloads. The units of a patch are kept in contents/{patch}, which an account can
+    // only read once it holds grants/{account}_{patch}. A grant is made together with a
+    // ticket, and an account has five ticket ids per day (slots 0 to 4): that is the daily
+    // limit. Tickets and grants are never changed or removed, so a ticket cannot be reused
+    // and a patch downloaded once can be read again (for updates) without a new ticket.
+    match /tickets/{tid} {
+      allow get: if request.auth != null && tid.matches('^' + request.auth.uid + '_.*');
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['uid', 'patchId', 'slot', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.slot in ['0', '1', '2', '3', '4']
+        && tid == request.auth.uid + '_' + today() + '_' + request.resource.data.slot
+        && request.resource.data.patchId is string
+        && request.resource.data.createdAt == request.time
+        && !exists(/databases/$(database)/documents/grants/$(request.auth.uid + '_' + request.resource.data.patchId))
+        && getAfter(/databases/$(database)/documents/grants/$(request.auth.uid + '_' + request.resource.data.patchId))
+             .data.ticket == tid;
+    }
+    match /grants/{gid} {
+      allow get: if request.auth != null && gid.matches('^' + request.auth.uid + '_.*');
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['uid', 'patchId', 'ticket', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.patchId is string
+        && gid == request.auth.uid + '_' + request.resource.data.patchId
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.ticket is string
+        && exists(/databases/$(database)/documents/patches/$(request.resource.data.patchId))
+        && !exists(/databases/$(database)/documents/tickets/$(request.resource.data.ticket))
+        && getAfter(/databases/$(database)/documents/tickets/$(request.resource.data.ticket)).data.patchId
+             == request.resource.data.patchId
+        && getAfter(/databases/$(database)/documents/tickets/$(request.resource.data.ticket)).data.uid
+             == request.auth.uid;
+    }
+    match /contents/{id} {
+      allow get: if request.auth != null
+        && (resource.data.ownerUid == request.auth.uid
+            || exists(/databases/$(database)/documents/grants/$(request.auth.uid + '_' + id)));
+      allow create, update: if verified()
+        && request.resource.data.keys().hasOnly(['json', 'ownerUid'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.json is string && request.resource.data.json.size() <= 100000
+        && getAfter(/databases/$(database)/documents/patches/$(id)).data.ownerUid == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // "Works" / "does not work": one vote per account and patch, which can change side.
+    // The vote and the counters on the patch are always written together.
+    match /votes/{vid} {
+      function patchPath(data) {
+        return /databases/$(database)/documents/patches/$(data.patchId);
+      }
+      function total(data) {
+        return data.get('works', 0) + data.get('fails', 0);
+      }
+      function wellFormed() {
+        return request.resource.data.keys().hasOnly(['uid', 'patchId', 'works', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.patchId is string
+          && vid == request.resource.data.patchId + '_' + request.auth.uid
+          && request.resource.data.works is bool
+          && request.resource.data.updatedAt == request.time;
+      }
+      allow get: if request.auth != null && vid.matches('^.*_' + request.auth.uid + '$');
+      allow create: if verified() && wellFormed()
+        && total(getAfter(patchPath(request.resource.data)).data)
+             == total(get(patchPath(request.resource.data)).data) + 1;
+      allow update: if verified() && wellFormed()
+        && request.resource.data.patchId == resource.data.patchId
+        && request.resource.data.works != resource.data.works
+        && getAfter(patchPath(request.resource.data)).data.get('works', 0)
+             != get(patchPath(request.resource.data)).data.get('works', 0);
+    }
+
     match /patches/{id} {
-      // Anyone can browse the library.
+      // Anyone can browse the library. What a patch does is in contents/{id}.
       allow read: if true;
 
       // What every patch must look like.
       function valid(data) {
         return data.keys().hasOnly(['name', 'description', 'author', 'packageName', 'appVersion',
-                 'json', 'ownerUid', 'createdAt', 'updatedAt', 'downloads', 'reports'])
+                 'units', 'hasCode', 'ownerUid', 'createdAt', 'updatedAt', 'downloads', 'reports',
+                 'works', 'fails'])
           && data.name is string && data.name.size() > 0 && data.name.size() <= 60
           && data.description is string && data.description.size() <= 500
           && data.author is string && data.author.size() <= 40
           && data.packageName is string && data.packageName.size() > 0 && data.packageName.size() <= 200
           && data.appVersion is string && data.appVersion.size() <= 60
-          && data.json is string && data.json.size() <= 100000
+          && data.units is int && data.units > 0 && data.units <= 1000
+          && data.hasCode is bool
           && data.updatedAt == request.time;
       }
 
@@ -70,34 +151,72 @@ service cloud.firestore {
           == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name;
       }
 
-      // A confirmed account publishes under its own id and name.
+      function grant() {
+        return /databases/$(database)/documents/grants/$(request.auth.uid + '_' + id);
+      }
+      function vote() {
+        return /databases/$(database)/documents/votes/$(id + '_' + request.auth.uid);
+      }
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function was(field) {
+        return resource.data.get(field, 0);
+      }
+      function now(field) {
+        return request.resource.data.get(field, 0);
+      }
+
+      // A confirmed account publishes under its own id and name, together with the contents.
       allow create: if verified()
         && valid(request.resource.data)
         && signedBy(request.resource.data)
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.createdAt == request.time
         && request.resource.data.downloads == 0
-        && request.resource.data.reports == 0;
+        && request.resource.data.reports == 0
+        && request.resource.data.works == 0
+        && request.resource.data.fails == 0
+        && existsAfter(/databases/$(database)/documents/contents/$(id));
 
-      // The owner can replace the contents; owner, date and counters stay as they are.
+      // The owner can replace the description; owner, date and counters stay as they are.
       allow update: if verified()
         && resource.data.ownerUid == request.auth.uid
         && valid(request.resource.data)
         && signedBy(request.resource.data)
-        && !request.resource.data.diff(resource.data).affectedKeys()
-             .hasAny(['ownerUid', 'createdAt', 'downloads', 'reports']);
+        && !changed().hasAny(['ownerUid', 'createdAt', 'downloads', 'reports', 'works', 'fails']);
 
-      // Anyone who downloads adds exactly one to the counter and changes nothing else.
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
-        && request.resource.data.downloads == resource.data.downloads + 1;
+      // A first download by an account adds exactly one to the counter, in the same write
+      // that makes its grant.
+      allow update: if verified()
+        && changed().hasOnly(['downloads'])
+        && now('downloads') == was('downloads') + 1
+        && !exists(grant()) && existsAfter(grant());
 
       // A report adds exactly one to the report counter, in the same write that files the
       // report, so each account counts once per patch.
       allow update: if verified()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reports'])
-        && request.resource.data.reports == resource.data.get('reports', 0) + 1
+        && changed().hasOnly(['reports'])
+        && now('reports') == was('reports') + 1
         && !exists(/databases/$(database)/documents/reports/$(id + '_' + request.auth.uid))
         && existsAfter(/databases/$(database)/documents/reports/$(id + '_' + request.auth.uid));
+
+      // A vote from an account that downloaded the patch: a first vote adds one to its
+      // side; a changed vote moves one from the other side.
+      allow update: if verified()
+        && changed().hasOnly(['works', 'fails'])
+        && exists(grant())
+        && existsAfter(vote())
+        && (
+          (!exists(vote()) && getAfter(vote()).data.works == true
+            && now('works') == was('works') + 1 && now('fails') == was('fails'))
+          || (!exists(vote()) && getAfter(vote()).data.works == false
+            && now('fails') == was('fails') + 1 && now('works') == was('works'))
+          || (exists(vote()) && get(vote()).data.works == false && getAfter(vote()).data.works == true
+            && now('works') == was('works') + 1 && now('fails') == was('fails') - 1)
+          || (exists(vote()) && get(vote()).data.works == true && getAfter(vote()).data.works == false
+            && now('fails') == was('fails') + 1 && now('works') == was('works') - 1)
+        );
 
       // Only the account that published a patch can remove it.
       allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;

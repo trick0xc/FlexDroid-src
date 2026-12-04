@@ -160,7 +160,7 @@
     <string name="cloud_count">%1$d parche(s)</string>
     <string name="cloud_downloads">%1$d descarga(s)</string>
     <string name="cloud_made_for">Hecho en la versión %1$s de la app</string>
-    <string name="cloud_code_warning">⚠ Este parche contiene código, mostrado arriba. Se ejecuta dentro de la app objetivo: descárgalo solo si entiendes lo que hace o confías en el autor.</string>
+    <string name="cloud_code_warning">⚠ Este parche contiene código, que se ejecuta dentro de la app objetivo. Tras descargarlo llega desactivado: lee el código en sus units antes de activarlo, o úsalo solo si confías en el autor.</string>
     <string name="cloud_download">Descargar</string>
     <string name="cloud_downloaded">Parche descargado y desactivado. Revisa las units y actívalo cuando quieras.</string>
     <string name="cloud_remove">Borrar de la nube</string>
@@ -174,7 +174,7 @@
     <string name="account_title">Cuenta de la nube</string>
     <string name="account_email">Correo electrónico</string>
     <string name="account_password">Contraseña (6 o más caracteres)</string>
-    <string name="account_out_help">Descargar parches no necesita cuenta. La cuenta sirve para publicar, actualizar y borrar los tuyos.</string>
+    <string name="account_out_help">La cuenta sirve para descargar parches (hasta 5 nuevos al día), publicar los tuyos, comentar y votar.</string>
     <string name="account_in_help">Puedes publicar parches desde el menú de cada parche.</string>
     <string name="account_sign_in">Entrar</string>
     <string name="account_create">Crear cuenta</string>
@@ -255,4 +255,25 @@
     <string name="comment_send">Enviar</string>
     <string name="comment_tap_delete">toca para borrar</string>
     <string name="err_not_signed_in_comment">Entra en tu cuenta en Ajustes para comentar.</string>
+    <string name="cloud_back">‹ Nube</string>
+    <string name="cloud_open">Abrir</string>
+    <string name="cloud_tab_description">Descripción</string>
+    <string name="cloud_tab_info">Info</string>
+    <string name="cloud_no_description">Sin descripción.</string>
+    <string name="cloud_download_rules">Descargar necesita una cuenta con el correo confirmado. Cada cuenta descarga hasta %1$d parches nuevos al día; actualizar un parche que ya descargaste no cuenta.</string>
+    <string name="cloud_downloaded_left">Parche descargado y desactivado. Aún puedes descargar %1$d hoy.</string>
+    <string name="cloud_remove_message">El parche “%1$s” sale de la nube para todos. Quien ya lo descargó conserva su copia.</string>
+    <string name="vote_works">👍 Funciona</string>
+    <string name="vote_fails">👎 No funciona</string>
+    <string name="vote_summary">%1$d%% funciona · %2$d voto(s)</string>
+    <string name="vote_none">Nadie ha votado todavía.</string>
+    <string name="info_downloads">Descargas</string>
+    <string name="info_updated">Actualizado</string>
+    <string name="info_created">Creado</string>
+    <string name="info_made_on">Hecho en la versión de la app</string>
+    <string name="info_installed">Versión instalada aquí</string>
+    <string name="err_daily_limit">Ya descargaste 5 parches nuevos hoy. El límite se reinicia a medianoche (UTC).</string>
+    <string name="err_not_signed_in_download">Entra en tu cuenta en Ajustes para descargar parches.</string>
+    <string name="err_not_signed_in_vote">Entra en tu cuenta en Ajustes para votar.</string>
+    <string name="err_vote_needs_download">Solo quien descargó el parche puede votarlo.</string>
 </resources>

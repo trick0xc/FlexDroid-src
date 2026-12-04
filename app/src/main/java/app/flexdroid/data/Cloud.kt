@@ -35,10 +35,15 @@ object Cloud {
         val author: String,
         val packageName: String,
         val appVersion: String,
-        val json: String,
         val ownerUid: String,
         val downloads: Long,
         val reports: Long,
+        /** How many units the patch has and whether any of them carries code. */
+        val units: Int,
+        val hasCode: Boolean,
+        /** Votes from people who downloaded it. */
+        val works: Long,
+        val fails: Long,
         /** When it was first published and last changed, in milliseconds. */
         val createdAt: Long,
         val updatedAt: Long
@@ -59,6 +64,12 @@ object Cloud {
     const val NAME_TAKEN = "NAME_TAKEN"
     const val BAD_NAME = "BAD_NAME"
     const val ALREADY_REPORTED = "ALREADY_REPORTED"
+
+    /** The account already used its downloads for today. */
+    const val DAILY_LIMIT = "DAILY_LIMIT"
+
+    /** New patches an account can download per day. The rules enforce it; this is for the texts. */
+    const val DOWNLOADS_PER_DAY = 5
 
     /** A patch reported by this many accounts is no longer listed. */
     const val REPORT_LIMIT = 5
@@ -214,10 +225,13 @@ object Cloud {
                 author = text(fields, "author"),
                 packageName = text(fields, "packageName"),
                 appVersion = text(fields, "appVersion"),
-                json = text(fields, "json"),
                 ownerUid = text(fields, "ownerUid"),
                 downloads = number(fields, "downloads"),
                 reports = number(fields, "reports"),
+                units = number(fields, "units").toInt(),
+                hasCode = fields.optJSONObject("hasCode")?.optBoolean("booleanValue") == true,
+                works = number(fields, "works"),
+                fails = number(fields, "fails"),
                 createdAt = time(fields, "createdAt"),
                 // Entries published before the field existed only have the first date.
                 updatedAt = time(fields, "updatedAt").takeIf { it > 0 } ?: time(fields, "createdAt")
@@ -229,7 +243,8 @@ object Cloud {
     /**
      * Sends the patch and returns its id in the library. A patch this account already
      * published (its [Patch.cloudId]) is updated in place; otherwise a new entry is made.
-     * The author is always the account's own name.
+     * The description goes to the public list; the units go to a separate document that
+     * only accounts that downloaded the patch can read.
      */
     fun publish(context: Context, patch: Patch, appVersion: String): String {
         val json = patch.copy(cloudId = "", sourceId = "", sourceStamp = 0).toJson().toString()
@@ -243,21 +258,31 @@ object Cloud {
             .put("author", string(author))
             .put("packageName", string(patch.packageName))
             .put("appVersion", string(appVersion.take(60)))
-            .put("json", string(json))
+            .put("units", integer(patch.units.size))
+            .put("hasCode", JSONObject().put("booleanValue", patch.units.any { it.script.isNotBlank() }))
         fun stamp(vararg names: String) = JSONArray().apply {
             names.forEach { put(JSONObject().put("fieldPath", it).put("setToServerValue", "REQUEST_TIME")) }
         }
+        fun contents(id: String) = JSONObject().put(
+            "update",
+            JSONObject().put("name", "$DOCUMENTS/contents/$id")
+                .put("fields", JSONObject().put("json", string(json)).put("ownerUid", string(owner)))
+        )
 
         if (patch.cloudId.isNotEmpty()) {
             val there = runCatching { http("GET", "$FIRESTORE/$COLLECTION/${checked(patch.cloudId)}", null, JSON, null) }
             if (there.isSuccess) {
-                val mask = JSONArray(listOf("name", "description", "author", "packageName", "appVersion", "json"))
+                // "json" is in the mask without a value: entries from before the units moved
+                // to their own document lose the copy they had in the public list.
+                val mask = JSONArray(
+                    listOf("name", "description", "author", "packageName", "appVersion", "units", "hasCode", "json")
+                )
                 val write = JSONObject()
                     .put("update", JSONObject().put("name", "$DOCUMENTS/$COLLECTION/${patch.cloudId}").put("fields", fields))
                     .put("updateMask", JSONObject().put("fieldPaths", mask))
                     .put("currentDocument", JSONObject().put("exists", true))
                     .put("updateTransforms", stamp("updatedAt"))
-                commit(listOf(write), token)
+                commit(listOf(write, contents(patch.cloudId)), token)
                 return patch.cloudId
             }
             // Removed from the library in the meantime: publish it again as a new entry.
@@ -266,14 +291,135 @@ object Cloud {
 
         val id = UUID.randomUUID().toString()
         fields.put("ownerUid", string(owner))
-            .put("downloads", JSONObject().put("integerValue", "0"))
-            .put("reports", JSONObject().put("integerValue", "0"))
+            .put("downloads", integer(0)).put("reports", integer(0))
+            .put("works", integer(0)).put("fails", integer(0))
         val write = JSONObject()
             .put("update", JSONObject().put("name", "$DOCUMENTS/$COLLECTION/$id").put("fields", fields))
             .put("currentDocument", JSONObject().put("exists", false))
             .put("updateTransforms", stamp("createdAt", "updatedAt"))
-        commit(listOf(write), token)
+        commit(listOf(write, contents(id)), token)
         return id
+    }
+
+    /** What a download gives: the patch as text and how many new downloads are left today (null: not counted). */
+    class Download(val json: String, val leftToday: Int?)
+
+    /**
+     * Gets the units of a patch. The first download of a patch by an account spends one of
+     * its [DOWNLOADS_PER_DAY] daily tickets; later ones (to update it, or on another
+     * device) do not, and neither does one's own patch. The rules enforce all of this.
+     * @throws CloudException with [DAILY_LIMIT] when today's tickets are used up
+     */
+    fun download(context: Context, entry: Entry): Download {
+        val (token, uid) = verifiedSession(context)
+        val id = checked(entry.id)
+        var left: Int? = null
+        val granted = entry.ownerUid == uid ||
+            runCatching { http("GET", "$FIRESTORE/grants/${uid}_$id", null, JSON, token) }.isSuccess
+        if (!granted) {
+            val day = serverDay()
+            var slot = -1
+            for (candidate in 0 until DOWNLOADS_PER_DAY) {
+                val used = runCatching { http("GET", "$FIRESTORE/tickets/${uid}_${day}_$candidate", null, JSON, token) }
+                if (used.isSuccess) continue
+                if (used.exceptionOrNull()?.message != "NOT_FOUND") throw used.exceptionOrNull()!!
+                slot = candidate
+                break
+            }
+            if (slot < 0) throw CloudException(DAILY_LIMIT)
+            val ticketId = "${uid}_${day}_$slot"
+            fun create(path: String, fields: JSONObject) = JSONObject()
+                .put("update", JSONObject().put("name", "$DOCUMENTS/$path").put("fields", fields))
+                .put("currentDocument", JSONObject().put("exists", false))
+                .put(
+                    "updateTransforms",
+                    JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
+                )
+            commit(
+                listOf(
+                    create(
+                        "tickets/$ticketId",
+                        JSONObject().put("uid", string(uid)).put("patchId", string(id)).put("slot", string(slot.toString()))
+                    ),
+                    create(
+                        "grants/${uid}_$id",
+                        JSONObject().put("uid", string(uid)).put("patchId", string(id)).put("ticket", string(ticketId))
+                    ),
+                    increment(id, "downloads", 1)
+                ),
+                token
+            )
+            left = DOWNLOADS_PER_DAY - 1 - slot
+        }
+        val document = JSONObject(http("GET", "$FIRESTORE/contents/$id", null, JSON, token))
+        return Download(text(document.optJSONObject("fields") ?: JSONObject(), "json"), left)
+    }
+
+    /**
+     * Today's date for the server, as the rules write it in ticket ids. Taken from the
+     * server's own clock so that a wrong clock on the device does not get a download refused.
+     */
+    private fun serverDay(): String {
+        val connection = URL("$FIRESTORE/$COLLECTION?pageSize=1&mask.fieldPaths=name").openConnection() as HttpURLConnection
+        val millis = try {
+            connection.connectTimeout = 15000
+            connection.readTimeout = 20000
+            connection.responseCode
+            connection.getHeaderFieldDate("Date", System.currentTimeMillis())
+        } catch (e: java.io.IOException) {
+            System.currentTimeMillis()
+        } finally {
+            connection.disconnect()
+        }
+        val date = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC)
+        return "${date.year}-${date.monthValue}-${date.dayOfMonth}"
+    }
+
+    /** This account's vote on a patch: true for "works", false for "does not work", null for none. */
+    fun myVote(context: Context, id: String): Boolean? {
+        val (token, uid) = session(context)
+        val found = runCatching { http("GET", "$FIRESTORE/votes/${checked(id)}_$uid", null, JSON, token) }
+        if (found.isFailure) return null
+        val fields = JSONObject(found.getOrThrow()).optJSONObject("fields") ?: return null
+        return fields.optJSONObject("works")?.optBoolean("booleanValue")
+    }
+
+    /**
+     * Votes on a patch the account downloaded, or changes the vote it gave.
+     * @return the vote the account had before, or null when this is its first
+     */
+    fun vote(context: Context, id: String, works: Boolean): Boolean? {
+        val (token, uid) = verifiedSession(context)
+        val before = myVote(context, id)
+        if (before == works) return before
+        val vote = JSONObject()
+            .put(
+                "update",
+                JSONObject().put("name", "$DOCUMENTS/votes/${checked(id)}_$uid").put(
+                    "fields",
+                    JSONObject().put("uid", string(uid)).put("patchId", string(id))
+                        .put("works", JSONObject().put("booleanValue", works))
+                )
+            )
+            .put(
+                "updateTransforms",
+                JSONArray().put(JSONObject().put("fieldPath", "updatedAt").put("setToServerValue", "REQUEST_TIME"))
+            )
+        val side = if (works) "works" else "fails"
+        val other = if (works) "fails" else "works"
+        // A changed vote leaves the side it was on; both counters go in a single write.
+        val counters = JSONObject().put(
+            "transform",
+            JSONObject().put("document", "$DOCUMENTS/$COLLECTION/$id").put(
+                "fieldTransforms",
+                JSONArray().apply {
+                    put(JSONObject().put("fieldPath", side).put("increment", integer(1)))
+                    if (before != null) put(JSONObject().put("fieldPath", other).put("increment", integer(-1)))
+                }
+            )
+        )
+        commit(listOf(vote, counters), token)
+        return before
     }
 
     /** Tells whoever looks after the library that something is wrong with a patch. Once per account. */
@@ -292,7 +438,7 @@ object Cloud {
                 "updateTransforms",
                 JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
             )
-        commit(listOf(report, increment(id, "reports")), token)
+        commit(listOf(report, increment(id, "reports", 1)), token)
     }
 
     class Comment(val id: String, val uid: String, val author: String, val text: String, val createdAt: Long)
@@ -349,23 +495,23 @@ object Cloud {
 
     /** Removes a patch this account published. The rules refuse anyone else's. */
     fun delete(context: Context, id: String) {
-        http("DELETE", "$FIRESTORE/$COLLECTION/${checked(id)}", null, "application/json", session(context).first)
+        val token = session(context).first
+        http("DELETE", "$FIRESTORE/$COLLECTION/${checked(id)}", null, JSON, token)
+        // The units go too; a failure here leaves nothing anyone else can read.
+        runCatching { http("DELETE", "$FIRESTORE/contents/$id", null, JSON, token) }
     }
 
-    /** Adds one to the download counter. Needs no account. */
-    fun countDownload(id: String) = commit(listOf(increment(id, "downloads")), null)
-
-    private fun increment(id: String, field: String) = JSONObject().put(
+    private fun increment(id: String, field: String, by: Int) = JSONObject().put(
         "transform",
         JSONObject()
             .put("document", "$DOCUMENTS/$COLLECTION/${checked(id)}")
             .put(
                 "fieldTransforms",
-                JSONArray().put(
-                    JSONObject().put("fieldPath", field).put("increment", JSONObject().put("integerValue", "1"))
-                )
+                JSONArray().put(JSONObject().put("fieldPath", field).put("increment", integer(by)))
             )
     )
+
+    private fun integer(value: Int) = JSONObject().put("integerValue", value.toString())
 
     private fun commit(writes: List<JSONObject>, token: String?) {
         http("POST", "$FIRESTORE:commit", JSONObject().put("writes", JSONArray(writes)).toString(), JSON, token)

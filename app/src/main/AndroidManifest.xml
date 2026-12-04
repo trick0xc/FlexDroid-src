@@ -32,6 +32,9 @@
 
         <activity android:name=".ui.AppPickerActivity" />
         <activity android:name=".ui.PatchActivity" />
+        <activity
+            android:name=".ui.CloudPatchActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.ClassBrowserActivity" />
         <activity android:name=".ui.MethodListActivity" />
         <activity

@@ -103,9 +103,9 @@ class CloudPanel(
         sortChip.setText(if (recentFirst) R.string.cloud_sort_recent else R.string.cloud_sort_popular)
     }
 
-    /** Loads the list the first time the tab is opened. */
+    /** Loads the list the first time the tab is opened, and again after something in it changed. */
     fun open() {
-        if (!loadedOnce) refresh() else render()
+        if (!loadedOnce || stale) refresh() else render()
     }
 
     /** Leaves an app's patches for the list of apps. False when already there. */
@@ -126,6 +126,7 @@ class CloudPanel(
             if (activity.isDestroyed) return@run
             result.onSuccess {
                 loadedOnce = true
+                stale = false
                 entries = it
                 render()
             }.onFailure {
@@ -226,256 +227,16 @@ class CloudPanel(
         }
     }
 
-    /** How the version the patch was made on compares with the one on this device. */
-    private fun versionNote(entry: Cloud.Entry): String {
-        val installed = runCatching {
-            activity.packageManager.getPackageInfo(entry.packageName, 0).versionName
-        }.getOrNull()
-        return when {
-            installed == null -> activity.getString(R.string.cloud_not_installed)
-            entry.appVersion.isBlank() -> ""
-            installed == entry.appVersion -> activity.getString(R.string.cloud_version_same, installed)
-            else -> activity.getString(R.string.cloud_version_differs, installed, entry.appVersion)
-        }
-    }
-
-    /** Everything the patch would do, shown before anything is installed. */
     private fun show(entry: Cloud.Entry) {
-        val patch = Patch.importFromJson(entry.json, UUID.randomUUID().toString())
-        if (patch == null) {
-            toast(R.string.import_failed)
-            return
-        }
-        val text = StringBuilder()
-        if (entry.description.isNotBlank()) text.append(entry.description).append("\n\n")
-        text.append(entry.packageName)
-        if (entry.author.isNotBlank()) {
-            text.append("\n").append(activity.getString(R.string.by_author, entry.author))
-        }
-        if (entry.appVersion.isNotBlank()) {
-            text.append("\n").append(activity.getString(R.string.cloud_made_for, entry.appVersion))
-        }
-        versionNote(entry).takeIf { it.isNotEmpty() }?.let { text.append("\n").append(it) }
-        text.append("\n")
-        for (unit in patch.units) {
-            text.append("\n").append(unit.className.substringAfterLast('.')).append(' ')
-                .append(Summary.title(unit)).append("\n   ").append(Summary.changes(activity, unit))
-            // Code runs inside the target app, so it is shown in full.
-            if (unit.script.isNotBlank()) text.append("\n").append(unit.script.prependIndent("   | "))
-            text.append("\n")
-        }
-        if (patch.units.any { it.script.isNotBlank() }) {
-            text.append("\n").append(activity.getString(R.string.cloud_code_warning))
-        }
-
-        val density = activity.resources.displayMetrics.density
-        val margin = (24 * density).toInt()
-        val content = LinearLayout(activity)
-        content.orientation = LinearLayout.VERTICAL
-        content.setPadding(margin, margin / 2, margin, 0)
-        val details = TextView(activity)
-        details.text = text
-        details.textSize = 14f
-        details.setTextIsSelectable(true)
-        content.addView(details)
-
-        var shown: androidx.appcompat.app.AlertDialog? = null
-        fun link(label: Int, onClick: () -> Unit) {
-            val view = TextView(activity)
-            view.setText(label)
-            view.textSize = 15f
-            view.setTextColor(activity.getColor(R.color.accent))
-            view.setPadding(0, (14 * density).toInt(), 0, (4 * density).toInt())
-            view.setOnClickListener {
-                shown?.dismiss()
-                onClick()
-            }
-            content.addView(view)
-        }
-        link(R.string.cloud_comments) { showComments(entry) }
-        if (entry.ownerUid.isNotEmpty() && entry.ownerUid == Cloud.uid(activity)) {
-            link(R.string.cloud_remove) { remove(entry) }
-        } else {
-            link(R.string.cloud_report) { askReport(entry) }
-        }
-        val scroll = android.widget.ScrollView(activity)
-        scroll.addView(content)
-
-        val local = localCopy(entry)
-        val dialog = MaterialAlertDialogBuilder(activity)
-            .setTitle(entry.name)
-            .setView(scroll)
-            .setNegativeButton(R.string.cancel, null)
-        if (local != null && hasUpdate(entry)) {
-            dialog.setPositiveButton(R.string.cloud_update) { _, _ -> update(entry, patch, local) }
-        } else {
-            dialog.setPositiveButton(R.string.cloud_download) { _, _ -> download(entry, patch) }
-        }
-        shown = dialog.show()
-    }
-
-    /** What people wrote about a patch, newest first, and a field to add to it. */
-    private fun showComments(entry: Cloud.Entry) {
-        val density = activity.resources.displayMetrics.density
-        val margin = (24 * density).toInt()
-        val content = LinearLayout(activity)
-        content.orientation = LinearLayout.VERTICAL
-        content.setPadding(margin, margin / 2, margin, 0)
-        val state = TextView(activity)
-        state.setText(R.string.cloud_loading)
-        state.setTextColor(activity.getColor(R.color.hint_text))
-        content.addView(state)
-        val input = EditText(activity)
-        input.setHint(R.string.comment_hint)
-        input.maxLines = 4
-        val scroll = android.widget.ScrollView(activity)
-        scroll.addView(content)
-        val box = LinearLayout(activity)
-        box.orientation = LinearLayout.VERTICAL
-        box.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        val inputParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        inputParams.setMargins(margin, 0, margin, 0)
-        box.addView(input, inputParams)
-
-        val dialog = MaterialAlertDialogBuilder(activity)
-            .setTitle(activity.getString(R.string.comments_title, entry.name))
-            .setView(box)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.comment_send, null)
-            .show()
-        val context = activity.applicationContext
-        val me = Cloud.uid(activity)
-        val dates = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
-
-        fun load() {
-            Bg.run({ Cloud.comments(entry.id) }) { result ->
-                if (activity.isDestroyed || !dialog.isShowing) return@run
-                content.removeAllViews()
-                val comments = result.getOrNull()
-                if (comments == null || comments.isEmpty()) {
-                    state.text = if (comments == null) CloudText.of(activity, result.exceptionOrNull())
-                    else activity.getString(R.string.comments_empty)
-                    content.addView(state)
-                    return@run
-                }
-                for (comment in comments) {
-                    val mine = me != null && (comment.uid == me || entry.ownerUid == me)
-                    val head = TextView(activity)
-                    head.text = listOfNotNull(
-                        comment.author.ifBlank { "?" },
-                        if (comment.createdAt > 0) dates.format(java.util.Date(comment.createdAt)) else null,
-                        if (mine) activity.getString(R.string.comment_tap_delete) else null
-                    ).joinToString(" · ")
-                    head.textSize = 12f
-                    head.setTextColor(activity.getColor(if (comment.uid == entry.ownerUid) R.color.accent else R.color.hint_text))
-                    val body = TextView(activity)
-                    body.text = comment.text
-                    body.textSize = 15f
-                    body.setPadding(0, 0, 0, (14 * density).toInt())
-                    if (mine) {
-                        val delete = {
-                            Bg.run({ Cloud.deleteComment(context, entry.id, comment.id) }) { done ->
-                                if (!activity.isDestroyed && dialog.isShowing) {
-                                    if (done.isSuccess) load()
-                                    else Toast.makeText(activity, CloudText.of(activity, done.exceptionOrNull()), Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
-                        head.setOnClickListener { delete() }
-                    }
-                    content.addView(head)
-                    content.addView(body)
-                }
-            }
-        }
-        load()
-
-        // Set here so that a failed send leaves the dialog and the text in place.
-        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-            val written = input.text.toString().trim()
-            if (written.isEmpty()) return@setOnClickListener
-            if (me == null) {
-                toast(R.string.err_not_signed_in_comment)
-                return@setOnClickListener
-            }
-            Bg.run({ Cloud.addComment(context, entry.id, written) }) { result ->
-                if (activity.isDestroyed) return@run
-                if (result.isSuccess) {
-                    input.setText("")
-                    if (dialog.isShowing) load()
-                } else {
-                    Toast.makeText(activity, CloudText.of(activity, result.exceptionOrNull()), Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
-    /** A downloaded patch arrives switched off; the user turns it on after looking at it. */
-    private fun download(entry: Cloud.Entry, patch: Patch) {
-        val saved = patch.copy(enabled = false, sourceId = entry.id, sourceStamp = entry.updatedAt)
-        PatchStore.put(saved)
-        Bg.run({ Cloud.countDownload(entry.id) }) { }
-        toast(R.string.cloud_downloaded)
-        activity.startActivity(Intent(activity, PatchActivity::class.java).putExtra(Extras.PATCH_ID, saved.id))
-    }
-
-    /** Replaces the contents of the local copy; where it sits, its colour and its switch stay. */
-    private fun update(entry: Cloud.Entry, fresh: Patch, local: Patch) {
-        PatchStore.put(
-            local.copy(
-                name = fresh.name, description = fresh.description, author = fresh.author,
-                units = fresh.units, sourceStamp = entry.updatedAt
-            )
-        )
-        toast(R.string.cloud_updated)
-        render()
-    }
-
-    private fun askReport(entry: Cloud.Entry) {
-        if (Cloud.uid(activity) == null) {
-            toast(R.string.err_not_signed_in)
-            return
-        }
-        val input = EditText(activity)
-        input.setHint(R.string.cloud_report_hint)
-        input.maxLines = 4
-        val margin = (20 * activity.resources.displayMetrics.density).toInt()
-        val container = LinearLayout(activity)
-        container.setPadding(margin, margin / 2, margin, 0)
-        container.addView(
-            input,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        )
-        MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.cloud_report)
-            .setView(container)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.cloud_report) { _, _ ->
-                val context = activity.applicationContext
-                val reason = input.text.toString().trim()
-                Bg.run({ Cloud.report(context, entry.id, reason) }) { result ->
-                    if (activity.isDestroyed) return@run
-                    if (result.isSuccess) toast(R.string.cloud_reported)
-                    else Toast.makeText(activity, CloudText.of(activity, result.exceptionOrNull()), Toast.LENGTH_LONG).show()
-                }
-            }
-            .show()
-    }
-
-    private fun remove(entry: Cloud.Entry) {
-        val context = activity.applicationContext
-        Bg.run({ Cloud.delete(context, entry.id) }) { result ->
-            if (activity.isDestroyed) return@run
-            result.onSuccess {
-                entries = entries.filter { it.id != entry.id }
-                render()
-            }.onFailure {
-                status.text = CloudText.of(activity, it)
-            }
-        }
+        CloudPatchActivity.shown = entry
+        activity.startActivity(Intent(activity, CloudPatchActivity::class.java))
     }
 
     private fun toast(text: Int) = Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
+
+    companion object {
+        /** Set by the patch screen when a download, a vote or a removal made the list out of date. */
+        @Volatile
+        var stale = false
+    }
 }

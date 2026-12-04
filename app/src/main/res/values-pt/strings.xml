@@ -160,7 +160,7 @@
     <string name="cloud_count">%1$d patch(es)</string>
     <string name="cloud_downloads">%1$d download(s)</string>
     <string name="cloud_made_for">Feito na versão %1$s do app</string>
-    <string name="cloud_code_warning">⚠ Este patch contém código, mostrado acima. Ele roda dentro do app alvo: só baixe se entender o que faz ou confiar no autor.</string>
+    <string name="cloud_code_warning">⚠ Este patch contém código, que roda dentro do app alvo. Depois de baixar ele chega desligado: leia o código nas units antes de ligar, ou só use se confiar no autor.</string>
     <string name="cloud_download">Baixar</string>
     <string name="cloud_downloaded">Patch baixado e desligado. Confira as units e ligue quando quiser.</string>
     <string name="cloud_remove">Apagar da nuvem</string>
@@ -174,7 +174,7 @@
     <string name="account_title">Conta da nuvem</string>
     <string name="account_email">E-mail</string>
     <string name="account_password">Senha (6 ou mais caracteres)</string>
-    <string name="account_out_help">Baixar patches não precisa de conta. A conta serve para publicar, atualizar e apagar os seus.</string>
+    <string name="account_out_help">A conta serve para baixar patches (até 5 novos por dia), publicar os seus, comentar e votar.</string>
     <string name="account_in_help">Você pode publicar patches pelo menu de cada patch.</string>
     <string name="account_sign_in">Entrar</string>
     <string name="account_create">Criar conta</string>
@@ -255,4 +255,25 @@
     <string name="comment_send">Enviar</string>
     <string name="comment_tap_delete">toque para apagar</string>
     <string name="err_not_signed_in_comment">Entre na sua conta em Ajustes para comentar.</string>
+    <string name="cloud_back">‹ Nuvem</string>
+    <string name="cloud_open">Abrir</string>
+    <string name="cloud_tab_description">Descrição</string>
+    <string name="cloud_tab_info">Info</string>
+    <string name="cloud_no_description">Sem descrição.</string>
+    <string name="cloud_download_rules">Baixar precisa de uma conta com e-mail confirmado. Cada conta baixa até %1$d patches novos por dia; atualizar um patch que você já baixou não conta.</string>
+    <string name="cloud_downloaded_left">Patch baixado e desligado. Você ainda pode baixar %1$d hoje.</string>
+    <string name="cloud_remove_message">O patch “%1$s” sai da nuvem para todo mundo. Quem já baixou continua com a cópia.</string>
+    <string name="vote_works">👍 Funciona</string>
+    <string name="vote_fails">👎 Não funciona</string>
+    <string name="vote_summary">%1$d%% funciona · %2$d voto(s)</string>
+    <string name="vote_none">Ninguém votou ainda.</string>
+    <string name="info_downloads">Downloads</string>
+    <string name="info_updated">Atualizado</string>
+    <string name="info_created">Criado</string>
+    <string name="info_made_on">Feito na versão do app</string>
+    <string name="info_installed">Versão instalada aqui</string>
+    <string name="err_daily_limit">Você já baixou 5 patches novos hoje. O limite volta à meia-noite (UTC).</string>
+    <string name="err_not_signed_in_download">Entre na sua conta em Ajustes para baixar patches.</string>
+    <string name="err_not_signed_in_vote">Entre na sua conta em Ajustes para votar.</string>
+    <string name="err_vote_needs_download">Só quem baixou o patch pode votar nele.</string>
 </resources>

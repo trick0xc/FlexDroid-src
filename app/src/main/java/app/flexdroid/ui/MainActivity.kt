@@ -220,6 +220,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refresh()
         if (currentTab == R.id.tab_log) log.start()
+        // Coming back from a cloud patch: show what changed there.
+        if (currentTab == R.id.tab_cloud) cloud.open()
     }
 
     override fun onPause() {
