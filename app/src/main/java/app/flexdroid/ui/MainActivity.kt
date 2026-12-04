@@ -655,6 +655,7 @@ class MainActivity : AppCompatActivity() {
                     findViewById<BottomNavigationView>(R.id.tabs).selectedItemId = R.id.tab_cloud
                 }
                 card.addView(state, matchWidth(6))
+            }
             val out = MaterialButton(this, null, android.R.attr.borderlessButtonStyle)
             out.setText(R.string.account_sign_out)
             out.setOnClickListener {
