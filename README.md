@@ -39,6 +39,15 @@ Tipos que aceitam valor: `boolean`, `byte`, `short`, `char`, `int`, `long`,
   Vale só após reiniciar o aparelho, e um patch errado pode impedir a
   inicialização (recupere pelo modo de segurança do Magisk).
 
+## Nuvem
+
+A aba Nuvem lista patches publicados por outras pessoas; "Publicar na nuvem",
+no menu do patch, envia o seu. Um patch baixado chega desligado e, se tiver
+código, o código é mostrado antes de baixar.
+
+A nuvem usa um projeto Firebase (Firestore e login anônimo). As regras de
+segurança estão em `firestore.rules`.
+
 ## Métodos herdados e monitor
 
 - **Só para uma classe:** ao subir para a superclasse (linha "↑ Superclasse") e

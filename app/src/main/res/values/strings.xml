@@ -152,5 +152,24 @@
     <string name="processing_title">Processando %1$s</string>
     <string name="processing_step">dex %1$d de %2$d</string>
     <string name="processing_note">Isso só acontece na primeira vez.\nDepois o app abre na hora.</string>
+    <string name="tab_cloud">Nuvem</string>
+    <string name="cloud_refresh">Atualizar</string>
+    <string name="cloud_search">Buscar patch ou app</string>
+    <string name="cloud_loading">Carregando…</string>
+    <string name="cloud_failed">Falha na nuvem: %1$s</string>
+    <string name="cloud_empty">Nenhum patch publicado.</string>
+    <string name="cloud_count">%1$d patch(es)</string>
+    <string name="cloud_downloads">%1$d download(s)</string>
+    <string name="cloud_made_for">Feito na versão %1$s do app</string>
+    <string name="cloud_code_warning">⚠ Este patch contém código, mostrado acima. Ele roda dentro do app alvo: só baixe se entender o que faz ou confiar no autor.</string>
+    <string name="cloud_download">Baixar</string>
+    <string name="cloud_downloaded">Patch baixado e desligado. Confira as units e ligue quando quiser.</string>
+    <string name="cloud_remove">Apagar da nuvem</string>
+    <string name="cloud_publish">Publicar na nuvem</string>
+    <string name="cloud_publish_message">O patch “%1$s” ficará visível para qualquer pessoa que use o FlexDroid, com o nome, a descrição, o autor e todas as units. Publicar?</string>
+    <string name="cloud_publish_ok">Publicar</string>
+    <string name="cloud_publishing">Publicando…</string>
+    <string name="cloud_published">Patch publicado.</string>
+    <string name="cloud_nothing">Adicione ao menos uma unit antes de publicar.</string>
     <string name="unit_saved">Unit salva. Reinicie o app alvo para aplicar.</string>
 </resources>

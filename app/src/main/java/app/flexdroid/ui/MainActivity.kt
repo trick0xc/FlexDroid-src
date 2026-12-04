@@ -39,6 +39,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageLog: View
     private lateinit var pageSettings: View
     private lateinit var log: LogPanel
+    private lateinit var pageCloud: View
+    private lateinit var cloud: CloudPanel
     private var currentTab = R.id.tab_patches
     private var query = ""
 
@@ -93,6 +95,11 @@ class MainActivity : AppCompatActivity() {
         pagePatches = findViewById(R.id.page_patches)
         pageLog = findViewById(R.id.page_log)
         pageSettings = findViewById(R.id.page_settings)
+        pageCloud = findViewById(R.id.page_cloud)
+        cloud = CloudPanel(
+            this, findViewById(R.id.cloud_list), findViewById(R.id.cloud_status), findViewById(R.id.cloud_search)
+        )
+        findViewById<View>(R.id.cloud_refresh).setOnClickListener { cloud.refresh() }
 
         list = findViewById(R.id.list)
         homeEmpty = findViewById(R.id.home_empty)
@@ -131,6 +138,8 @@ class MainActivity : AppCompatActivity() {
         pagePatches.visibility = if (id == R.id.tab_patches) View.VISIBLE else View.GONE
         pageLog.visibility = if (id == R.id.tab_log) View.VISIBLE else View.GONE
         pageSettings.visibility = if (id == R.id.tab_settings) View.VISIBLE else View.GONE
+        pageCloud.visibility = if (id == R.id.tab_cloud) View.VISIBLE else View.GONE
+        if (id == R.id.tab_cloud) cloud.open()
         // The log keeps a root process open, so it only runs while its tab is on screen.
         if (id == R.id.tab_log) log.start() else log.stop()
     }

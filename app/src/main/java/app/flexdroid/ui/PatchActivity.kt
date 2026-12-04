@@ -15,6 +15,7 @@ import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import app.flexdroid.R
+import app.flexdroid.data.Cloud
 import app.flexdroid.data.PatchStore
 import app.flexdroid.data.Prefs
 import app.flexdroid.dex.DexRepo
@@ -205,6 +206,35 @@ class PatchActivity : BaseListActivity() {
         startActivity(Intent.createChooser(send, getString(R.string.share_patch)))
     }
 
+    /** Publishing shows the patch to everyone, so it is confirmed first. */
+    private fun confirmPublish(patch: Patch) {
+        if (patch.units.isEmpty()) {
+            toast(getString(R.string.cloud_nothing))
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.cloud_publish)
+            .setMessage(getString(R.string.cloud_publish_message, patch.name))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.cloud_publish_ok) { _, _ -> publish(patch) }
+            .show()
+    }
+
+    private fun publish(patch: Patch) {
+        val appContext = applicationContext
+        val version = runCatching {
+            packageManager.getPackageInfo(patch.packageName, 0).versionName
+        }.getOrNull().orEmpty()
+        toast(getString(R.string.cloud_publishing))
+        Bg.run({ Cloud.publish(appContext, patch, version) }) { result ->
+            if (isDestroyed) return@run
+            toast(
+                if (result.isSuccess) getString(R.string.cloud_published)
+                else getString(R.string.cloud_failed, result.exceptionOrNull()?.message ?: "?")
+            )
+        }
+    }
+
     private fun duplicate(patch: Patch) {
         val copy = patch.copy(
             id = java.util.UUID.randomUUID().toString(),
@@ -234,6 +264,7 @@ class PatchActivity : BaseListActivity() {
         menu.add(Menu.NONE, MENU_RENAME, Menu.NONE, R.string.rename)
         menu.add(Menu.NONE, MENU_COLOR, Menu.NONE, R.string.card_color)
         menu.add(Menu.NONE, MENU_SHARE, Menu.NONE, R.string.share_patch)
+        menu.add(Menu.NONE, MENU_PUBLISH, Menu.NONE, R.string.cloud_publish)
         menu.add(Menu.NONE, MENU_DUPLICATE, Menu.NONE, R.string.duplicate_patch)
         menu.add(Menu.NONE, MENU_SCOPE, Menu.NONE, R.string.request_scope)
         menu.add(Menu.NONE, MENU_RESTART, Menu.NONE, R.string.restart_app)
@@ -247,6 +278,7 @@ class PatchActivity : BaseListActivity() {
             MENU_RENAME -> rename(patch)
             MENU_COLOR -> pickColor(patch)
             MENU_SHARE -> share(patch)
+            MENU_PUBLISH -> confirmPublish(patch)
             MENU_DUPLICATE -> duplicate(patch)
             MENU_SCOPE -> requestScope(patch)
             MENU_RESTART -> restartTarget(patch)
@@ -340,6 +372,7 @@ class PatchActivity : BaseListActivity() {
         const val MENU_DELETE = 4
         const val MENU_COLOR = 5
         const val MENU_SHARE = 6
+        const val MENU_PUBLISH = 8
         const val MENU_DUPLICATE = 7
     }
 }
