@@ -14,6 +14,13 @@ class NativeLibsActivity : BaseListActivity() {
     private val adapter = RowAdapter(onClick = { row ->
         when (val chosen = row.payload) {
             is NativeLibs.Library -> open(chosen)
+            // A JNI function is a Java method underneath: its class opens to add the unit there.
+            is Pair<*, *> -> startActivity(
+                android.content.Intent(this, MethodListActivity::class.java)
+                    .putExtra(Extras.PATCH_ID, patchId)
+                    .putExtra(Extras.PACKAGE, targetPackage)
+                    .putExtra(Extras.CLASS_NAME, chosen.first as String)
+            )
             APP -> startActivity(
                 android.content.Intent(this, ClassBrowserActivity::class.java)
                     .putExtra(Extras.PATCH_ID, patchId)
@@ -103,7 +110,21 @@ class NativeLibsActivity : BaseListActivity() {
             showHeader(getString(R.string.native_view_only))
             showSection(getString(R.string.native_functions, library.name, functions.size))
             val shown = functions.asSequence().filter { query.isEmpty() || it.contains(query, true) }.take(MAX_ROWS).toList()
-            adapter.submit(shown.map { Row(title = it, code = true) })
+            // The functions that can be patched come first: those that implement a Java method.
+            val (java, plain) = shown.partition { NativeLibs.jni(it) != null }
+            adapter.submit(
+                java.map {
+                    val (owner, method) = NativeLibs.jni(it)!!
+                    Row(
+                        title = method,
+                        subtitle = owner,
+                        extra = getString(R.string.native_jni),
+                        code = true,
+                        chevron = patchId.isNotEmpty(),
+                        payload = if (patchId.isNotEmpty()) Pair(owner, method) else null
+                    )
+                } + plain.map { Row(title = it, code = true, dim = true) }
+            )
             showEmpty(if (functions.isEmpty()) getString(R.string.native_no_functions) else null)
         }
     }

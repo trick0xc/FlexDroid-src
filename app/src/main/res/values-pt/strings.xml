@@ -353,7 +353,6 @@
     <string name="native_functions">%1$s · %2$d funções</string>
     <string name="native_none">Este app não tem bibliotecas nativas.</string>
     <string name="native_no_functions">Esta biblioteca não exporta funções.</string>
-    <string name="native_view_only">Por enquanto esta lista é só para consulta: units para funções nativas chegam em uma próxima versão.</string>
     <string name="image_title">Selecionar binário</string>
     <string name="image_help">Escolha onde a unit vai: as classes do próprio app ou uma das bibliotecas nativas dele.</string>
     <string name="image_executable">Executável</string>
@@ -379,4 +378,6 @@
     <string name="noroot_installing">Instalando…</string>
     <string name="noroot_installed">Instalado. Abra o app: os patches ligados valem para ele.</string>
     <string name="noroot_install_failed">A instalação falhou (%1$d).</string>
+    <string name="native_jni">Método Java · dá para aplicar patch</string>
+    <string name="native_view_only">Funções marcadas "Método Java" abrem a classe para adicionar a unit. As outras são só para consulta, por enquanto.</string>
 </resources>

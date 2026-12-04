@@ -35,6 +35,39 @@ object NativeLibs {
         return all.filter { it.abi == abi }.sortedBy { it.name.lowercase() }
     }
 
+    /**
+     * The Java method a JNI function implements (class name to method name), or null when the
+     * symbol is not one. Such a function is `Java_` + class + `_` + method, with `_1` for an
+     * underscore, `_0xxxx` for another character, and `__` before the argument types of an overload.
+     */
+    fun jni(symbol: String): Pair<String, String>? {
+        if (!symbol.startsWith("Java_")) return null
+        val name = StringBuilder()
+        var at = 5
+        while (at < symbol.length) {
+            val c = symbol[at]
+            if (c != '_') {
+                name.append(c)
+                at++
+                continue
+            }
+            val next = symbol.getOrNull(at + 1)
+            when {
+                next == '1' -> { name.append('_'); at += 2 }
+                next == '0' && at + 6 <= symbol.length -> {
+                    val code = symbol.substring(at + 2, at + 6).toIntOrNull(16) ?: return null
+                    name.append(code.toChar())
+                    at += 6
+                }
+                next == '_' -> at = symbol.length
+                else -> { name.append('.'); at++ }
+            }
+        }
+        val dot = name.lastIndexOf(".")
+        if (dot <= 0 || dot == name.length - 1) return null
+        return Pair(name.substring(0, dot), name.substring(dot + 1))
+    }
+
     /** The names of the functions the library exports, sorted. Reads the whole library into memory. */
     fun functions(library: Library): List<String> {
         val bytes = ZipFile(library.apk).use { zip ->
