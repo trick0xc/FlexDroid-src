@@ -47,7 +47,7 @@ object Updater {
         }
     }
 
-    class Past(val version: String, val date: String, val notes: String)
+    class Past(val version: String, val date: String, val notes: String, val time: Long)
 
     /** The published versions, newest first, for the list of what changed. */
     fun history(): List<Past> {
@@ -66,7 +66,11 @@ object Updater {
                 result += Past(
                     version = json.optString("tag_name").removePrefix("v"),
                     date = json.optString("published_at").take(10),
-                    notes = json.optString("body").trim()
+                    notes = json.optString("body").trim(),
+                    // The moment itself, so that it is shown as a day of the phone's own time zone.
+                    time = runCatching {
+                        java.time.Instant.parse(json.optString("published_at")).toEpochMilli()
+                    }.getOrDefault(0)
                 )
             }
             return result

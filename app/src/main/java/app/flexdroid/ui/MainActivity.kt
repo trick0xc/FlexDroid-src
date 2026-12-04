@@ -669,7 +669,9 @@ class MainActivity : AppCompatActivity() {
             val text = android.text.SpannableStringBuilder()
             for (past in versions) {
                 val start = text.length
-                text.append(past.version).append("  ·  ").append(past.date).append("\n")
+                text.append(past.version).append("  ·  ").append(
+                    if (past.time > 0) java.text.DateFormat.getDateInstance().format(java.util.Date(past.time)) else past.date
+                ).append("\n")
                 text.setSpan(
                     android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, text.length,
                     android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE

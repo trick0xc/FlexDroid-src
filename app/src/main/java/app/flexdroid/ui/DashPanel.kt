@@ -148,8 +148,7 @@ class DashPanel(
             // The notes kept in the cloud; before any is written there, the notes of the releases.
             Cloud.updates().ifEmpty {
                 Updater.history().map { past ->
-                    val time = runCatching { java.time.LocalDate.parse(past.date).toEpochDay() * 86_400_000L }.getOrDefault(0)
-                    Cloud.Update(past.version, past.notes.replace("**", ""), time, -1)
+                    Cloud.Update(past.version, past.notes.replace("**", ""), past.time, -1)
                 }
             }
         }) { result ->
