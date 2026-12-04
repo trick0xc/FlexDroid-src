@@ -17,7 +17,7 @@
     <string name="card_color">Cor do cartão</string>
     <string name="create_patch">Criar patch</string>
     <string name="plus_sign">+</string>
-    <string name="no_patches">Nenhum patch ainda.\nToque em “Novo patch” e escolha um app.</string>
+    <string name="no_patches">Nenhum patch ainda.\nToque em “Criar patch” e escolha um app.</string>
     <string name="patch_name">Nome do patch</string>
     <string name="unit_count">%1$d unit(s)</string>
     <string name="delete_patch_title">Excluir patch?</string>
@@ -151,5 +151,10 @@
     <string name="value_empty">vazio</string>
     <string name="units_section">Units · %1$d</string>
     <string name="methods_section">Métodos · %1$d</string>
+    <string name="setting_grid">Mostrar os patches em grade</string>
+    <string name="setting_grid_help">Desligado: lista, uma linha por patch. Ligado: cartões coloridos.</string>
+    <string name="processing_title">Processando %1$s</string>
+    <string name="processing_step">dex %1$d de %2$d</string>
+    <string name="processing_note">Isso só acontece na primeira vez.\nDepois o app abre na hora.</string>
     <string name="unit_saved">Unit salva. Reinicie o app alvo para aplicar.</string>
 </resources>

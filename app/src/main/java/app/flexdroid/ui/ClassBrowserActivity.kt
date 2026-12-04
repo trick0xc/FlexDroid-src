@@ -5,6 +5,9 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.widget.ImageView
+import android.widget.ProgressBar
+import android.widget.TextView
 import app.flexdroid.R
 import app.flexdroid.dex.DexIndex
 import app.flexdroid.dex.DexRepo
@@ -62,12 +65,14 @@ class ClassBrowserActivity : BaseListActivity() {
         Bg.run({
             DexRepo.get(appContext, targetPackage) { done, total ->
                 runOnUiThread {
-                    if (!isDestroyed && !loaded) showHeader(getString(R.string.processing, done, total))
+                    if (!isDestroyed && !loaded) showProcessing(done, total)
                 }
             }
         }) { result ->
             if (isDestroyed) return@run
             progress.visibility = View.GONE
+            findViewById<View>(R.id.processing).visibility = View.GONE
+            search.visibility = View.VISIBLE
             loaded = true
             result.onSuccess {
                 index = it
@@ -78,6 +83,26 @@ class ClassBrowserActivity : BaseListActivity() {
                 showEmpty(getString(R.string.load_failed, it.message ?: it.javaClass.simpleName))
             }
         }
+    }
+
+    /** The first visit to an app: a screen of its own while the dex files are read. */
+    private fun showProcessing(done: Int, total: Int) {
+        val panel = findViewById<View>(R.id.processing)
+        if (panel.visibility != View.VISIBLE) {
+            panel.visibility = View.VISIBLE
+            progress.visibility = View.GONE
+            search.visibility = View.GONE
+            showHeader(null)
+            findViewById<ImageView>(R.id.processing_icon).setImageDrawable(
+                runCatching { packageManager.getApplicationIcon(targetPackage) }.getOrNull()
+            )
+            findViewById<TextView>(R.id.processing_title).text =
+                getString(R.string.processing_title, Apps.label(this, targetPackage))
+        }
+        val bar = findViewById<ProgressBar>(R.id.processing_bar)
+        bar.max = total.coerceAtLeast(1)
+        bar.progress = done
+        findViewById<TextView>(R.id.processing_step).text = getString(R.string.processing_step, done, total)
     }
 
     private fun filter() {

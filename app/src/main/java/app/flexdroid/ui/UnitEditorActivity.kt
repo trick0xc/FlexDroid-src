@@ -13,9 +13,6 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipDrawable
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import app.flexdroid.R
@@ -36,22 +33,29 @@ class UnitEditorActivity : AppCompatActivity() {
         override fun toString(): String = label
     }
 
-    /** The controls for the return value (index -1) or for one argument. */
+    /** The row for the return value (index -1) or for one argument, and what is chosen in it. */
     private class Slot(
         val index: Int,
         val type: String,
+        val label: String,
         val options: List<Option>,
-        val chips: List<Chip>,
-        val input: EditText
+        var selected: Int,
+        var value: String,
+        val valueView: TextView
     ) {
         fun read(): Override {
-            val option = options[chips.indexOfFirst { it.isChecked }.coerceIn(0, options.lastIndex)]
+            val option = options[selected.coerceIn(0, options.lastIndex)]
             return when (option.mode) {
                 Mode.KEEP -> Override.KEEP
                 Mode.NULL, Mode.SELF, Mode.EMPTY -> Override(option.mode)
-                Mode.VALUE, Mode.ENUM, Mode.ARG ->
-                    Override(option.mode, option.fixedValue ?: input.text.toString())
+                Mode.VALUE, Mode.ENUM, Mode.ARG -> Override(option.mode, option.fixedValue ?: value)
             }
+        }
+
+        /** What the row shows on its right side. */
+        fun summary(): String {
+            val option = options[selected.coerceIn(0, options.lastIndex)]
+            return if (option.needsInput && value.isNotEmpty()) value else option.label
         }
     }
 
@@ -121,7 +125,7 @@ class UnitEditorActivity : AppCompatActivity() {
             addSlot(
                 index = RETURN_INDEX,
                 type = unit.returnType,
-                label = Types.readable(unit.returnType),
+                label = getString(R.string.slot_return, Types.short(unit.returnType)),
                 current = unit.returnOverride
             )
             if (unit.returnType != "V") addText(getString(R.string.return_note), large = false, topMargin = 8)
@@ -134,9 +138,9 @@ class UnitEditorActivity : AppCompatActivity() {
                 addSlot(
                     index = index,
                     type = type,
-                    label = getString(R.string.slot_arg, index, Types.readable(type)),
+                    label = getString(R.string.slot_arg, index, Types.short(type)),
                     current = unit.argOverrides[index] ?: Override.KEEP,
-                    topMargin = if (index == 0) 0 else 16
+                    topMargin = if (index == 0) 0 else 4
                 )
             }
             closeCard()
@@ -267,60 +271,98 @@ class UnitEditorActivity : AppCompatActivity() {
         return options
     }
 
+    /**
+     * One table row: the slot's name on the left, the current choice and an arrow on the
+     * right. Tapping it opens the list of choices.
+     */
     private fun addSlot(index: Int, type: String, label: String, current: Override, topMargin: Int = 0) {
         val options = optionsFor(type, isReturn = index == RETURN_INDEX)
-        addText(label, large = true, topMargin = topMargin)
-
-        // One tap per choice, instead of a dropdown.
-        val group = ChipGroup(this)
-        group.isSingleSelection = true
-        group.isSelectionRequired = true
-        val chips = options.map { option ->
-            val chip = Chip(this)
-            chip.setChipDrawable(
-                ChipDrawable.createFromAttributes(
-                    this, null, 0, com.google.android.material.R.style.Widget_Material3_Chip_Filter
-                )
-            )
-            chip.id = View.generateViewId()
-            chip.text = option.label
-            chip.isCheckable = true
-            group.addView(chip)
-            chip
-        }
-        target.addView(group, matchWidth(4))
-
-        val input = field().apply {
-            hint = getString(if (type in enumTypes) R.string.enum_hint else R.string.value_hint)
-            setSingleLine()
-            inputType = when (type) {
-                "Ljava/lang/String;", "Ljava/lang/CharSequence;", "C", "Ljava/lang/Character;" ->
-                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                // Only an enum constant can be typed for an object.
-                else -> if (Types.kind(type) == Types.Kind.OBJECT) {
-                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                } else InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or
-                    InputType.TYPE_NUMBER_FLAG_DECIMAL
-            }
-            visibility = View.GONE
-        }
-        target.addView(input, matchWidth(4))
-
-        // Show what is saved now.
         val selected = options.indexOfFirst { option ->
             option.mode == current.mode && (option.fixedValue == null || option.fixedValue == current.value)
         }.coerceAtLeast(0)
-        group.check(chips[selected].id)
-        if (options[selected].needsInput) {
-            input.setText(current.value)
-            input.visibility = View.VISIBLE
-        }
-        group.setOnCheckedStateChangeListener { _, _ ->
-            val position = chips.indexOfFirst { it.isChecked }.coerceAtLeast(0)
-            input.visibility = if (options[position].needsInput) View.VISIBLE else View.GONE
-        }
 
-        slots += Slot(index, type, options, chips, input)
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = android.view.Gravity.CENTER_VERTICAL
+        row.minimumHeight = dp(44)
+
+        val name = TextView(this)
+        name.text = label
+        name.textSize = 16f
+        row.addView(name, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        val valueView = TextView(this)
+        valueView.textSize = 15f
+        valueView.setTextColor(getColor(R.color.accent))
+        valueView.maxLines = 1
+        valueView.ellipsize = android.text.TextUtils.TruncateAt.END
+        valueView.maxWidth = dp(190)
+        row.addView(valueView)
+
+        val arrow = TextView(this)
+        arrow.setText(R.string.chevron)
+        arrow.textSize = 22f
+        arrow.setTextColor(getColor(R.color.hint_text))
+        arrow.setPadding(dp(10), 0, 0, 0)
+        row.addView(arrow)
+
+        val slot = Slot(index, type, label, options, selected, current.value, valueView)
+        valueView.text = slot.summary()
+        row.setOnClickListener { choose(slot) }
+        target.addView(row, matchWidth(topMargin))
+        slots += slot
+    }
+
+    private fun choose(slot: Slot) {
+        val labels = slot.options.map { it.label }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(slot.label)
+            .setSingleChoiceItems(labels, slot.selected) { dialog, which ->
+                dialog.dismiss()
+                if (slot.options[which].needsInput) {
+                    askValue(slot, which)
+                } else {
+                    slot.selected = which
+                    slot.valueView.text = slot.summary()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** Asks for the text of a choice that needs one; the choice only counts when confirmed. */
+    private fun askValue(slot: Slot, which: Int) {
+        val type = slot.type
+        val input = field().apply {
+            setText(if (slot.selected == which) slot.value else "")
+            hint = getString(if (type in enumTypes) R.string.enum_hint else R.string.value_hint)
+            setSingleLine()
+            val isText = type == "Ljava/lang/String;" || type == "Ljava/lang/CharSequence;" ||
+                type == "C" || type == "Ljava/lang/Character;" || Types.kind(type) == Types.Kind.OBJECT
+            inputType = if (isText) {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            } else {
+                InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            }
+        }
+        val container = LinearLayout(this)
+        container.setPadding(dp(20), dp(10), dp(20), 0)
+        container.addView(input, matchWidth(0))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(slot.label)
+            .setView(container)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                val candidate = Override(slot.options[which].mode, input.text.toString())
+                if (Types.isValid(type, candidate, slot.index == RETURN_INDEX)) {
+                    slot.selected = which
+                    slot.value = candidate.value
+                    slot.valueView.text = slot.summary()
+                } else {
+                    showMessage(getString(R.string.invalid_value, Types.readable(type)))
+                }
+            }
+            .show()
     }
 
     private fun save() {
@@ -331,8 +373,7 @@ class UnitEditorActivity : AppCompatActivity() {
             val isReturn = slot.index == RETURN_INDEX
             val override = slot.read()
             if (!Types.isValid(slot.type, override, isReturn)) {
-                slot.input.error = getString(R.string.invalid_value, Types.readable(slot.type))
-                slot.input.requestFocus()
+                showMessage(getString(R.string.invalid_value, Types.readable(slot.type)))
                 return
             }
             if (isReturn) returnOverride = override
