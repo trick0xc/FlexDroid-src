@@ -36,6 +36,17 @@ android {
         }
     }
 
+    // A fixed test key kept in the repository, so that every build can be installed
+    // over the previous one. It is the usual Android debug key, not a secret.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

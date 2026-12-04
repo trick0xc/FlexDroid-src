@@ -63,6 +63,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        // This screen has no toolbar: the system bars take the colours of what touches them.
+        window.statusBarColor = getColor(R.color.background)
+        window.navigationBarColor = getColor(R.color.bar)
 
         header = findViewById(R.id.header)
         pagePatches = findViewById(R.id.page_patches)
