@@ -44,6 +44,18 @@ object PatchStore {
         save()
     }
 
+    /** Puts the patches in the order of these ids; patches not named keep their place after them. */
+    @Synchronized
+    fun reorder(ids: List<String>) {
+        val byId = patches.associateBy { it.id }
+        val first = ids.mapNotNull { byId[it] }
+        val sorted = first + patches.filter { it.id !in ids }
+        if (sorted != patches) {
+            patches = sorted
+            save()
+        }
+    }
+
     @Synchronized
     fun delete(id: String) {
         patches = patches.filter { it.id != id }

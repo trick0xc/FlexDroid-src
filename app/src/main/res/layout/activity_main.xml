@@ -18,14 +18,35 @@
             android:layout_height="match_parent"
             android:orientation="vertical">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="20dp"
-                android:text="@string/patches"
-                android:textColor="?android:attr/textColorPrimary"
-                android:textSize="34sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="20dp"
+                    android:text="@string/patches"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="34sp"
+                    android:textStyle="bold" />
+
+                <!-- As in Flex: a plus at the top makes a new patch. -->
+                <TextView
+                    android:id="@+id/create_plus"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/create_patch"
+                    android:gravity="center"
+                    android:text="+"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="38sp" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/header"

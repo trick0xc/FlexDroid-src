@@ -146,7 +146,34 @@ class MainActivity : AppCompatActivity() {
     private val rowAdapter = RowAdapter(
         onClick = { row -> openPatch((row.payload as Patch).id) },
         onLongClick = { row -> confirmDelete(row.payload as Patch) },
-        onToggle = { row, checked -> toggle(row.payload as Patch, checked) }
+        onToggle = { row, checked -> toggle(row.payload as Patch, checked) },
+        // While searching only part of the list is shown, so the order cannot be changed.
+        onIconHold = { holder -> if (query.isEmpty()) patchDrag.startDrag(holder) }
+    )
+
+    /** Hold a patch by its app icon and drag it to change the order, for example to the top. */
+    private val patchDrag = androidx.recyclerview.widget.ItemTouchHelper(
+        object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
+            androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN, 0
+        ) {
+            override fun isLongPressDragEnabled() = false
+
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean {
+                rowAdapter.move(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+
+            override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+                super.clearView(recyclerView, viewHolder)
+                PatchStore.reorder(rowAdapter.current.mapNotNull { (it.payload as? Patch)?.id })
+            }
+        }
     )
 
     private val pickApp = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -178,6 +205,8 @@ class MainActivity : AppCompatActivity() {
         homeEmpty = findViewById(R.id.home_empty)
         createButton = findViewById(R.id.create)
         createButton.setOnClickListener { createPatch() }
+        findViewById<View>(R.id.create_plus).setOnClickListener { createPatch() }
+        patchDrag.attachToRecyclerView(list)
         divider = DividerItemDecoration(this, DividerItemDecoration.VERTICAL)
         getDrawable(R.drawable.divider)?.let { divider.setDrawable(it) }
         list.clipToOutline = true
@@ -283,7 +312,7 @@ class MainActivity : AppCompatActivity() {
                 list.addItemDecoration(divider)
             }
             // The grid has its own "create" card.
-            createButton.visibility = if (grid) View.GONE else View.VISIBLE
+            createButton.visibility = View.GONE
         }
         if (grid) {
             cardAdapter.submit(visible, withCreateCard = query.isEmpty())

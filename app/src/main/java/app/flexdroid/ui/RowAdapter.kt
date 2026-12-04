@@ -44,7 +44,9 @@ class RowAdapter(
     private val onClick: (Row) -> Unit,
     private val onLongClick: ((Row) -> Unit)? = null,
     private val onToggle: ((Row, Boolean) -> Unit)? = null,
-    private val onAction: ((Row) -> Unit)? = null
+    private val onAction: ((Row) -> Unit)? = null,
+    /** Holding the icon starts dragging the row, when the list can be put in order. */
+    private val onIconHold: ((RecyclerView.ViewHolder) -> Unit)? = null
 ) : RecyclerView.Adapter<RowAdapter.Holder>() {
 
     private var rows: List<Row> = emptyList()
@@ -114,6 +116,12 @@ class RowAdapter(
             holder.toggle.visibility = View.GONE
         }
 
+        if (onIconHold != null) {
+            holder.icon.setOnLongClickListener {
+                onIconHold.invoke(holder)
+                true
+            }
+        }
         holder.itemView.setOnClickListener { onClick(row) }
         if (onLongClick != null) {
             holder.itemView.setOnLongClickListener {
