@@ -22,7 +22,8 @@ class PatchActivity : BaseListActivity() {
 
     private val adapter = RowAdapter(
         onClick = { row -> editUnit(row.payload as PatchUnit) },
-        onLongClick = { row -> confirmRemove(row.payload as PatchUnit) }
+        onLongClick = { row -> confirmRemove(row.payload as PatchUnit) },
+        onToggle = { row, isChecked -> setUnitEnabled(row.payload as PatchUnit, isChecked) }
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +70,7 @@ class PatchActivity : BaseListActivity() {
                 subtitle = unit.className,
                 extra = Summary.changes(this, unit),
                 code = true,
+                checked = unit.enabled,
                 payload = unit
             )
         })
@@ -81,6 +83,32 @@ class PatchActivity : BaseListActivity() {
                 .putExtra(Extras.PATCH_ID, patchId)
                 .putExtra(Extras.SIGNATURE, unit.signature)
         )
+    }
+
+    private fun setUnitEnabled(unit: PatchUnit, enabled: Boolean) {
+        val patch = PatchStore.get(patchId) ?: return
+        PatchStore.put(
+            patch.copy(units = patch.units.map { if (it.signature == unit.signature) it.copy(enabled = enabled) else it })
+        )
+    }
+
+    /** Sends the patch as text, to be pasted into "Importar patch" on another device. */
+    private fun share(patch: Patch) {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, patch.name)
+            .putExtra(Intent.EXTRA_TEXT, patch.toJson().toString())
+        startActivity(Intent.createChooser(send, getString(R.string.share_patch)))
+    }
+
+    private fun duplicate(patch: Patch) {
+        val copy = patch.copy(
+            id = java.util.UUID.randomUUID().toString(),
+            name = getString(R.string.copy_of, patch.name)
+        )
+        PatchStore.put(copy)
+        startActivity(Intent(this, PatchActivity::class.java).putExtra(Extras.PATCH_ID, copy.id))
+        finish()
     }
 
     private fun confirmRemove(unit: PatchUnit) {
@@ -99,6 +127,8 @@ class PatchActivity : BaseListActivity() {
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menu.add(Menu.NONE, MENU_RENAME, Menu.NONE, R.string.rename)
         menu.add(Menu.NONE, MENU_COLOR, Menu.NONE, R.string.card_color)
+        menu.add(Menu.NONE, MENU_SHARE, Menu.NONE, R.string.share_patch)
+        menu.add(Menu.NONE, MENU_DUPLICATE, Menu.NONE, R.string.duplicate_patch)
         menu.add(Menu.NONE, MENU_SCOPE, Menu.NONE, R.string.request_scope)
         menu.add(Menu.NONE, MENU_RESTART, Menu.NONE, R.string.restart_app)
         menu.add(Menu.NONE, MENU_DELETE, Menu.NONE, R.string.delete_patch)
@@ -110,6 +140,8 @@ class PatchActivity : BaseListActivity() {
         when (item.itemId) {
             MENU_RENAME -> rename(patch)
             MENU_COLOR -> pickColor(patch)
+            MENU_SHARE -> share(patch)
+            MENU_DUPLICATE -> duplicate(patch)
             MENU_SCOPE -> requestScope(patch)
             MENU_RESTART -> restartTarget(patch)
             MENU_DELETE -> confirmDelete(patch)
@@ -204,5 +236,7 @@ class PatchActivity : BaseListActivity() {
         const val MENU_RESTART = 3
         const val MENU_DELETE = 4
         const val MENU_COLOR = 5
+        const val MENU_SHARE = 6
+        const val MENU_DUPLICATE = 7
     }
 }

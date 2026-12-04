@@ -21,6 +21,14 @@ Tipos que aceitam valor: `boolean`, `byte`, `short`, `char`, `int`, `long`,
 `float`, `double`, as classes equivalentes (`Integer`, `Boolean`…), `String` e
 `CharSequence`. Os demais objetos só aceitam `null`.
 
+## Mais funções
+
+- **Interruptor por unit:** cada unit do patch pode ser desligada sem ser removida.
+- **Busca de métodos:** na tela de classes, o botão "Métodos" faz a busca
+  procurar pelo nome do método no app inteiro.
+- **Compartilhar, importar e duplicar:** o menu do patch envia o patch como
+  texto; "Importar patch", na tela inicial, recebe esse texto.
+
 ## Métodos herdados e monitor
 
 - **Só para uma classe:** ao subir para a superclasse (linha "↑ Superclasse") e

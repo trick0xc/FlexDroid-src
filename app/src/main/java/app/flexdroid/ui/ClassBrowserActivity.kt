@@ -6,6 +6,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import app.flexdroid.R
+import app.flexdroid.dex.DexIndex
 import app.flexdroid.dex.DexRepo
 
 /** Searchable list of the classes found in the target app's APK. */
@@ -15,6 +16,10 @@ class ClassBrowserActivity : BaseListActivity() {
     private lateinit var targetPackage: String
 
     private var allClasses: List<String> = emptyList()
+    private var index: DexIndex? = null
+
+    /** When true the search box looks for method names instead of class names. */
+    private var methodMode = false
     private var query = ""
     private var hideLibraries = true
     private var loaded = false
@@ -37,6 +42,7 @@ class ClassBrowserActivity : BaseListActivity() {
         targetPackage = intent.getStringExtra(Extras.PACKAGE).orEmpty()
         setTitle(R.string.pick_class)
         list.adapter = adapter
+        search.setHint(R.string.search_classes)
         enableSearch {
             query = it
             filter()
@@ -58,13 +64,14 @@ class ClassBrowserActivity : BaseListActivity() {
                 runOnUiThread {
                     if (!isDestroyed && !loaded) showHeader(getString(R.string.processing, done, total))
                 }
-            }.classNames
+            }
         }) { result ->
             if (isDestroyed) return@run
             progress.visibility = View.GONE
             loaded = true
             result.onSuccess {
-                allClasses = it
+                index = it
+                allClasses = it.classNames
                 filter()
             }.onFailure {
                 showHeader(null)
@@ -79,6 +86,10 @@ class ClassBrowserActivity : BaseListActivity() {
         val needle = query.trim()
         val source = allClasses
         val hide = hideLibraries
+        if (methodMode) {
+            searchMethods(request, needle, hide)
+            return
+        }
         Bg.run({
             val matches = source.filter { name ->
                 (!hide || !isLibrary(name)) && (needle.isEmpty() || name.contains(needle, true))
@@ -86,6 +97,7 @@ class ClassBrowserActivity : BaseListActivity() {
             Pair(matches.size, matches.take(MAX_ROWS))
         }) { result ->
             if (isDestroyed || request != generation) return@run
+            progress.visibility = View.GONE
             val (total, shown) = result.getOrDefault(Pair(0, emptyList()))
             adapter.submit(shown.map { name ->
                 Row(
@@ -102,9 +114,43 @@ class ClassBrowserActivity : BaseListActivity() {
         }
     }
 
+    private fun searchMethods(request: Int, needle: String, hide: Boolean) {
+        val source = index ?: return
+        if (needle.length < 2) {
+            adapter.submit(emptyList())
+            showHeader(getString(R.string.method_search_hint))
+            showEmpty(null)
+            return
+        }
+        progress.visibility = View.VISIBLE
+        Bg.run({
+            source.searchMethods(needle, MAX_METHOD_ROWS) { !hide || !isLibrary(it) }
+        }) { result ->
+            if (isDestroyed || request != generation) return@run
+            progress.visibility = View.GONE
+            val hits = result.getOrDefault(emptyList())
+            adapter.submit(hits.map { hit ->
+                val method = hit.method
+                Row(
+                    title = Summary.signature(method.isStatic, method.returnType, method.name, method.paramTypes),
+                    subtitle = hit.className,
+                    code = true,
+                    payload = hit.className
+                )
+            })
+            showHeader(
+                if (hits.size >= MAX_METHOD_ROWS) getString(R.string.method_count_limited, hits.size)
+                else getString(R.string.method_count, hits.size)
+            )
+            showEmpty(if (hits.isEmpty()) getString(R.string.no_methods_found) else null)
+        }
+    }
+
     private fun isLibrary(name: String): Boolean = LIBRARY_PREFIXES.any { name.startsWith(it) }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(Menu.NONE, MENU_MODE, Menu.NONE, modeTitle())
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         menu.add(Menu.NONE, MENU_LIBRARIES, Menu.NONE, R.string.hide_libraries)
             .setCheckable(true)
             .setChecked(hideLibraries)
@@ -113,6 +159,13 @@ class ClassBrowserActivity : BaseListActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == MENU_MODE) {
+            methodMode = !methodMode
+            item.setTitle(modeTitle())
+            search.setHint(if (methodMode) R.string.search_methods else R.string.search_classes)
+            filter()
+            return true
+        }
         if (item.itemId == MENU_LIBRARIES) {
             hideLibraries = !hideLibraries
             item.isChecked = hideLibraries
@@ -127,7 +180,12 @@ class ClassBrowserActivity : BaseListActivity() {
         return super.onOptionsItemSelected(item)
     }
 
+    /** The toolbar button names the mode it switches to. */
+    private fun modeTitle(): Int = if (methodMode) R.string.mode_to_classes else R.string.mode_to_methods
+
     private companion object {
+        const val MENU_MODE = 3
+        const val MAX_METHOD_ROWS = 500
         const val MENU_LIBRARIES = 1
         const val MENU_REPROCESS = 2
 

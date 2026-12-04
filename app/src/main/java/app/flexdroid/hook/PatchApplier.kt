@@ -32,7 +32,7 @@ object PatchApplier {
             // Created on first use and shared by the script units of the patch.
             val engine = lazy { ScriptEngine(classLoader) }
             for (unit in patch.units) {
-                if (!unit.hasEffect || !seen.add(unit.signature)) continue
+                if (!unit.enabled || !unit.hasEffect || !seen.add(unit.signature)) continue
                 runCatching { install(param, classLoader, unit, engine) }
                     .onSuccess { installed++ }
                     .onFailure {

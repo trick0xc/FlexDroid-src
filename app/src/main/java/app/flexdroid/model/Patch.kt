@@ -48,7 +48,9 @@ data class PatchUnit(
      */
     val onlyClass: String = "",
     /** Writes every call (object class and arguments) to the log. */
-    val logCalls: Boolean = false
+    val logCalls: Boolean = false,
+    /** A unit can be switched off without being removed from the patch. */
+    val enabled: Boolean = true
 ) {
     val isConstructor: Boolean get() = methodName == "<init>"
 
@@ -76,6 +78,7 @@ data class PatchUnit(
             .put("script", script)
             .put("onlyClass", onlyClass)
             .put("log", logCalls)
+            .put("enabled", enabled)
     }
 
     companion object {
@@ -97,7 +100,8 @@ data class PatchUnit(
                 argOverrides = argOverrides,
                 script = json.optString("script"),
                 onlyClass = json.optString("onlyClass"),
-                logCalls = json.optBoolean("log")
+                logCalls = json.optBoolean("log"),
+                enabled = json.optBoolean("enabled", true)
             )
         }
     }
@@ -137,6 +141,11 @@ data class Patch(
                 color = json.optInt("color", -1)
             )
         }
+
+        /** A copy of a patch received as text, with a new id so it never replaces another one. */
+        fun importFromJson(text: String, newId: String): Patch? = runCatching {
+            fromJson(JSONObject(text.trim())).copy(id = newId)
+        }.getOrNull()
 
         fun listToJson(patches: List<Patch>): String =
             JSONArray(patches.map { it.toJson() }).toString()
