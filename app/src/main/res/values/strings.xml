@@ -13,6 +13,9 @@
     <string name="status_inactive">Módulo não está ativo. Ative o FlexDroid no LSPosed e abra este app de novo.</string>
 
     <string name="new_patch">Novo patch</string>
+    <string name="patches">Patches</string>
+    <string name="create_patch">Criar patch</string>
+    <string name="plus_sign">+</string>
     <string name="no_patches">Nenhum patch ainda.\nToque em “Novo patch” e escolha um app.</string>
     <string name="patch_name">Nome do patch</string>
     <string name="unit_count">%1$d unit(s)</string>

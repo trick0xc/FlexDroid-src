@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="launcher_background">#151922</color>
-    <color name="background">#151922</color>
-    <color name="surface">#1E2430</color>
-    <color name="accent">#3D9CF5</color>
+    <color name="background">#F2F2F7</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="accent">#1E9BF0</color>
+    <color name="field">#E3E3E9</color>
 </resources>

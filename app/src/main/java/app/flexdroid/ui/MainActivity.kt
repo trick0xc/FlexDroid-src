@@ -2,11 +2,18 @@ package app.flexdroid.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.highcapable.yukihookapi.YukiHook
 import app.flexdroid.BuildConfig
@@ -17,15 +24,21 @@ import app.flexdroid.data.ScopeHelper
 import app.flexdroid.model.Patch
 import java.util.UUID
 
-/** Home: the list of patches, each with its on/off switch. */
-class MainActivity : BaseListActivity() {
+/** Home: the patches as a grid of cards, each with its on/off switch. */
+class MainActivity : AppCompatActivity() {
 
-    override val showBack = false
+    private lateinit var header: TextView
+    private var query = ""
 
-    private val adapter = RowAdapter(
-        onClick = { row -> openPatch((row.payload as Patch).id) },
-        onLongClick = { row -> confirmDelete(row.payload as Patch) },
-        onToggle = { row, checked -> PatchStore.put((row.payload as Patch).copy(enabled = checked)) }
+    private val adapter = PatchCardAdapter(
+        onCreate = { pickApp.launch(Intent(this, AppPickerActivity::class.java)) },
+        onOpen = { patch -> openPatch(patch.id) },
+        onLongClick = { patch -> confirmDelete(patch) },
+        onToggle = { patch, checked ->
+            PatchStore.put(patch.copy(enabled = checked))
+            // Posted so the list is not rebuilt while the switch is still animating.
+            header.post { refresh() }
+        }
     )
 
     private val pickApp = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -35,22 +48,33 @@ class MainActivity : BaseListActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setTitle(R.string.app_name)
+        setContentView(R.layout.activity_main)
+        setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
+        supportActionBar?.setDisplayShowTitleEnabled(false)
+
+        header = findViewById(R.id.header)
+        val list = findViewById<RecyclerView>(R.id.list)
+        list.layoutManager = GridLayoutManager(this, 2)
         list.adapter = adapter
-        showStatus(false)
-        showAction(R.string.new_patch) {
-            pickApp.launch(Intent(this, AppPickerActivity::class.java))
-        }
-        YukiHook.Status.observeFrameworkService(lifecycle) { available ->
-            runOnUiThread {
-                showStatus(available)
+
+        findViewById<EditText>(R.id.search).addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                query = s?.toString().orEmpty().trim()
+                refresh()
             }
+        })
+
+        showStatus(false)
+        YukiHook.Status.observeFrameworkService(lifecycle) { available ->
+            runOnUiThread { showStatus(available) }
         }
     }
 
     private fun showStatus(active: Boolean) {
         val status = getString(if (active) R.string.status_active else R.string.status_inactive)
-        showHeader(status + "\n" + getString(R.string.version, BuildConfig.VERSION_NAME))
+        header.text = status + "\n" + getString(R.string.version, BuildConfig.VERSION_NAME)
     }
 
     override fun onResume() {
@@ -59,18 +83,12 @@ class MainActivity : BaseListActivity() {
     }
 
     private fun refresh() {
-        val patches = PatchStore.all()
-        adapter.submit(patches.map { patch ->
-            Row(
-                title = patch.name,
-                subtitle = Apps.label(this, patch.packageName),
-                extra = getString(R.string.unit_count, patch.units.size),
-                iconPackage = patch.packageName,
-                checked = patch.enabled,
-                payload = patch
-            )
-        })
-        showEmpty(if (patches.isEmpty()) getString(R.string.no_patches) else null)
+        val visible = PatchStore.all().filter { patch ->
+            query.isEmpty() || patch.name.contains(query, true) ||
+                patch.packageName.contains(query, true) ||
+                Apps.label(this, patch.packageName).contains(query, true)
+        }
+        adapter.submit(visible, withCreateCard = query.isEmpty())
     }
 
     private fun askName(packageName: String) {
