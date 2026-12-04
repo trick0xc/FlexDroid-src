@@ -369,6 +369,8 @@ class MainActivity : AppCompatActivity() {
                 Row(
                     overline = Apps.label(this, patch.packageName),
                     title = patch.name,
+                    // As in Flex, who made the patch stands under its name.
+                    subtitle = patch.author.trim().ifEmpty { null },
                     iconPackage = patch.packageName,
                     checked = patch.enabled,
                     highlight = patch.enabled,
