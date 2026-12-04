@@ -79,3 +79,7 @@ artefato `FlexDroid-debug` na página da execução. Localmente:
 A estrutura do projeto (Gradle, integração com libxposed/YukiHookAPI) parte do
 [WaEnhancer](https://github.com/Waenhancer-Dev/WaEnhancer). A ideia vem do Flex,
 tweak para iOS de John Coates. Licença GPL-3.0, veja `LICENSE`.
+
+O ícone usa o robô do Android, reproduzido e modificado a partir de trabalho
+criado e compartilhado pelo Google, conforme os termos da licença Creative
+Commons 3.0 Atribuição.
