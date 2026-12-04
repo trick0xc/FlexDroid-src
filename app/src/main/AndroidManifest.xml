@@ -30,6 +30,25 @@
             </intent-filter>
         </activity>
 
+        <!-- Opens a patch of the cloud from a shared link. -->
+        <activity
+            android:name=".ui.LinkActivity"
+            android:exported="true"
+            android:noHistory="true">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="flexdroid.web.app" android:pathPrefix="/p/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="flexdroid" android:host="p" />
+            </intent-filter>
+        </activity>
+
         <activity android:name=".ui.AppPickerActivity" />
         <activity android:name=".ui.PatchActivity" />
         <activity

@@ -280,7 +280,7 @@
     <string name="patch_needs_restart">Necesita reiniciar la app</string>
     <string name="patch_needs_restart_help">Actívalo cuando el parche solo haga efecto al abrir la app de nuevo (por ejemplo, valores que la app lee una vez al abrir). Al activar o desactivar el parche, la app objetivo se reinicia. Usa root.</string>
     <string name="vote_recent">%1$d%% de los últimos %2$d votos</string>
-    <string name="comment_points">▲ %1$d punto(s)</string>
+    <string name="comment_points">%1$d punto(s)</string>
     <string name="comment_point_given">Ya diste un punto a este comentario.</string>
     <string name="unit_added">Unit añadida al parche.</string>
     <string name="err_gone">Este parche ya no está en la nube. La lista se actualizó.</string>
@@ -289,7 +289,7 @@
     <string name="import_replaces">sustituye al que ya existe</string>
     <string name="cloud_patch_title">Parche de la nube</string>
     <string name="cloud_share_button">Compartir</string>
-    <string name="cloud_share_text">Parche “%1$s” para %2$s, en la nube de FlexDroid. Descarga la app: %3$s</string>
+    <string name="cloud_share_text">Parche “%1$s” para %2$s, en la nube de FlexDroid: %3$s</string>
     <string name="cloud_seg_installed">Instalados</string>
     <string name="cloud_seg_recent">Recientes</string>
     <string name="cloud_seg_trending">Tendencia</string>
@@ -297,4 +297,10 @@
     <string name="cloud_seg_search">Buscar</string>
     <string name="account_submitted">Parches enviados</string>
     <string name="comment_tap_restore">borrado · toca para restaurar</string>
+    <string name="comment_reply_hint">Responder a %1$s…</string>
+    <string name="comment_reply">Responder</string>
+    <string name="comment_delete">Borrar</string>
+    <string name="comment_restore">Restaurar</string>
+    <string name="comment_deleted">borrado</string>
+    <string name="update_history">Historial de versiones</string>
 </resources>

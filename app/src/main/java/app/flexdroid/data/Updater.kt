@@ -47,6 +47,34 @@ object Updater {
         }
     }
 
+    class Past(val version: String, val date: String, val notes: String)
+
+    /** The published versions, newest first, for the list of what changed. */
+    fun history(): List<Past> {
+        val connection = URL("https://api.github.com/repos/$REPOSITORY/releases?per_page=30").openConnection()
+            as HttpURLConnection
+        try {
+            connection.connectTimeout = 15000
+            connection.readTimeout = 20000
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            if (connection.responseCode != 200) throw java.io.IOException("HTTP ${connection.responseCode}")
+            val all = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            val result = ArrayList<Past>()
+            for (i in 0 until all.length()) {
+                val json = all.getJSONObject(i)
+                if (json.optBoolean("draft")) continue
+                result += Past(
+                    version = json.optString("tag_name").removePrefix("v"),
+                    date = json.optString("published_at").take(10),
+                    notes = json.optString("body").trim()
+                )
+            }
+            return result
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     /** Compares the numbers of two versions such as "0.10.1" and "0.9.0 (abc1234)". */
     fun isNewer(candidate: String, current: String): Boolean {
         fun parts(text: String) = Regex("^[0-9]+(\\.[0-9]+)*").find(text.trim())?.value

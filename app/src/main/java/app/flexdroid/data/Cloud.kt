@@ -483,7 +483,9 @@ object Cloud {
         /** How many accounts found the comment useful. */
         val points: Long,
         /** Taken back by its writer, who still sees it and can put it back. */
-        val deleted: Boolean = false
+        val deleted: Boolean = false,
+        /** The comment this one answers, or empty. */
+        val parent: String = ""
     )
 
     /** The newest comments on a patch. Needs no account. */
@@ -506,21 +508,27 @@ object Cloud {
                 text = text(fields, "text"),
                 createdAt = time(fields, "createdAt"),
                 points = number(fields, "points"),
-                deleted = fields.optJSONObject("deleted")?.optBoolean("booleanValue") == true
+                deleted = fields.optJSONObject("deleted")?.optBoolean("booleanValue") == true,
+                parent = text(fields, "parent")
             )
         }
         return result
     }
 
     /** Gives a comment one point. An account gives each comment a point once; a second try does nothing. */
-    fun likeComment(context: Context, id: String, commentId: String): Boolean {
+    fun likeComment(context: Context, id: String, commentId: String, down: Boolean = false): Boolean {
         val (token, uid) = verifiedSession(context)
         val comment = "$COLLECTION/${checked(id)}/comments/${checked(commentId)}"
         val given = runCatching { http("GET", "$FIRESTORE/$comment/likes/$uid", null, JSON, token) }
         if (given.isSuccess) return false
         if (given.exceptionOrNull()?.message != "NOT_FOUND") throw given.exceptionOrNull()!!
         val like = JSONObject()
-            .put("update", JSONObject().put("name", "$DOCUMENTS/$comment/likes/$uid").put("fields", JSONObject()))
+            .put(
+                "update",
+                JSONObject().put("name", "$DOCUMENTS/$comment/likes/$uid").put(
+                    "fields", if (down) JSONObject().put("down", JSONObject().put("booleanValue", true)) else JSONObject()
+                )
+            )
             .put("currentDocument", JSONObject().put("exists", false))
             .put(
                 "updateTransforms",
@@ -530,7 +538,7 @@ object Cloud {
             "transform",
             JSONObject().put("document", "$DOCUMENTS/$comment").put(
                 "fieldTransforms",
-                JSONArray().put(JSONObject().put("fieldPath", "points").put("increment", integer(1)))
+                JSONArray().put(JSONObject().put("fieldPath", "points").put("increment", integer(if (down) -1 else 1)))
             )
         )
         commit(listOf(like, point), token)
@@ -538,13 +546,14 @@ object Cloud {
     }
 
     /** Adds a comment under the account's author name. */
-    fun addComment(context: Context, id: String, comment: String) {
+    fun addComment(context: Context, id: String, comment: String, parent: String = "") {
         val (token, uid) = verifiedSession(context)
         val author = name(context)
         if (author.isEmpty()) throw CloudException(NO_NAME)
         val fields = JSONObject()
             .put("uid", string(uid)).put("author", string(author)).put("text", string(comment.take(500)))
             .put("points", integer(0))
+        if (parent.isNotEmpty()) fields.put("parent", string(checked(parent)))
         val path = "$DOCUMENTS/$COLLECTION/${checked(id)}/comments/${UUID.randomUUID()}"
         val write = JSONObject()
             .put("update", JSONObject().put("name", path).put("fields", fields))

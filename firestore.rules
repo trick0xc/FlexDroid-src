@@ -240,7 +240,12 @@ service cloud.firestore {
       match /comments/{cid} {
         allow read: if true;
         allow create: if verified()
-          && request.resource.data.keys().hasOnly(['uid', 'author', 'text', 'createdAt', 'points'])
+          && request.resource.data.keys().hasOnly(['uid', 'author', 'text', 'createdAt', 'points', 'parent'])
+          // An answer names a comment of the same patch.
+          && (!('parent' in request.resource.data)
+              || (request.resource.data.parent is string
+                  && request.resource.data.parent.size() <= 64
+                  && exists(/databases/$(database)/documents/patches/$(id)/comments/$(request.resource.data.parent))))
           && request.resource.data.points == 0
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.author
@@ -258,10 +263,11 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted'])
           && request.resource.data.deleted is bool;
 
-        // A point for a comment: one per account, given together with likes/{account}.
+        // A point for or against a comment: one per account, together with likes/{account}.
         allow update: if verified()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['points'])
-          && request.resource.data.points == resource.data.get('points', 0) + 1
+          && (request.resource.data.points == resource.data.get('points', 0) + 1
+              || request.resource.data.points == resource.data.get('points', 0) - 1)
           && !exists(/databases/$(database)/documents/patches/$(id)/comments/$(cid)/likes/$(request.auth.uid))
           && existsAfter(/databases/$(database)/documents/patches/$(id)/comments/$(cid)/likes/$(request.auth.uid));
 
@@ -269,10 +275,13 @@ service cloud.firestore {
           allow get: if request.auth != null && uid == request.auth.uid;
           allow create: if verified()
             && uid == request.auth.uid
-            && request.resource.data.keys().hasOnly(['createdAt'])
+            && request.resource.data.keys().hasOnly(['createdAt', 'down'])
+            && (!('down' in request.resource.data) || request.resource.data.down == true)
             && request.resource.data.createdAt == request.time
+            // "down" takes the point away; without it the point is given.
             && getAfter(/databases/$(database)/documents/patches/$(id)/comments/$(cid)).data.points
-                 == get(/databases/$(database)/documents/patches/$(id)/comments/$(cid)).data.get('points', 0) + 1;
+                 == get(/databases/$(database)/documents/patches/$(id)/comments/$(cid)).data.get('points', 0)
+                    + (request.resource.data.get('down', false) ? -1 : 1);
         }
       }
     }

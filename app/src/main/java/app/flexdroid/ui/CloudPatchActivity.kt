@@ -368,80 +368,121 @@ class CloudPatchActivity : AppCompatActivity() {
 
         val context = applicationContext
         val me = Cloud.uid(this)
-        fun load() {
+        /** The comment being answered, or null when writing a new one. */
+        var replyTo: Cloud.Comment? = null
+        /** The comment whose buttons are open; a tap on a comment shows them, as in Flex. */
+        var opened: String? = null
+        var loaded: List<Cloud.Comment> = emptyList()
+        fun answer(comment: Cloud.Comment?) {
+            replyTo = comment
+            input.hint = if (comment == null) getString(R.string.comment_hint)
+            else getString(R.string.comment_reply_hint, comment.author.ifBlank { "?" })
+            if (comment != null) input.requestFocus()
+        }
+        var reload: () -> Unit = {}
+
+        fun act(work: () -> Unit) {
+            if (me == null) {
+                toast(getString(R.string.err_not_signed_in_comment))
+                return
+            }
+            Bg.run(work) { done ->
+                if (isDestroyed) return@run
+                if (done.isSuccess) reload() else toast(CloudText.of(this, done.exceptionOrNull()))
+            }
+        }
+
+        fun draw() {
+            list.removeAllViews()
+            // A comment taken back is seen only by who wrote it, who can put it back.
+            val seen = loaded.filter { !it.deleted || it.uid == me }
+            if (seen.isEmpty()) {
+                state.text = getString(R.string.comments_empty)
+                list.addView(state)
+                return
+            }
+            val ids = seen.map { it.id }.toSet()
+            val answers = seen.filter { it.parent in ids }.sortedBy { it.createdAt }.groupBy { it.parent }
+
+            fun add(comment: Cloud.Comment, depth: Int) {
+                val box = LinearLayout(this)
+                box.orientation = LinearLayout.VERTICAL
+                box.setPadding(dp(if (depth > 0) 12 else 0), 0, 0, 0)
+                val head = text(
+                    listOfNotNull(
+                        comment.author.ifBlank { "?" },
+                        if (comment.createdAt > 0) dates.format(Date(comment.createdAt)) else null,
+                        getString(R.string.comment_points, comment.points),
+                        if (comment.deleted) getString(R.string.comment_deleted) else null
+                    ).joinToString(" · "),
+                    12f,
+                    // The patch's author stands out among the commenters.
+                    getColor(if (comment.uid == entry.ownerUid) R.color.accent else R.color.hint_text)
+                )
+                box.addView(head)
+                val words = text(comment.text, 15f)
+                words.setPadding(0, dp(2), 0, dp(10))
+                if (comment.deleted) {
+                    words.alpha = 0.45f
+                    words.paintFlags = words.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                }
+                box.addView(words)
+
+                if (opened == comment.id) {
+                    val bar = LinearLayout(this)
+                    bar.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                    fun button(label: CharSequence, color: Int, onClick: () -> Unit) {
+                        val view = text(label, 14f, getColor(color))
+                        view.setTypeface(view.typeface, Typeface.BOLD)
+                        view.setPadding(dp(14), dp(4), dp(4), dp(12))
+                        view.setOnClickListener { onClick() }
+                        bar.addView(view)
+                    }
+                    if (comment.uid == me) {
+                        button(
+                            getString(if (comment.deleted) R.string.comment_restore else R.string.comment_delete),
+                            R.color.hint_text
+                        ) { act { Cloud.setCommentDeleted(context, entry.id, comment.id, !comment.deleted) } }
+                    }
+                    // An answer to an answer stays under the same first comment.
+                    button(getString(R.string.comment_reply), R.color.accent) {
+                        answer(if (depth > 0) seen.firstOrNull { it.id == comment.parent } ?: comment else comment)
+                    }
+                    fun point(down: Boolean) = act {
+                        if (!Cloud.likeComment(context, entry.id, comment.id, down)) {
+                            runOnUiThread { toast(getString(R.string.comment_point_given)) }
+                        }
+                    }
+                    button("\uD83D\uDC4D", R.color.accent) { point(false) }
+                    button("\uD83D\uDC4E", R.color.accent) { point(true) }
+                    box.addView(bar)
+                }
+                box.setOnClickListener {
+                    opened = if (opened == comment.id) null else comment.id
+                    draw()
+                }
+                list.addView(box)
+                if (depth == 0) answers[comment.id]?.forEach { add(it, 1) }
+            }
+            seen.filter { it.parent !in ids }.forEach { add(it, 0) }
+        }
+
+        reload = {
             Bg.run({ Cloud.comments(entry.id) }) { result ->
-                if (isDestroyed || tab != TAB_COMMENTS || list.parent == null) return@run
-                list.removeAllViews()
-                val comments = result.getOrNull()
-                if (comments == null || comments.isEmpty()) {
-                    state.text = if (comments == null) CloudText.of(this, result.exceptionOrNull())
-                    else getString(R.string.comments_empty)
-                    list.addView(state)
-                    return@run
-                }
-                // A comment taken back is seen only by who wrote it, who can put it back.
-                val seen = comments.filter { !it.deleted || it.uid == me }
-                if (seen.isEmpty()) {
-                    state.text = getString(R.string.comments_empty)
-                    list.addView(state)
-                    return@run
-                }
-                for (comment in seen) {
-                    val own = me != null && comment.uid == me
-                    val head = text(
-                        listOfNotNull(
-                            comment.author.ifBlank { "?" },
-                            if (comment.createdAt > 0) dates.format(Date(comment.createdAt)) else null,
-                            when {
-                                own && comment.deleted -> getString(R.string.comment_tap_restore)
-                                own -> getString(R.string.comment_tap_delete)
-                                else -> null
-                            }
-                        ).joinToString(" · "),
-                        12f,
-                        // The patch's author stands out among the commenters.
-                        getColor(if (comment.uid == entry.ownerUid) R.color.accent else R.color.hint_text)
-                    )
-                    if (own) {
-                        head.setOnClickListener {
-                            Bg.run({ Cloud.setCommentDeleted(context, entry.id, comment.id, !comment.deleted) }) { done ->
-                                if (isDestroyed) return@run
-                                if (done.isSuccess) load() else toast(CloudText.of(this, done.exceptionOrNull()))
-                            }
-                        }
+                if (!isDestroyed && tab == TAB_COMMENTS && list.parent != null) {
+                    val comments = result.getOrNull()
+                    if (comments == null) {
+                        list.removeAllViews()
+                        state.text = CloudText.of(this, result.exceptionOrNull())
+                        list.addView(state)
+                    } else {
+                        loaded = comments
+                        draw()
                     }
-                    val points = text(getString(R.string.comment_points, comment.points), 12f, getColor(R.color.accent))
-                    points.setPadding(dp(12), dp(4), 0, dp(4))
-                    points.setOnClickListener {
-                        if (me == null) {
-                            toast(getString(R.string.err_not_signed_in_comment))
-                            return@setOnClickListener
-                        }
-                        Bg.run({ Cloud.likeComment(context, entry.id, comment.id) }) { done ->
-                            if (isDestroyed) return@run
-                            when {
-                                done.isFailure -> toast(CloudText.of(this, done.exceptionOrNull()))
-                                done.getOrNull() == true -> load()
-                                else -> toast(getString(R.string.comment_point_given))
-                            }
-                        }
-                    }
-                    val top = LinearLayout(this)
-                    top.gravity = Gravity.CENTER_VERTICAL
-                    top.addView(head, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                    top.addView(points)
-                    list.addView(top)
-                    val words = text(comment.text, 15f)
-                    words.setPadding(0, 0, 0, dp(14))
-                    if (comment.deleted) {
-                        words.alpha = 0.45f
-                        words.paintFlags = words.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
-                    }
-                    list.addView(words)
                 }
             }
         }
-        load()
+        reload()
         send.setOnClickListener {
             val written = input.text.toString().trim()
             if (written.isEmpty()) return@setOnClickListener
@@ -450,12 +491,14 @@ class CloudPatchActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             send.isEnabled = false
-            Bg.run({ Cloud.addComment(context, entry.id, written) }) { result ->
+            val parent = replyTo?.id.orEmpty()
+            Bg.run({ Cloud.addComment(context, entry.id, written, parent) }) { result ->
                 if (isDestroyed) return@run
                 send.isEnabled = true
                 if (result.isSuccess) {
                     input.setText("")
-                    load()
+                    answer(null)
+                    reload()
                 } else {
                     toast(CloudText.of(this, result.exceptionOrNull()))
                 }
@@ -524,7 +567,7 @@ class CloudPatchActivity : AppCompatActivity() {
     private fun sharePatch() {
         val message = getString(
             R.string.cloud_share_text, entry.name, Apps.label(this, entry.packageName),
-            "https://github.com/dhg0x/FlexDroid/releases"
+            "https://flexdroid.web.app/p/${entry.id}"
         )
         startActivity(
             Intent.createChooser(

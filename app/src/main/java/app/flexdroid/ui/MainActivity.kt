@@ -434,6 +434,10 @@ class MainActivity : AppCompatActivity() {
         updateButton.setText(R.string.update_check)
         updateButton.setOnClickListener { checkUpdate(silent = false) }
         update.addView(updateButton, matchWidth(8))
+        val historyButton = MaterialButton(this, null, android.R.attr.borderlessButtonStyle)
+        historyButton.setText(R.string.update_history)
+        historyButton.setOnClickListener { showHistory() }
+        update.addView(historyButton, matchWidth(0))
 
         val author = card()
         val authorLabel = TextView(this)
@@ -643,6 +647,38 @@ class MainActivity : AppCompatActivity() {
                 result.isFailure -> Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show()
                 else -> Toast.makeText(this, R.string.update_none, Toast.LENGTH_LONG).show()
             }
+        }
+    }
+
+    /** What changed in each version, as Flex lists under Updates. */
+    private fun showHistory() {
+        Toast.makeText(this, R.string.cloud_loading, Toast.LENGTH_SHORT).show()
+        Bg.run({ Updater.history() }) { result ->
+            if (isDestroyed) return@run
+            val versions = result.getOrNull()
+            if (versions == null) {
+                Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show()
+                return@run
+            }
+            val text = android.text.SpannableStringBuilder()
+            for (past in versions) {
+                val start = text.length
+                text.append(past.version).append("  ·  ").append(past.date).append("\n")
+                text.setSpan(
+                    android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, text.length,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                text.setSpan(
+                    android.text.style.ForegroundColorSpan(getColor(R.color.accent)), start, start + past.version.length,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                text.append(past.notes.replace("**", "")).append("\n\n")
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.update_history)
+                .setMessage(text)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
         }
     }
 

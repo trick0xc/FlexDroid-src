@@ -280,7 +280,7 @@
     <string name="patch_needs_restart">Precisa reiniciar o app</string>
     <string name="patch_needs_restart_help">Ligue quando o patch só fizer efeito com o app aberto de novo (por exemplo, valores que o app lê uma vez ao abrir). Ao ligar ou desligar o patch, o app alvo é reiniciado. Usa root.</string>
     <string name="vote_recent">%1$d%% dos últimos %2$d votos</string>
-    <string name="comment_points">▲ %1$d ponto(s)</string>
+    <string name="comment_points">%1$d ponto(s)</string>
     <string name="comment_point_given">Você já deu um ponto a este comentário.</string>
     <string name="unit_added">Unit adicionada ao patch.</string>
     <string name="err_gone">Este patch não está mais na nuvem. A lista foi atualizada.</string>
@@ -289,7 +289,7 @@
     <string name="import_replaces">substitui o que já existe</string>
     <string name="cloud_patch_title">Patch da nuvem</string>
     <string name="cloud_share_button">Compartilhar</string>
-    <string name="cloud_share_text">Patch “%1$s” para %2$s, na nuvem do FlexDroid. Baixe o app: %3$s</string>
+    <string name="cloud_share_text">Patch “%1$s” para %2$s, na nuvem do FlexDroid: %3$s</string>
     <string name="cloud_seg_installed">Instalados</string>
     <string name="cloud_seg_recent">Recentes</string>
     <string name="cloud_seg_trending">Em alta</string>
@@ -297,4 +297,10 @@
     <string name="cloud_seg_search">Buscar</string>
     <string name="account_submitted">Patches enviados</string>
     <string name="comment_tap_restore">apagado · toque para restaurar</string>
+    <string name="comment_reply_hint">Responder a %1$s…</string>
+    <string name="comment_reply">Responder</string>
+    <string name="comment_delete">Apagar</string>
+    <string name="comment_restore">Restaurar</string>
+    <string name="comment_deleted">apagado</string>
+    <string name="update_history">Histórico de versões</string>
 </resources>

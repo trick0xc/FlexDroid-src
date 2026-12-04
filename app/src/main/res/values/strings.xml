@@ -280,7 +280,7 @@
     <string name="patch_needs_restart">Needs an app restart</string>
     <string name="patch_needs_restart_help">Switch on when the patch only takes effect once the app is opened again (for example, values the app reads once when it starts). Switching the patch on or off then restarts the target app. Uses root.</string>
     <string name="vote_recent">%1$d%% of the last %2$d votes</string>
-    <string name="comment_points">▲ %1$d point(s)</string>
+    <string name="comment_points">%1$d point(s)</string>
     <string name="comment_point_given">You have already given this comment a point.</string>
     <string name="unit_added">Unit added to the patch.</string>
     <string name="err_gone">This patch is no longer in the cloud. The list was refreshed.</string>
@@ -289,7 +289,7 @@
     <string name="import_replaces">replaces the one already here</string>
     <string name="cloud_patch_title">Cloud patch</string>
     <string name="cloud_share_button">Share</string>
-    <string name="cloud_share_text">Patch “%1$s” for %2$s, in the FlexDroid cloud. Get the app: %3$s</string>
+    <string name="cloud_share_text">Patch “%1$s” for %2$s, on the FlexDroid cloud: %3$s</string>
     <string name="cloud_seg_installed">Installed</string>
     <string name="cloud_seg_recent">Recent</string>
     <string name="cloud_seg_trending">Trending</string>
@@ -297,4 +297,10 @@
     <string name="cloud_seg_search">Search</string>
     <string name="account_submitted">Submitted patches</string>
     <string name="comment_tap_restore">deleted · tap to restore</string>
+    <string name="comment_reply_hint">Reply to %1$s…</string>
+    <string name="comment_reply">Reply</string>
+    <string name="comment_delete">Delete</string>
+    <string name="comment_restore">Restore</string>
+    <string name="comment_deleted">deleted</string>
+    <string name="update_history">Version history</string>
 </resources>
