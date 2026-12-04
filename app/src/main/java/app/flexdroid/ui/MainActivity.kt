@@ -13,6 +13,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -129,10 +131,18 @@ class MainActivity : AppCompatActivity() {
             true
         }
 
+        // Changing the language recreates the screen: come back to the tab that was open.
+        savedInstanceState?.getInt(STATE_TAB, 0)?.takeIf { it != 0 }?.let { showTab(it) }
+
         showStatus(false)
         YukiHook.Status.observeFrameworkService(lifecycle) { available ->
             runOnUiThread { showStatus(available) }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_TAB, currentTab)
     }
 
     private fun showTab(id: Int) {
@@ -304,6 +314,31 @@ class MainActivity : AppCompatActivity() {
         look.addView(gridSwitch, matchWidth(0))
         note(look, R.string.setting_grid_help)
 
+        val language = card()
+        val tags = listOf("", "pt", "en", "es")
+        val names = arrayOf(getString(R.string.language_system), "Português", "English", "Español")
+        val chosen = AppCompatDelegate.getApplicationLocales().get(0)?.language.orEmpty()
+        val selected = tags.indexOf(chosen).coerceAtLeast(0)
+        val languageLabel = TextView(this)
+        languageLabel.setText(R.string.setting_language)
+        languageLabel.textSize = 16f
+        language.addView(languageLabel, matchWidth(0))
+        val languageButton = MaterialButton(this)
+        languageButton.text = names[selected]
+        languageButton.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.setting_language)
+                .setSingleChoiceItems(names, selected) { dialog, which ->
+                    dialog.dismiss()
+                    val locales = if (tags[which].isEmpty()) LocaleListCompat.getEmptyLocaleList()
+                    else LocaleListCompat.forLanguageTags(tags[which])
+                    AppCompatDelegate.setApplicationLocales(locales)
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+        language.addView(languageButton, matchWidth(8))
+
         val author = card()
         val authorLabel = TextView(this)
         authorLabel.setText(R.string.setting_author)
@@ -469,4 +504,8 @@ class MainActivity : AppCompatActivity() {
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
     ).apply { topMargin = dp(topMarginDp) }
+
+    private companion object {
+        const val STATE_TAB = "tab"
+    }
 }
