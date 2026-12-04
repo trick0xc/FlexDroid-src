@@ -86,10 +86,22 @@
     <string name="return_note">Ao definir o retorno, o método original não é executado.</string>
     <string name="summary_script">código</string>
     <string name="script_title">Código (Java)</string>
-    <string name="script_help">Opcional. Escreva o corpo de um método; ele roda antes do método original.\n\n• args, arg0, arg1… = argumentos\n• self = o objeto (null se o método for static)\n• hook.callOriginal(), hook.log(x), hook.findClass(\"nome\")\n• global.nome = valor guarda algo para as outras units do patch\n\nUm return encerra o método com aquele valor e o original não executa. Sem return, o original executa normalmente. Não é possível declarar classes.</string>
+    <string name="script_help">Só para casos que as opções acima não resolvem. Escreva o corpo de um método; ele roda antes do método original.\n\n• args, arg0, arg1… = argumentos\n• self = o objeto (null se o método for static)\n• hook.callOriginal(), hook.log(x), hook.findClass(\"nome\")\n• global.nome = valor guarda algo para as outras units do patch\n\nUm return encerra o método com aquele valor e o original não executa. Sem return, o original executa normalmente. Não é possível declarar classes.</string>
     <string name="script_hint">if (arg0 == null) return;</string>
     <string name="script_check">Verificar código</string>
     <string name="script_ok">Código sem erros de sintaxe.</string>
     <string name="script_error">Erro no código: %1$s</string>
+    <string name="only_for_origin">Units adicionadas aqui valem só para objetos de %1$s</string>
+    <string name="summary_log">registra no log</string>
+    <string name="summary_only">só em %1$s</string>
+    <string name="section_when">Quando aplicar</string>
+    <string name="only_class_label">Só quando o objeto for desta classe</string>
+    <string name="only_class_hint">Vazio = todas as classes</string>
+    <string name="only_class_help">Use quando o método vem de uma superclasse compartilhada: a unit age só nos objetos desta classe e deixa os outros como estão.</string>
+    <string name="section_monitor">Monitorar</string>
+    <string name="log_calls">Registrar chamadas no log</string>
+    <string name="log_calls_help">Cada chamada aparece em “Log dos hooks” na tela inicial, com a classe do objeto e os argumentos. Serve para descobrir qual método é usado.</string>
+    <string name="advanced_closed">Avançado: código Java  ▸</string>
+    <string name="advanced_open">Avançado: código Java  ▾</string>
     <string name="unit_saved">Unit salva. Reinicie o app alvo para aplicar.</string>
 </resources>

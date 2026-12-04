@@ -6,16 +6,17 @@ import android.text.InputType
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipDrawable
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import app.flexdroid.R
 import app.flexdroid.data.PatchStore
@@ -39,11 +40,11 @@ class UnitEditorActivity : AppCompatActivity() {
         val index: Int,
         val type: String,
         val options: List<Option>,
-        val spinner: Spinner,
+        val chips: List<Chip>,
         val input: EditText
     ) {
         fun read(): Override {
-            val option = options[spinner.selectedItemPosition.coerceIn(0, options.lastIndex)]
+            val option = options[chips.indexOfFirst { it.isChecked }.coerceIn(0, options.lastIndex)]
             return when (option.mode) {
                 Mode.KEEP -> Override.KEEP
                 Mode.NULL -> Override(Mode.NULL)
@@ -55,6 +56,11 @@ class UnitEditorActivity : AppCompatActivity() {
     private lateinit var patchId: String
     private lateinit var signature: String
     private lateinit var content: LinearLayout
+
+    /** Where the add* helpers put their views: the page itself or the open card. */
+    private lateinit var target: LinearLayout
+    private var onlyClassInput: EditText? = null
+    private lateinit var logSwitch: MaterialSwitch
     private val slots = ArrayList<Slot>()
     private lateinit var scriptInput: EditText
     private var paramCount = 0
@@ -69,6 +75,7 @@ class UnitEditorActivity : AppCompatActivity() {
         patchId = intent.getStringExtra(Extras.PATCH_ID).orEmpty()
         signature = intent.getStringExtra(Extras.SIGNATURE).orEmpty()
         content = findViewById(R.id.content)
+        target = content
 
         val unit = currentUnit()
         if (unit == null) {
@@ -88,32 +95,82 @@ class UnitEditorActivity : AppCompatActivity() {
 
         if (!unit.isConstructor) {
             addSection(getString(R.string.section_return))
+            openCard()
             addSlot(
                 index = RETURN_INDEX,
                 type = unit.returnType,
-                label = getString(R.string.slot_return, Types.readable(unit.returnType)),
+                label = Types.readable(unit.returnType),
                 current = unit.returnOverride
             )
-            if (unit.returnType != "V") addText(getString(R.string.return_note), large = false)
+            if (unit.returnType != "V") addText(getString(R.string.return_note), large = false, topMargin = 8)
+            closeCard()
         }
-        if (unit.paramTypes.isNotEmpty()) addSection(getString(R.string.section_args))
-        unit.paramTypes.forEachIndexed { index, type ->
-            addSlot(
-                index = index,
-                type = type,
-                label = getString(R.string.slot_arg, index, Types.readable(type)),
-                current = unit.argOverrides[index] ?: Override.KEEP
-            )
+        if (unit.paramTypes.isNotEmpty()) {
+            addSection(getString(R.string.section_args))
+            openCard()
+            unit.paramTypes.forEachIndexed { index, type ->
+                addSlot(
+                    index = index,
+                    type = type,
+                    label = getString(R.string.slot_arg, index, Types.readable(type)),
+                    current = unit.argOverrides[index] ?: Override.KEEP,
+                    topMargin = if (index == 0) 0 else 16
+                )
+            }
+            closeCard()
         }
+        if (!unit.isStatic) {
+            addSection(getString(R.string.section_when))
+            openCard()
+            addText(getString(R.string.only_class_label), large = true, topMargin = 0)
+            val input = field().apply {
+                setText(unit.onlyClass)
+                hint = getString(R.string.only_class_hint)
+                setSingleLine()
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            }
+            target.addView(input, matchWidth(8))
+            onlyClassInput = input
+            addText(getString(R.string.only_class_help), large = false, topMargin = 8)
+            closeCard()
+        }
+
+        addSection(getString(R.string.section_monitor))
+        openCard()
+        logSwitch = MaterialSwitch(this).apply {
+            text = getString(R.string.log_calls)
+            textSize = 16f
+            isChecked = unit.logCalls
+        }
+        target.addView(logSwitch, matchWidth())
+        addText(getString(R.string.log_calls_help), large = false)
+        closeCard()
+
         addScript(unit)
     }
 
     private fun addScript(unit: PatchUnit) {
         paramCount = unit.paramTypes.size
-        addSection(getString(R.string.script_title))
-        addText(getString(R.string.script_help), large = false)
+        // Code is the last resort, so it stays folded unless the unit already uses it.
+        val header = TextView(this)
+        header.textSize = 12f
+        header.letterSpacing = 0.08f
+        header.setTextColor(getColor(R.color.accent))
+        val pad = dp(8)
+        header.setPadding(0, pad, 0, pad)
+        content.addView(header, matchWidth(20))
 
-        scriptInput = EditText(this).apply {
+        val card = openCard()
+        fun show(open: Boolean) {
+            card.visibility = if (open) View.VISIBLE else View.GONE
+            header.text = getString(if (open) R.string.advanced_open else R.string.advanced_closed).uppercase()
+        }
+        show(unit.script.isNotBlank())
+        header.setOnClickListener { show(card.visibility != View.VISIBLE) }
+
+        addText(getString(R.string.script_help), large = false, topMargin = 0)
+
+        scriptInput = field().apply {
             setText(unit.script)
             hint = getString(R.string.script_hint)
             typeface = Typeface.MONOSPACE
@@ -125,7 +182,7 @@ class UnitEditorActivity : AppCompatActivity() {
             setHorizontallyScrolling(true)
         }
         CodeHighlighter.attach(scriptInput)
-        content.addView(scriptInput, matchWidth())
+        target.addView(scriptInput, matchWidth(12))
 
         val check = MaterialButton(this)
         check.setText(R.string.script_check)
@@ -135,13 +192,14 @@ class UnitEditorActivity : AppCompatActivity() {
                 if (error == null) getString(R.string.script_ok) else getString(R.string.script_error, error)
             )
         }
-        content.addView(
+        target.addView(
             check,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+            ).apply { topMargin = dp(8) }
         )
+        closeCard()
     }
 
     /** The syntax error of the typed code, or null when it is empty or fine. */
@@ -172,15 +230,30 @@ class UnitEditorActivity : AppCompatActivity() {
         return options
     }
 
-    private fun addSlot(index: Int, type: String, label: String, current: Override) {
+    private fun addSlot(index: Int, type: String, label: String, current: Override, topMargin: Int = 0) {
         val options = optionsFor(type, isReturn = index == RETURN_INDEX)
-        addText(label, large = true, topMargin = 12)
+        addText(label, large = true, topMargin = topMargin)
 
-        val spinner = Spinner(this)
-        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options)
-        content.addView(spinner, matchWidth())
+        // One tap per choice, instead of a dropdown.
+        val group = ChipGroup(this)
+        group.isSingleSelection = true
+        group.isSelectionRequired = true
+        val chips = options.map { option ->
+            val chip = Chip(this)
+            chip.setChipDrawable(
+                ChipDrawable.createFromAttributes(
+                    this, null, 0, com.google.android.material.R.style.Widget_Material3_Chip_Filter
+                )
+            )
+            chip.id = View.generateViewId()
+            chip.text = option.label
+            chip.isCheckable = true
+            group.addView(chip)
+            chip
+        }
+        target.addView(group, matchWidth(4))
 
-        val input = EditText(this).apply {
+        val input = field().apply {
             hint = getString(R.string.value_hint)
             setSingleLine()
             inputType = when (type) {
@@ -191,27 +264,23 @@ class UnitEditorActivity : AppCompatActivity() {
             }
             visibility = View.GONE
         }
-        content.addView(input, matchWidth())
-
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                input.visibility = if (options[position].needsInput) View.VISIBLE else View.GONE
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
+        target.addView(input, matchWidth(4))
 
         // Show what is saved now.
         val selected = options.indexOfFirst { option ->
             option.mode == current.mode && (option.fixedValue == null || option.fixedValue == current.value)
         }.coerceAtLeast(0)
-        spinner.setSelection(selected)
+        group.check(chips[selected].id)
         if (options[selected].needsInput) {
             input.setText(current.value)
             input.visibility = View.VISIBLE
         }
+        group.setOnCheckedStateChangeListener { _, _ ->
+            val position = chips.indexOfFirst { it.isChecked }.coerceAtLeast(0)
+            input.visibility = if (options[position].needsInput) View.VISIBLE else View.GONE
+        }
 
-        slots += Slot(index, type, options, spinner, input)
+        slots += Slot(index, type, options, chips, input)
     }
 
     private fun save() {
@@ -235,7 +304,15 @@ class UnitEditorActivity : AppCompatActivity() {
             return
         }
         val script = scriptInput.text.toString().trim()
-        replaceUnit(unit.copy(returnOverride = returnOverride, argOverrides = argOverrides, script = script))
+        replaceUnit(
+            unit.copy(
+                returnOverride = returnOverride,
+                argOverrides = argOverrides,
+                script = script,
+                onlyClass = onlyClassInput?.text?.toString()?.trim().orEmpty(),
+                logCalls = logSwitch.isChecked
+            )
+        )
         Toast.makeText(this, R.string.unit_saved, Toast.LENGTH_SHORT).show()
         finish()
     }
@@ -254,10 +331,34 @@ class UnitEditorActivity : AppCompatActivity() {
         view.textSize = 12f
         view.letterSpacing = 0.08f
         view.setTextColor(getColor(R.color.accent))
-        val params = matchWidth()
-        params.topMargin = (28 * resources.displayMetrics.density).toInt()
-        content.addView(view, params)
+        content.addView(view, matchWidth(28))
     }
+
+    /** Starts an outlined card; views added until [closeCard] go inside it. */
+    private fun openCard(): LinearLayout {
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.VERTICAL
+        card.setBackgroundResource(R.drawable.bg_card)
+        val pad = dp(16)
+        card.setPadding(pad, pad, pad, pad)
+        content.addView(card, matchWidth(8))
+        target = card
+        return card
+    }
+
+    private fun closeCard() {
+        target = content
+    }
+
+    /** A text field with the rounded filled look used across the app. */
+    private fun field(): EditText {
+        val view = EditText(this)
+        view.setBackgroundResource(R.drawable.bg_field)
+        view.setPadding(dp(12), dp(10), dp(12), dp(10))
+        return view
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun addText(text: String, large: Boolean, topMargin: Int = 4, mono: Boolean = false) {
         val view = TextView(this)
@@ -265,15 +366,13 @@ class UnitEditorActivity : AppCompatActivity() {
         if (mono) view.typeface = Typeface.MONOSPACE
         view.textSize = if (large) 16f else 13f
         view.setTextIsSelectable(true)
-        val params = matchWidth()
-        params.topMargin = (topMargin * resources.displayMetrics.density).toInt()
-        content.addView(view, params)
+        target.addView(view, matchWidth(topMargin))
     }
 
-    private fun matchWidth() = LinearLayout.LayoutParams(
+    private fun matchWidth(topMarginDp: Int = 0) = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
-    )
+    ).apply { topMargin = dp(topMarginDp) }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menu.add(Menu.NONE, MENU_REMOVE, Menu.NONE, R.string.remove_unit)

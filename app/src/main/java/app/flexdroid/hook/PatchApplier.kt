@@ -72,7 +72,13 @@ object PatchApplier {
         val script = if (unit.script.isNotBlank()) {
             engine.value.compile(unit.script, unit.paramTypes.size)
         } else null
-        if (arguments.isEmpty() && !replaceResult && script == null) return
+        // Static methods have no object to compare with.
+        val onlyClass = if (unit.onlyClass.isNotBlank() && !unit.isStatic) {
+            Class.forName(unit.onlyClass, false, classLoader)
+        } else null
+        val logCalls = unit.logCalls
+        if (arguments.isEmpty() && !replaceResult && script == null && !logCalls) return
+        val shortLabel = unit.className.substringAfterLast('.') + "." + unit.methodName
         val isConstructor = unit.isConstructor
         val returnType = unit.returnType
         val label = unit.signature
@@ -81,13 +87,16 @@ object PatchApplier {
         with(param) {
             member.hook {
                 before {
+                    val self = instanceOrNull
+                    if (onlyClass != null && !onlyClass.isInstance(self)) return@before
+                    if (logCalls) Log.i(Shared.TAG, describeCall(shortLabel, self, args))
                     for (planned in arguments) {
                         if (planned.index < args.size) args[planned.index] = planned.value
                     }
                     if (script != null) {
                         val api = ScriptEngine.ScriptApi(classLoader) { callOriginal() }
                         val returned = try {
-                            val value = script.run(args, instanceOrNull, api)
+                            val value = script.run(args, self, api)
                             if (value === ScriptEngine.CONTINUE) value else Types.coerce(returnType, value)
                         } catch (e: Throwable) {
                             // A broken script must not break the app: fall back to the original.
@@ -105,6 +114,17 @@ object PatchApplier {
                 }
             }
         }
+    }
+
+    /** One log line for a call: `Job.A0O em com.x.SendReadReceiptJob (1, "a")`. */
+    private fun describeCall(label: String, self: Any?, args: Array<Any?>): String {
+        val values = args.joinToString(", ", "(", ")") { value ->
+            val text = runCatching { if (value is CharSequence) "\"$value\"" else value.toString() }
+                .getOrDefault("?")
+            if (text.length > 120) text.take(120) + "…" else text
+        }
+        val owner = if (self == null) "" else " em " + self.javaClass.name
+        return "chamada: $label$owner $values"
     }
 
     private fun resolve(classLoader: ClassLoader, unit: PatchUnit): Member {

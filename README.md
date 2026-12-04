@@ -21,7 +21,20 @@ Tipos que aceitam valor: `boolean`, `byte`, `short`, `char`, `int`, `long`,
 `float`, `double`, as classes equivalentes (`Integer`, `Boolean`…), `String` e
 `CharSequence`. Os demais objetos só aceitam `null`.
 
+## Métodos herdados e monitor
+
+- **Só para uma classe:** ao subir para a superclasse (linha "↑ Superclasse") e
+  adicionar um método de lá, a unit já vem limitada à classe de onde você saiu.
+  Assim dá para bloquear o método herdado só naquela classe, sem afetar as
+  outras que usam a mesma superclasse. O campo fica em "Quando aplicar".
+- **Registrar chamadas no log:** liga um registro de cada chamada do método
+  (classe do objeto e argumentos), visível em "Log dos hooks". Serve para
+  descobrir qual método o app usa, sem escrever código.
+
 ## Units com código
+
+O código é o último recurso, para o que as opções acima não resolvem; por isso
+a seção fica recolhida em "Avançado".
 
 No editor de cada unit há um campo **Código (Java)**. O que você escrever ali é
 o corpo de um método que roda antes do método original, interpretado pelo
