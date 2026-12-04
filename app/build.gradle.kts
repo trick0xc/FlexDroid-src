@@ -21,6 +21,9 @@ android {
         sourceSets["main"].java.srcDir("src/nonroot/java")
         sourceSets["main"].assets.srcDir("src/nonroot/assets")
     }
+    // Tells the framework which library has a native_init. Kept out of src/main/resources, where
+    // YukiHook allows only the files it generates itself.
+    sourceSets["main"].resources.srcDir("src/xposednative")
     namespace = "app.flexdroid"
     //noinspection GradleDependency
     compileSdk = 37
