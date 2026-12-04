@@ -8,4 +8,5 @@
     <color name="field">#1F2E4A</color>
     <color name="outline">#4A5E88</color>
     <color name="hint_text">#B5C0D8</color>
+    <color name="good">#8FD45A</color>
 </resources>

@@ -251,7 +251,7 @@
     <string name="cloud_comments">Comentarios</string>
     <string name="comments_title">Comentarios · %1$s</string>
     <string name="comments_empty">Nadie ha comentado todavía.</string>
-    <string name="comment_hint">Escribe un comentario</string>
+    <string name="comment_hint">Escribe un comentario…</string>
     <string name="comment_send">Enviar</string>
     <string name="comment_tap_delete">toca para borrar</string>
     <string name="err_not_signed_in_comment">Entra en tu cuenta en Ajustes para comentar.</string>
@@ -263,9 +263,9 @@
     <string name="cloud_download_rules">Descargar necesita una cuenta con el correo confirmado. Cada cuenta descarga hasta %1$d parches nuevos al día; actualizar un parche que ya descargaste no cuenta.</string>
     <string name="cloud_downloaded_left">Parche descargado y desactivado. Aún puedes descargar %1$d hoy.</string>
     <string name="cloud_remove_message">El parche “%1$s” sale de la nube para todos. Quien ya lo descargó conserva su copia.</string>
-    <string name="vote_works">👍 Funciona</string>
-    <string name="vote_fails">👎 No funciona</string>
-    <string name="vote_summary">%1$d%% funciona · %2$d voto(s)</string>
+    <string name="vote_works">👍  Funciona</string>
+    <string name="vote_fails">👎  No funciona</string>
+    <string name="vote_summary">%1$d%% en general: %2$d voto(s)</string>
     <string name="vote_none">Nadie ha votado todavía.</string>
     <string name="info_downloads">Descargas</string>
     <string name="info_updated">Actualizado</string>
@@ -286,4 +286,7 @@
     <string name="import_pick_title">Elige los parches a importar</string>
     <string name="import_pick_ok">Importar</string>
     <string name="import_replaces">sustituye al que ya existe</string>
+    <string name="cloud_patch_title">Parche de la nube</string>
+    <string name="cloud_share_button">Compartir</string>
+    <string name="cloud_share_text">Parche “%1$s” para %2$s, en la nube de FlexDroid. Descarga la app: %3$s</string>
 </resources>

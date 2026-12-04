@@ -251,7 +251,7 @@
     <string name="cloud_comments">Comments</string>
     <string name="comments_title">Comments · %1$s</string>
     <string name="comments_empty">No comments yet.</string>
-    <string name="comment_hint">Write a comment</string>
+    <string name="comment_hint">Write a comment…</string>
     <string name="comment_send">Send</string>
     <string name="comment_tap_delete">tap to delete</string>
     <string name="err_not_signed_in_comment">Sign in to your account in Settings to comment.</string>
@@ -263,11 +263,11 @@
     <string name="cloud_download_rules">Downloading needs an account with a confirmed e-mail. Each account downloads up to %1$d new patches a day; updating a patch you already downloaded does not count.</string>
     <string name="cloud_downloaded_left">Patch downloaded and switched off. You can still download %1$d today.</string>
     <string name="cloud_remove_message">The patch “%1$s” leaves the cloud for everyone. Those who already downloaded it keep their copy.</string>
-    <string name="vote_works">👍 Works</string>
-    <string name="vote_fails">👎 Does not work</string>
-    <string name="vote_summary">%1$d%% works · %2$d vote(s)</string>
+    <string name="vote_works">👍  Works</string>
+    <string name="vote_fails">👎  Does not work</string>
+    <string name="vote_summary">%1$d%% overall: %2$d vote(s)</string>
     <string name="vote_none">No votes yet.</string>
-    <string name="info_downloads">Downloads</string>
+    <string name="info_downloads">Download count</string>
     <string name="info_updated">Updated</string>
     <string name="info_created">Created</string>
     <string name="info_made_on">Made on app version</string>
@@ -286,4 +286,7 @@
     <string name="import_pick_title">Choose the patches to import</string>
     <string name="import_pick_ok">Import</string>
     <string name="import_replaces">replaces the one already here</string>
+    <string name="cloud_patch_title">Cloud patch</string>
+    <string name="cloud_share_button">Share</string>
+    <string name="cloud_share_text">Patch “%1$s” for %2$s, in the FlexDroid cloud. Get the app: %3$s</string>
 </resources>

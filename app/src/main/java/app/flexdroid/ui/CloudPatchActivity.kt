@@ -13,7 +13,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import app.flexdroid.R
 import app.flexdroid.data.Cloud
@@ -31,7 +30,8 @@ class CloudPatchActivity : AppCompatActivity() {
 
     private lateinit var entry: Cloud.Entry
     private lateinit var body: LinearLayout
-    private lateinit var getButton: MaterialButton
+    private lateinit var getButton: TextView
+    private lateinit var footer: LinearLayout
     private val tabs = ArrayList<TextView>()
     private var tab = 0
 
@@ -60,21 +60,41 @@ class CloudPatchActivity : AppCompatActivity() {
         root.orientation = LinearLayout.VERTICAL
         root.fitsSystemWindows = true
 
-        val bar = LinearLayout(this)
-        bar.gravity = Gravity.CENTER_VERTICAL
-        bar.setPadding(dp(8), dp(8), dp(16), dp(4))
-        val back = text(getString(R.string.cloud_back), 16f, getColor(R.color.accent))
-        back.setPadding(dp(12), dp(8), dp(12), dp(8))
+        // Title bar: back on the left, the title in the middle, share on the right.
+        val bar = android.widget.FrameLayout(this)
+        bar.setBackgroundColor(getColor(R.color.bar))
+        val barTitle = text(getString(R.string.cloud_patch_title), 17f)
+        barTitle.setTypeface(barTitle.typeface, Typeface.BOLD)
+        barTitle.gravity = Gravity.CENTER
+        bar.addView(
+            barTitle,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, dp(48)
+            )
+        )
+        val back = text("‹", 30f, getColor(R.color.accent))
+        back.gravity = Gravity.CENTER
+        back.contentDescription = getString(R.string.cloud_back)
         back.setOnClickListener { finish() }
-        bar.addView(back)
+        bar.addView(back, android.widget.FrameLayout.LayoutParams(dp(52), dp(48), Gravity.START))
+        val share = text(getString(R.string.cloud_share_button), 15f, getColor(R.color.accent))
+        share.gravity = Gravity.CENTER
+        share.setPadding(dp(14), 0, dp(16), 0)
+        share.setOnClickListener { sharePatch() }
+        bar.addView(
+            share,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, dp(48), Gravity.END
+            )
+        )
         root.addView(bar)
 
         val head = LinearLayout(this)
         head.gravity = Gravity.CENTER_VERTICAL
-        head.setPadding(dp(20), dp(4), dp(20), dp(12))
+        head.setPadding(dp(20), dp(16), dp(20), dp(14))
         val icon = ImageView(this)
         runCatching { icon.setImageDrawable(packageManager.getApplicationIcon(entry.packageName)) }
-        head.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+        head.addView(icon, LinearLayout.LayoutParams(dp(56), dp(56)))
         val names = LinearLayout(this)
         names.orientation = LinearLayout.VERTICAL
         names.setPadding(dp(14), 0, dp(8), 0)
@@ -86,17 +106,26 @@ class CloudPatchActivity : AppCompatActivity() {
             names.addView(text(getString(R.string.by_author, entry.author), 13f, getColor(R.color.hint_text)))
         }
         head.addView(names, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        getButton = MaterialButton(this)
+        // A small pill, like the "GET" of an app store.
+        getButton = TextView(this)
+        getButton.textSize = 13f
+        getButton.setTypeface(getButton.typeface, Typeface.BOLD)
+        getButton.isAllCaps = true
+        getButton.setTextColor(0xFFFFFFFF.toInt())
+        getButton.setBackgroundResource(R.drawable.bg_pill)
+        getButton.setPadding(dp(18), dp(7), dp(18), dp(7))
         getButton.setOnClickListener { get() }
         head.addView(getButton)
         root.addView(head)
 
+        // The three tabs as one rounded block with the chosen one raised.
         val strip = LinearLayout(this)
-        strip.setPadding(dp(12), 0, dp(12), 0)
+        strip.setBackgroundResource(R.drawable.bg_field)
+        strip.setPadding(dp(3), dp(3), dp(3), dp(3))
         listOf(R.string.cloud_tab_description, R.string.cloud_comments, R.string.cloud_tab_info).forEachIndexed { index, label ->
-            val view = text(getString(label), 15f)
+            val view = text(getString(label), 14f)
             view.gravity = Gravity.CENTER
-            view.setPadding(0, dp(12), 0, dp(12))
+            view.setPadding(0, dp(7), 0, dp(7))
             view.setOnClickListener {
                 tab = index
                 render()
@@ -104,10 +133,11 @@ class CloudPatchActivity : AppCompatActivity() {
             tabs += view
             strip.addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
-        root.addView(strip)
-        val line = View(this)
-        line.setBackgroundColor(getColor(R.color.outline))
-        root.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+        val stripParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        stripParams.setMargins(dp(20), 0, dp(20), 0)
+        root.addView(strip, stripParams)
 
         body = LinearLayout(this)
         body.orientation = LinearLayout.VERTICAL
@@ -115,6 +145,12 @@ class CloudPatchActivity : AppCompatActivity() {
         val scroll = ScrollView(this)
         scroll.addView(body)
         root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        // Stays under the list: the field to write a comment.
+        footer = LinearLayout(this)
+        footer.gravity = Gravity.CENTER_VERTICAL
+        footer.setBackgroundColor(getColor(R.color.bar))
+        footer.setPadding(dp(16), dp(8), dp(8), dp(8))
+        root.addView(footer)
         setContentView(root)
 
         render()
@@ -156,8 +192,11 @@ class CloudPatchActivity : AppCompatActivity() {
         tabs.forEachIndexed { index, view ->
             view.setTextColor(getColor(if (index == tab) R.color.accent else R.color.hint_text))
             view.setTypeface(null, if (index == tab) Typeface.BOLD else Typeface.NORMAL)
+            if (index == tab) view.setBackgroundResource(R.drawable.bg_segment) else view.background = null
         }
         body.removeAllViews()
+        footer.removeAllViews()
+        footer.visibility = if (tab == TAB_COMMENTS) View.VISIBLE else View.GONE
         when (tab) {
             TAB_COMMENTS -> renderComments()
             TAB_INFO -> renderInfo()
@@ -195,52 +234,61 @@ class CloudPatchActivity : AppCompatActivity() {
     }
 
     private fun renderInfo() {
+        // Two plain halves with a line between them; the account's own vote is coloured.
         val votes = LinearLayout(this)
-        fun voteButton(label: Int, side: Boolean): MaterialButton {
-            val chosen = myVote == side
-            val button = MaterialButton(
-                this, null,
-                if (chosen) com.google.android.material.R.attr.materialButtonStyle
-                else com.google.android.material.R.attr.materialButtonOutlinedStyle
-            )
-            button.setText(label)
-            button.setOnClickListener { vote(side) }
-            return button
+        votes.gravity = Gravity.CENTER_VERTICAL
+        fun voteButton(label: Int, side: Boolean): TextView {
+            val view = text(getString(label), 16f, if (myVote == side) getColor(R.color.accent) else null)
+            view.gravity = Gravity.CENTER
+            view.setTypeface(null, if (myVote == side) Typeface.BOLD else Typeface.NORMAL)
+            view.setPadding(0, dp(10), 0, dp(10))
+            view.setOnClickListener { vote(side) }
+            return view
         }
-        val worksParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        worksParams.marginEnd = dp(8)
-        votes.addView(voteButton(R.string.vote_works, true), worksParams)
+        votes.addView(voteButton(R.string.vote_works, true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val middle = View(this)
+        middle.setBackgroundColor(getColor(R.color.outline))
+        votes.addView(middle, LinearLayout.LayoutParams(dp(1), dp(24)))
         votes.addView(voteButton(R.string.vote_fails, false), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         body.addView(votes, spaced(0))
+        val under = View(this)
+        under.setBackgroundColor(getColor(R.color.outline))
+        val underParams = spaced(4)
+        underParams.height = dp(1)
+        body.addView(under, underParams)
 
+        fun meter(label: String, percent: Int) {
+            val summary = text(label, 14f)
+            summary.gravity = Gravity.CENTER
+            body.addView(summary, spaced(14))
+            val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+            bar.max = 100
+            bar.progress = percent
+            bar.progressTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.good))
+            bar.progressBackgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.outline))
+            body.addView(bar, spaced(2))
+        }
         val total = works + fails
-        val percent = if (total > 0) (works * 100 / total).toInt() else 0
-        val summary = text(
-            if (total > 0) getString(R.string.vote_summary, percent, total) else getString(R.string.vote_none), 14f
-        )
-        summary.gravity = Gravity.CENTER
-        body.addView(summary, spaced(14))
-        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
-        bar.max = 100
-        bar.progress = percent
-        body.addView(bar, spaced(4))
+        if (total > 0) meter(getString(R.string.vote_summary, (works * 100 / total).toInt(), total), (works * 100 / total).toInt())
+        else body.addView(text(getString(R.string.vote_none), 14f, getColor(R.color.hint_text)).apply { gravity = Gravity.CENTER }, spaced(14))
         if (recent.isNotEmpty()) {
             val recentPercent = recent.count { it == '1' } * 100 / recent.length
-            val recentSummary = text(getString(R.string.vote_recent, recentPercent, recent.length), 14f)
-            recentSummary.gravity = Gravity.CENTER
-            body.addView(recentSummary, spaced(12))
-            val recentBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
-            recentBar.max = 100
-            recentBar.progress = recentPercent
-            body.addView(recentBar, spaced(4))
+            meter(getString(R.string.vote_recent, recentPercent, recent.length), recentPercent)
         }
+        body.addView(View(this), spaced(10))
 
         fun row(label: Int, value: String) {
+            // Label, a dotted leader, value.
             val line = LinearLayout(this)
-            line.addView(
-                text(getString(label), 14f, getColor(R.color.hint_text)),
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            )
+            line.gravity = Gravity.CENTER_VERTICAL
+            line.addView(text(getString(label), 14f, getColor(R.color.hint_text)))
+            val dots = View(this)
+            dots.setBackgroundResource(R.drawable.dotted_line)
+            // Dashed lines are only drawn without hardware acceleration.
+            dots.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+            val dotsParams = LinearLayout.LayoutParams(0, dp(3), 1f)
+            dotsParams.setMargins(dp(8), dp(4), dp(8), 0)
+            line.addView(dots, dotsParams)
             line.addView(text(value, 14f))
             body.addView(line, spaced(14))
         }
@@ -300,13 +348,15 @@ class CloudPatchActivity : AppCompatActivity() {
 
         val input = EditText(this)
         input.setBackgroundResource(R.drawable.bg_field)
-        input.setPadding(dp(12), dp(10), dp(12), dp(10))
+        input.setPadding(dp(14), dp(9), dp(14), dp(9))
         input.setHint(R.string.comment_hint)
+        input.textSize = 15f
         input.maxLines = 4
-        body.addView(input, spaced(12))
-        val send = MaterialButton(this)
-        send.setText(R.string.comment_send)
-        body.addView(send, spaced(8))
+        footer.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val send = text(getString(R.string.comment_send), 15f, getColor(R.color.accent))
+        send.setTypeface(send.typeface, Typeface.BOLD)
+        send.setPadding(dp(14), dp(10), dp(10), dp(10))
+        footer.addView(send)
 
         val context = applicationContext
         val me = Cloud.uid(this)
@@ -445,6 +495,20 @@ class CloudPatchActivity : AppCompatActivity() {
                 openPatch(saved.id)
             }
         }
+    }
+
+    /** Tells someone about the patch: its name, app and where to get FlexDroid. */
+    private fun sharePatch() {
+        val message = getString(
+            R.string.cloud_share_text, entry.name, Apps.label(this, entry.packageName),
+            "https://github.com/dhg0x/FlexDroid/releases"
+        )
+        startActivity(
+            Intent.createChooser(
+                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message),
+                getString(R.string.cloud_share_button)
+            )
+        )
     }
 
     private fun openPatch(id: String) =
