@@ -358,4 +358,5 @@
     <string name="image_help">Escolha onde a unit vai: as classes do próprio app ou uma das bibliotecas nativas dele.</string>
     <string name="image_executable">Executável</string>
     <string name="image_app_classes">Classes do app</string>
+    <string name="restart_by_hand">Sem root: toque em "Forçar parada" aqui e abra o app de novo.</string>
 </resources>

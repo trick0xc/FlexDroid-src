@@ -36,7 +36,16 @@ object Restarter {
                 if (activity.isDestroyed) return@run
                 val (ok, output) = result.getOrDefault(Pair(false, ""))
                 when {
-                    !ok -> toast(activity, R.string.restart_failed)
+                    // No root (for example under LSPatch or NPatch): the system's own page can stop the app.
+                    !ok -> {
+                        val opened = runCatching {
+                            activity.startActivity(
+                                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                    .setData(android.net.Uri.fromParts("package", target, null))
+                            )
+                        }.isSuccess
+                        toast(activity, if (opened) R.string.restart_by_hand else R.string.restart_failed)
+                    }
                     output.contains("stopped") -> {
                         activity.packageManager.getLaunchIntentForPackage(target)?.let { activity.startActivity(it) }
                         toast(activity, R.string.restart_done)
