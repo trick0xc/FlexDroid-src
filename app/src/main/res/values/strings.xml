@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlexDroid</string>
+    <string name="app_desc">Crie patches para qualquer app: escolha um método e altere o retorno ou os argumentos, sem programar.</string>
+
+    <string name="search">Buscar</string>
+    <string name="save">Salvar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="delete">Excluir</string>
+    <string name="ok">OK</string>
+
+    <string name="status_active">Módulo ativo no LSPosed.</string>
+    <string name="status_inactive">Módulo não está ativo. Ative o FlexDroid no LSPosed e abra este app de novo.</string>
+
+    <string name="new_patch">Novo patch</string>
+    <string name="patches">Patches</string>
+    <string name="card_color">Cor do cartão</string>
+    <string name="create_patch">Criar patch</string>
+    <string name="plus_sign">+</string>
+    <string name="no_patches">Nenhum patch ainda.\nToque em “Novo patch” e escolha um app.</string>
+    <string name="patch_name">Nome do patch</string>
+    <string name="unit_count">%1$d unit(s)</string>
+    <string name="delete_patch_title">Excluir patch?</string>
+    <string name="delete_patch_message">O patch “%1$s” e todas as units dele serão apagados.</string>
+    <string name="app_not_installed">app não instalado</string>
+
+    <string name="pick_app">Escolha o app</string>
+    <string name="show_system_apps">Mostrar apps do sistema</string>
+    <string name="no_apps">Nenhum app encontrado.</string>
+
+    <string name="add_units">Adicionar units</string>
+    <string name="no_units">Este patch ainda não tem units.\nToque em “Adicionar units” para escolher métodos do app.</string>
+    <string name="rename">Renomear</string>
+    <string name="request_scope">Pedir escopo ao LSPosed</string>
+    <string name="restart_app">Reiniciar o app alvo (root)</string>
+    <string name="delete_patch">Excluir patch</string>
+    <string name="patch_header">App: %1$s\n%2$s\n%3$s</string>
+    <string name="scope_yes">Escopo do LSPosed: este app está incluído.</string>
+    <string name="scope_no">Escopo do LSPosed: este app NÃO está incluído. Use o menu para pedir.</string>
+    <string name="scope_unknown">Escopo do LSPosed: desconhecido (módulo inativo).</string>
+    <string name="scope_requested">Pedido enviado. Confirme na notificação do LSPosed.</string>
+    <string name="scope_approved">Escopo aprovado. Reinicie o app alvo.</string>
+    <string name="scope_failed">Não foi possível pedir o escopo: %1$s. Marque o app manualmente no LSPosed.</string>
+    <string name="restart_done">App alvo reiniciado com o patch aplicado.</string>
+    <string name="restart_failed">Sem acesso root. Feche o app alvo manualmente (forçar parada).</string>
+    <string name="remove_unit_title">Remover unit?</string>
+    <string name="no_changes">sem alterações</string>
+    <string name="summary_return">retorno = %1$s</string>
+    <string name="summary_skip">método não executa</string>
+    <string name="summary_arg">arg %1$d = %2$s</string>
+
+    <string name="pick_class">Escolha a classe</string>
+    <string name="hide_libraries">Ocultar bibliotecas (android, kotlin, google…)</string>
+    <string name="loading_classes">Abrindo o app…</string>
+    <string name="processing">Processando o app: dex %1$d de %2$d.\nIsso só acontece na primeira vez; depois abre na hora.</string>
+    <string name="reprocess">Processar o app de novo</string>
+    <string name="superclass">↑ Superclasse: %1$s</string>
+    <string name="extends_class">Herda de: %1$s</string>
+    <string name="version">Versão %1$s</string>
+    <string name="check_mark">✓</string>
+    <string name="add_selected">Adicionar %1$d unit(s)</string>
+    <string name="select_methods">Toque nos métodos para selecionar</string>
+    <string name="view_log">Log dos hooks (root)</string>
+    <string name="log_empty">Nenhuma linha no log. Abra o app alvo com um patch ativo e tente de novo.</string>
+    <string name="no_root">Sem acesso root.</string>
+    <string name="section_return">Retorno</string>
+    <string name="section_args">Argumentos</string>
+    <string name="class_count">%1$d classe(s)</string>
+    <string name="class_count_limited">Mostrando %1$d de %2$d classes. Refine a busca.</string>
+    <string name="no_classes">Nenhuma classe encontrada.</string>
+    <string name="load_failed">Falha ao ler o APK: %1$s</string>
+
+    <string name="no_methods">Esta classe não tem métodos que possam ser alterados.</string>
+    <string name="already_added">já está no patch</string>
+
+    <string name="edit_unit">Editar unit</string>
+    <string name="remove_unit">Remover unit</string>
+    <string name="slot_return">Retorno (%1$s)</string>
+    <string name="slot_arg">Argumento %1$d (%2$s)</string>
+    <string name="opt_keep">Não alterar</string>
+    <string name="opt_value">Definir valor</string>
+    <string name="opt_null">null</string>
+    <string name="opt_skip">Não executar o método</string>
+    <string name="value_hint">Valor</string>
+    <string name="invalid_value">Valor inválido para %1$s</string>
+    <string name="return_note">Ao definir o retorno, o método original não é executado.</string>
+    <string name="summary_script">código</string>
+    <string name="script_title">Código (Java)</string>
+    <string name="script_help">Opcional. Escreva o corpo de um método; ele roda antes do método original.\n\n• args, arg0, arg1… = argumentos\n• self = o objeto (null se o método for static)\n• hook.callOriginal(), hook.log(x), hook.findClass(\"nome\")\n• global.nome = valor guarda algo para as outras units do patch\n\nUm return encerra o método com aquele valor e o original não executa. Sem return, o original executa normalmente. Não é possível declarar classes.</string>
+    <string name="script_hint">if (arg0 == null) return;</string>
+    <string name="script_check">Verificar código</string>
+    <string name="script_ok">Código sem erros de sintaxe.</string>
+    <string name="script_error">Erro no código: %1$s</string>
+    <string name="unit_saved">Unit salva. Reinicie o app alvo para aplicar.</string>
+</resources>

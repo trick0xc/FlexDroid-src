@@ -1,0 +1,101 @@
+package app.flexdroid.ui
+
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.util.LruCache
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.materialswitch.MaterialSwitch
+import app.flexdroid.R
+
+/** One line of any list in the app. Optional parts are hidden when null. */
+class Row(
+    val title: CharSequence,
+    val subtitle: CharSequence? = null,
+    val extra: CharSequence? = null,
+    /** Package whose launcher icon is shown at the start of the row. */
+    val iconPackage: String? = null,
+    /** Shows a switch in this state when not null. */
+    val checked: Boolean? = null,
+    /** Shows a check mark at the end of the row. */
+    val selected: Boolean = false,
+    /** Uses a monospace face for the title, for method signatures. */
+    val code: Boolean = false,
+    val payload: Any? = null
+)
+
+class RowAdapter(
+    private val onClick: (Row) -> Unit,
+    private val onLongClick: ((Row) -> Unit)? = null,
+    private val onToggle: ((Row, Boolean) -> Unit)? = null
+) : RecyclerView.Adapter<RowAdapter.Holder>() {
+
+    private var rows: List<Row> = emptyList()
+    private val icons = LruCache<String, Drawable>(64)
+
+    fun submit(newRows: List<Row>) {
+        rows = newRows
+        notifyDataSetChanged()
+    }
+
+    class Holder(view: View) : RecyclerView.ViewHolder(view) {
+        val icon: ImageView = view.findViewById(R.id.icon)
+        val title: TextView = view.findViewById(R.id.title)
+        val subtitle: TextView = view.findViewById(R.id.subtitle)
+        val extra: TextView = view.findViewById(R.id.extra)
+        val toggle: MaterialSwitch = view.findViewById(R.id.toggle)
+        val check: TextView = view.findViewById(R.id.check)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
+        Holder(LayoutInflater.from(parent.context).inflate(R.layout.row, parent, false))
+
+    override fun getItemCount(): Int = rows.size
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val row = rows[position]
+        holder.title.text = row.title
+        holder.title.typeface = if (row.code) Typeface.MONOSPACE else Typeface.DEFAULT
+        holder.check.visibility = if (row.selected) View.VISIBLE else View.GONE
+        bindText(holder.subtitle, row.subtitle)
+        bindText(holder.extra, row.extra)
+
+        val icon = row.iconPackage?.let { loadIcon(holder.itemView, it) }
+        holder.icon.visibility = if (row.iconPackage != null) View.VISIBLE else View.GONE
+        holder.icon.setImageDrawable(icon)
+
+        // Clear the listener first so recycling a row does not fire it.
+        holder.toggle.setOnCheckedChangeListener(null)
+        if (row.checked != null) {
+            holder.toggle.visibility = View.VISIBLE
+            holder.toggle.isChecked = row.checked
+            holder.toggle.setOnCheckedChangeListener { _, isChecked -> onToggle?.invoke(row, isChecked) }
+        } else {
+            holder.toggle.visibility = View.GONE
+        }
+
+        holder.itemView.setOnClickListener { onClick(row) }
+        if (onLongClick != null) {
+            holder.itemView.setOnLongClickListener {
+                onLongClick.invoke(row)
+                true
+            }
+        }
+    }
+
+    private fun bindText(view: TextView, text: CharSequence?) {
+        view.text = text
+        view.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun loadIcon(view: View, packageName: String): Drawable? {
+        icons.get(packageName)?.let { return it }
+        val icon = runCatching { view.context.packageManager.getApplicationIcon(packageName) }.getOrNull()
+        if (icon != null) icons.put(packageName, icon)
+        return icon
+    }
+}

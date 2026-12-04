@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A robot head above a switch turned on. Kept inside the 66dp safe zone of adaptive icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- antennae -->
+    <path
+        android:pathData="M41,40L36,31M67,40L72,31"
+        android:strokeColor="#6EA5E9"
+        android:strokeLineCap="round"
+        android:strokeWidth="3" />
+    <!-- head -->
+    <path
+        android:fillColor="#6EA5E9"
+        android:pathData="M30,58a24,24 0,0 1,48 0z" />
+    <!-- eyes -->
+    <path
+        android:fillColor="#273959"
+        android:pathData="M44,48m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0M64,48m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0" />
+    <!-- switch outline -->
+    <path
+        android:pathData="M40,63h28a10,10 0,0 1,0 20h-28a10,10 0,0 1,0 -20z"
+        android:strokeColor="#6EA5E9"
+        android:strokeWidth="3" />
+    <!-- switch knob, on -->
+    <path
+        android:fillColor="#6EA5E9"
+        android:pathData="M67,73m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+</vector>

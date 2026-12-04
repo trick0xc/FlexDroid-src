@@ -1,0 +1,301 @@
+package app.flexdroid.ui
+
+import android.graphics.Typeface
+import android.os.Bundle
+import android.text.InputType
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import app.flexdroid.R
+import app.flexdroid.data.PatchStore
+import app.flexdroid.hook.ScriptEngine
+import app.flexdroid.model.Mode
+import app.flexdroid.model.Override
+import app.flexdroid.model.PatchUnit
+import app.flexdroid.model.Types
+
+/** Edits what a unit changes: the return value and each argument. */
+class UnitEditorActivity : AppCompatActivity() {
+
+    /** One choice in a slot's dropdown. [fixedValue] is used when no text has to be typed. */
+    private class Option(val label: String, val mode: Mode, val fixedValue: String? = null) {
+        val needsInput: Boolean get() = mode == Mode.VALUE && fixedValue == null
+        override fun toString(): String = label
+    }
+
+    /** The controls for the return value (index -1) or for one argument. */
+    private class Slot(
+        val index: Int,
+        val type: String,
+        val options: List<Option>,
+        val spinner: Spinner,
+        val input: EditText
+    ) {
+        fun read(): Override {
+            val option = options[spinner.selectedItemPosition.coerceIn(0, options.lastIndex)]
+            return when (option.mode) {
+                Mode.KEEP -> Override.KEEP
+                Mode.NULL -> Override(Mode.NULL)
+                Mode.VALUE -> Override(Mode.VALUE, option.fixedValue ?: input.text.toString())
+            }
+        }
+    }
+
+    private lateinit var patchId: String
+    private lateinit var signature: String
+    private lateinit var content: LinearLayout
+    private val slots = ArrayList<Slot>()
+    private lateinit var scriptInput: EditText
+    private var paramCount = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_editor)
+        setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        setTitle(R.string.edit_unit)
+
+        patchId = intent.getStringExtra(Extras.PATCH_ID).orEmpty()
+        signature = intent.getStringExtra(Extras.SIGNATURE).orEmpty()
+        content = findViewById(R.id.content)
+
+        val unit = currentUnit()
+        if (unit == null) {
+            finish()
+            return
+        }
+        build(unit)
+        findViewById<View>(R.id.action).setOnClickListener { save() }
+    }
+
+    private fun currentUnit(): PatchUnit? =
+        PatchStore.get(patchId)?.units?.firstOrNull { it.signature == signature }
+
+    private fun build(unit: PatchUnit) {
+        addText(Summary.title(unit), large = true, mono = true)
+        addText(unit.className, large = false)
+
+        if (!unit.isConstructor) {
+            addSection(getString(R.string.section_return))
+            addSlot(
+                index = RETURN_INDEX,
+                type = unit.returnType,
+                label = getString(R.string.slot_return, Types.readable(unit.returnType)),
+                current = unit.returnOverride
+            )
+            if (unit.returnType != "V") addText(getString(R.string.return_note), large = false)
+        }
+        if (unit.paramTypes.isNotEmpty()) addSection(getString(R.string.section_args))
+        unit.paramTypes.forEachIndexed { index, type ->
+            addSlot(
+                index = index,
+                type = type,
+                label = getString(R.string.slot_arg, index, Types.readable(type)),
+                current = unit.argOverrides[index] ?: Override.KEEP
+            )
+        }
+        addScript(unit)
+    }
+
+    private fun addScript(unit: PatchUnit) {
+        paramCount = unit.paramTypes.size
+        addSection(getString(R.string.script_title))
+        addText(getString(R.string.script_help), large = false)
+
+        scriptInput = EditText(this).apply {
+            setText(unit.script)
+            hint = getString(R.string.script_hint)
+            typeface = Typeface.MONOSPACE
+            textSize = 13f
+            minLines = 6
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setHorizontallyScrolling(true)
+        }
+        CodeHighlighter.attach(scriptInput)
+        content.addView(scriptInput, matchWidth())
+
+        val check = MaterialButton(this)
+        check.setText(R.string.script_check)
+        check.setOnClickListener {
+            val error = scriptError()
+            showMessage(
+                if (error == null) getString(R.string.script_ok) else getString(R.string.script_error, error)
+            )
+        }
+        content.addView(
+            check,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+    }
+
+    /** The syntax error of the typed code, or null when it is empty or fine. */
+    private fun scriptError(): String? {
+        val code = scriptInput.text.toString()
+        return if (code.isBlank()) null else ScriptEngine.check(code, paramCount)
+    }
+
+    private fun showMessage(text: String) {
+        MaterialAlertDialogBuilder(this)
+            .setMessage(text)
+            .setPositiveButton(R.string.ok, null)
+            .show()
+    }
+
+    private fun optionsFor(type: String, isReturn: Boolean): List<Option> {
+        val options = arrayListOf(Option(getString(R.string.opt_keep), Mode.KEEP))
+        when (Types.kind(type)) {
+            Types.Kind.VOID -> if (isReturn) options += Option(getString(R.string.opt_skip), Mode.NULL)
+            Types.Kind.BOOLEAN -> {
+                options += Option("true", Mode.VALUE, "true")
+                options += Option("false", Mode.VALUE, "false")
+            }
+            Types.Kind.TEXT -> options += Option(getString(R.string.opt_value), Mode.VALUE)
+            Types.Kind.OBJECT -> Unit
+        }
+        if (Types.isNullable(type)) options += Option(getString(R.string.opt_null), Mode.NULL)
+        return options
+    }
+
+    private fun addSlot(index: Int, type: String, label: String, current: Override) {
+        val options = optionsFor(type, isReturn = index == RETURN_INDEX)
+        addText(label, large = true, topMargin = 12)
+
+        val spinner = Spinner(this)
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options)
+        content.addView(spinner, matchWidth())
+
+        val input = EditText(this).apply {
+            hint = getString(R.string.value_hint)
+            setSingleLine()
+            inputType = when (type) {
+                "Ljava/lang/String;", "Ljava/lang/CharSequence;", "C", "Ljava/lang/Character;" ->
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                else -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or
+                    InputType.TYPE_NUMBER_FLAG_DECIMAL
+            }
+            visibility = View.GONE
+        }
+        content.addView(input, matchWidth())
+
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                input.visibility = if (options[position].needsInput) View.VISIBLE else View.GONE
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+
+        // Show what is saved now.
+        val selected = options.indexOfFirst { option ->
+            option.mode == current.mode && (option.fixedValue == null || option.fixedValue == current.value)
+        }.coerceAtLeast(0)
+        spinner.setSelection(selected)
+        if (options[selected].needsInput) {
+            input.setText(current.value)
+            input.visibility = View.VISIBLE
+        }
+
+        slots += Slot(index, type, options, spinner, input)
+    }
+
+    private fun save() {
+        val unit = currentUnit() ?: return
+        var returnOverride = unit.returnOverride
+        val argOverrides = HashMap<Int, Override>()
+        for (slot in slots) {
+            val isReturn = slot.index == RETURN_INDEX
+            val override = slot.read()
+            if (!Types.isValid(slot.type, override, isReturn)) {
+                slot.input.error = getString(R.string.invalid_value, Types.readable(slot.type))
+                slot.input.requestFocus()
+                return
+            }
+            if (isReturn) returnOverride = override
+            else if (override.mode != Mode.KEEP) argOverrides[slot.index] = override
+        }
+        val error = scriptError()
+        if (error != null) {
+            showMessage(getString(R.string.script_error, error))
+            return
+        }
+        val script = scriptInput.text.toString().trim()
+        replaceUnit(unit.copy(returnOverride = returnOverride, argOverrides = argOverrides, script = script))
+        Toast.makeText(this, R.string.unit_saved, Toast.LENGTH_SHORT).show()
+        finish()
+    }
+
+    /** Stores [replacement] in place of the current unit, or removes the unit when null. */
+    private fun replaceUnit(replacement: PatchUnit?) {
+        val patch = PatchStore.get(patchId) ?: return
+        val units = patch.units.mapNotNull { if (it.signature == signature) replacement else it }
+        PatchStore.put(patch.copy(units = units))
+    }
+
+    /** A small accent-coloured heading, like the section titles of a grouped list. */
+    private fun addSection(text: String) {
+        val view = TextView(this)
+        view.text = text.uppercase()
+        view.textSize = 12f
+        view.letterSpacing = 0.08f
+        view.setTextColor(getColor(R.color.accent))
+        val params = matchWidth()
+        params.topMargin = (28 * resources.displayMetrics.density).toInt()
+        content.addView(view, params)
+    }
+
+    private fun addText(text: String, large: Boolean, topMargin: Int = 4, mono: Boolean = false) {
+        val view = TextView(this)
+        view.text = text
+        if (mono) view.typeface = Typeface.MONOSPACE
+        view.textSize = if (large) 16f else 13f
+        view.setTextIsSelectable(true)
+        val params = matchWidth()
+        params.topMargin = (topMargin * resources.displayMetrics.density).toInt()
+        content.addView(view, params)
+    }
+
+    private fun matchWidth() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(Menu.NONE, MENU_REMOVE, Menu.NONE, R.string.remove_unit)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == MENU_REMOVE) {
+            replaceUnit(null)
+            finish()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
+    override fun onSupportNavigateUp(): Boolean {
+        finish()
+        return true
+    }
+
+    private companion object {
+        const val MENU_REMOVE = 1
+        const val RETURN_INDEX = -1
+    }
+}

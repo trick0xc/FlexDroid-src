@@ -1,0 +1,136 @@
+package app.flexdroid.hook
+
+import android.util.Log
+import com.highcapable.yukihookapi.hook.param.PackageParam
+import app.flexdroid.model.Mode
+import app.flexdroid.model.Patch
+import app.flexdroid.model.PatchUnit
+import app.flexdroid.model.Shared
+import app.flexdroid.model.Types
+import java.lang.reflect.Member
+
+/** Runs inside the target app: reads the enabled patches and installs one hook per unit. */
+object PatchApplier {
+
+    /** A value decided ahead of time, so the hook callback does no parsing. */
+    private class Planned(val index: Int, val value: Any?)
+
+    fun apply(param: PackageParam) {
+        val packageName = param.packageName
+        val json = runCatching { param.preferences(Shared.PREFS_NAME).getString(Shared.KEY_PATCHES, "") }
+            .onFailure { Log.e(Shared.TAG, "Could not read patches for $packageName", it) }
+            .getOrDefault("")
+
+        val patches = Patch.listFromJson(json).filter { it.enabled && it.packageName == packageName }
+        if (patches.isEmpty()) return
+
+        val classLoader = param.hostClassLoader ?: return
+        // The same method may be listed in more than one patch; the first one wins.
+        val seen = HashSet<String>()
+        var installed = 0
+        for (patch in patches) {
+            // Created on first use and shared by the script units of the patch.
+            val engine = lazy { ScriptEngine(classLoader) }
+            for (unit in patch.units) {
+                if (!unit.hasEffect || !seen.add(unit.signature)) continue
+                runCatching { install(param, classLoader, unit, engine) }
+                    .onSuccess { installed++ }
+                    .onFailure {
+                        Log.e(Shared.TAG, "Patch \"${patch.name}\": could not hook ${unit.signature}", it)
+                    }
+            }
+        }
+        Log.i(Shared.TAG, "$packageName (${param.processName}): $installed unit(s) active")
+    }
+
+    private fun install(
+        param: PackageParam,
+        classLoader: ClassLoader,
+        unit: PatchUnit,
+        engine: Lazy<ScriptEngine>
+    ) {
+        val member = resolve(classLoader, unit)
+
+        val arguments = unit.argOverrides.entries
+            .filter { it.value.mode != Mode.KEEP && it.key in unit.paramTypes.indices }
+            .map { (index, override) ->
+                val type = unit.paramTypes[index]
+                require(Types.isValid(type, override, isReturn = false)) { "Bad value for argument $index" }
+                Planned(index, if (override.mode == Mode.NULL) null else Types.parse(type, override.value))
+            }
+
+        val returnOverride = unit.returnOverride
+        // Constructors have no return value to replace.
+        val replaceResult = returnOverride.mode != Mode.KEEP && !unit.isConstructor
+        var resultValue: Any? = null
+        if (replaceResult) {
+            require(Types.isValid(unit.returnType, returnOverride, isReturn = true)) { "Bad return value" }
+            if (returnOverride.mode == Mode.VALUE) {
+                resultValue = Types.parse(unit.returnType, returnOverride.value)
+            }
+        }
+        val script = if (unit.script.isNotBlank()) {
+            engine.value.compile(unit.script, unit.paramTypes.size)
+        } else null
+        if (arguments.isEmpty() && !replaceResult && script == null) return
+        val isConstructor = unit.isConstructor
+        val returnType = unit.returnType
+        val label = unit.signature
+
+        // hook() is declared inside PackageParam as an extension of Member.
+        with(param) {
+            member.hook {
+                before {
+                    for (planned in arguments) {
+                        if (planned.index < args.size) args[planned.index] = planned.value
+                    }
+                    if (script != null) {
+                        val api = ScriptEngine.ScriptApi(classLoader) { callOriginal() }
+                        val returned = try {
+                            val value = script.run(args, instanceOrNull, api)
+                            if (value === ScriptEngine.CONTINUE) value else Types.coerce(returnType, value)
+                        } catch (e: Throwable) {
+                            // A broken script must not break the app: fall back to the original.
+                            Log.e(Shared.TAG, "Script failed in $label", e)
+                            ScriptEngine.CONTINUE
+                        }
+                        // A constructor cannot be skipped, so its script result is ignored.
+                        if (returned !== ScriptEngine.CONTINUE && !isConstructor) {
+                            result = returned
+                            return@before
+                        }
+                    }
+                    // Setting the result here skips the original method.
+                    if (replaceResult) result = resultValue
+                }
+            }
+        }
+    }
+
+    private fun resolve(classLoader: ClassLoader, unit: PatchUnit): Member {
+        val owner = Class.forName(unit.className, false, classLoader)
+        val parameters = Array(unit.paramTypes.size) { toClass(classLoader, unit.paramTypes[it]) }
+        return if (unit.isConstructor) {
+            owner.getDeclaredConstructor(*parameters)
+        } else {
+            owner.getDeclaredMethod(unit.methodName, *parameters)
+        }
+    }
+
+    private fun toClass(classLoader: ClassLoader, descriptor: String): Class<*> = when (descriptor) {
+        "Z" -> Boolean::class.javaPrimitiveType!!
+        "B" -> Byte::class.javaPrimitiveType!!
+        "S" -> Short::class.javaPrimitiveType!!
+        "C" -> Char::class.javaPrimitiveType!!
+        "I" -> Int::class.javaPrimitiveType!!
+        "J" -> Long::class.javaPrimitiveType!!
+        "F" -> Float::class.javaPrimitiveType!!
+        "D" -> Double::class.javaPrimitiveType!!
+        else -> if (descriptor.startsWith("[")) {
+            // Class.forName understands array descriptors once the slashes become dots.
+            Class.forName(descriptor.replace('/', '.'), false, classLoader)
+        } else {
+            Class.forName(descriptor.substring(1, descriptor.length - 1).replace('/', '.'), false, classLoader)
+        }
+    }
+}
