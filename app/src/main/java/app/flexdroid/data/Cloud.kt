@@ -515,34 +515,91 @@ object Cloud {
         return result
     }
 
-    /** Gives a comment one point. An account gives each comment a point once; a second try does nothing. */
-    fun likeComment(context: Context, id: String, commentId: String, down: Boolean = false): Boolean {
+    /**
+     * The account's own points on these comments: 1 for, -1 against. Comments it gave
+     * nothing to are left out. One request for all of them.
+     */
+    fun myLikes(context: Context, id: String, commentIds: List<String>): Map<String, Int> {
+        if (commentIds.isEmpty()) return emptyMap()
+        val (token, uid) = session(context)
+        val names = JSONArray()
+        commentIds.forEach { names.put("$DOCUMENTS/$COLLECTION/${checked(id)}/comments/${checked(it)}/likes/$uid") }
+        val answer = JSONArray(
+            http("POST", "$FIRESTORE:batchGet", JSONObject().put("documents", names).toString(), JSON, token)
+        )
+        val result = HashMap<String, Int>()
+        for (i in 0 until answer.length()) {
+            val found = answer.getJSONObject(i).optJSONObject("found") ?: continue
+            val comment = found.getString("name").substringBeforeLast("/likes/").substringAfterLast('/')
+            val down = found.optJSONObject("fields")?.optJSONObject("down")?.optBoolean("booleanValue") == true
+            result[comment] = if (down) -1 else 1
+        }
+        return result
+    }
+
+    /**
+     * Sets the account's point on a comment: [want] is 1, -1 or 0 to take it back;
+     * [had] is what it was. The total changes in the same commit, or nothing does.
+     */
+    fun voteComment(context: Context, id: String, commentId: String, want: Int, had: Int) {
+        if (want == had) return
         val (token, uid) = verifiedSession(context)
-        val comment = "$COLLECTION/${checked(id)}/comments/${checked(commentId)}"
-        val given = runCatching { http("GET", "$FIRESTORE/$comment/likes/$uid", null, JSON, token) }
-        if (given.isSuccess) return false
-        if (given.exceptionOrNull()?.message != "NOT_FOUND") throw given.exceptionOrNull()!!
-        val like = JSONObject()
-            .put(
-                "update",
-                JSONObject().put("name", "$DOCUMENTS/$comment/likes/$uid").put(
-                    "fields", if (down) JSONObject().put("down", JSONObject().put("booleanValue", true)) else JSONObject()
+        val comment = "$DOCUMENTS/$COLLECTION/${checked(id)}/comments/${checked(commentId)}"
+        val like = "$comment/likes/$uid"
+        val first = if (want == 0) {
+            JSONObject().put("delete", like).put("currentDocument", JSONObject().put("exists", true))
+        } else {
+            JSONObject()
+                .put(
+                    "update",
+                    JSONObject().put("name", like).put(
+                        "fields",
+                        if (want < 0) JSONObject().put("down", JSONObject().put("booleanValue", true)) else JSONObject()
+                    )
                 )
-            )
-            .put("currentDocument", JSONObject().put("exists", false))
-            .put(
-                "updateTransforms",
-                JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
-            )
-        val point = JSONObject().put(
+                .put("currentDocument", JSONObject().put("exists", had != 0))
+                .put(
+                    "updateTransforms",
+                    JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
+                )
+        }
+        val points = JSONObject().put(
             "transform",
-            JSONObject().put("document", "$DOCUMENTS/$comment").put(
+            JSONObject().put("document", comment).put(
                 "fieldTransforms",
-                JSONArray().put(JSONObject().put("fieldPath", "points").put("increment", integer(if (down) -1 else 1)))
+                JSONArray().put(JSONObject().put("fieldPath", "points").put("increment", integer(want - had)))
             )
         )
-        commit(listOf(like, point), token)
-        return true
+        commit(listOf(first, points), token)
+    }
+
+    /** The profile picture of an account as a small JPEG in Base64, or null. Needs no account. */
+    fun avatar(uid: String): String? = runCatching {
+        JSONObject(http("GET", "$FIRESTORE/avatars/${checked(uid)}", null, JSON, null))
+            .optJSONObject("fields")?.optJSONObject("photo")?.optString("stringValue")?.ifEmpty { null }
+    }.getOrNull()
+
+    fun setAvatar(context: Context, photo: String) {
+        val (token, uid) = verifiedSession(context)
+        val write = JSONObject()
+            .put(
+                "update",
+                JSONObject().put("name", "$DOCUMENTS/avatars/$uid").put("fields", JSONObject().put("photo", string(photo)))
+            )
+            .put(
+                "updateTransforms",
+                JSONArray().put(JSONObject().put("fieldPath", "updatedAt").put("setToServerValue", "REQUEST_TIME"))
+            )
+        commit(listOf(write), token)
+    }
+
+    /** Sends the account's e-mail a link to choose a new password. */
+    fun resetPassword(context: Context) {
+        val address = email(context) ?: throw CloudException(NOT_SIGNED_IN)
+        http(
+            "POST", "$IDENTITY:sendOobCode?key=$API_KEY",
+            JSONObject().put("requestType", "PASSWORD_RESET").put("email", address).toString(), JSON, null
+        )
     }
 
     /** Adds a comment under the account's author name. */

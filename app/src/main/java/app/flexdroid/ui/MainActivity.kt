@@ -487,7 +487,36 @@ class MainActivity : AppCompatActivity() {
      * The account used to publish patches. Signed out: e-mail, password and the three
      * actions. Signed in: who is signed in and a way out.
      */
+    private var accountCard: LinearLayout? = null
+
+    /** A picture chosen for the profile: cut square, made small and sent to the cloud. */
+    private val pickPhoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val appContext = applicationContext
+        val uid = Cloud.uid(this) ?: return@registerForActivityResult
+        Toast.makeText(this, R.string.cloud_loading, Toast.LENGTH_SHORT).show()
+        Bg.run({
+            val source = contentResolver.openInputStream(uri).use { android.graphics.BitmapFactory.decodeStream(it) }
+                ?: throw java.io.IOException("not a picture")
+            val side = minOf(source.width, source.height)
+            val square = android.graphics.Bitmap.createBitmap(
+                source, (source.width - side) / 2, (source.height - side) / 2, side, side
+            )
+            val small = android.graphics.Bitmap.createScaledBitmap(square, 128, 128, true)
+            val bytes = java.io.ByteArrayOutputStream()
+            small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, bytes)
+            val encoded = android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+            Cloud.setAvatar(appContext, encoded)
+            java.io.File(filesDir, "avatar_$uid").writeText(encoded)
+        }) { done ->
+            if (isDestroyed) return@run
+            if (done.isSuccess) accountCard?.let { buildAccount(it) }
+            else Toast.makeText(this, CloudText.of(this, done.exceptionOrNull()), Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun buildAccount(card: LinearLayout) {
+        accountCard = card
         card.removeAllViews()
         fun label(text: CharSequence, size: Float, color: Int? = null): TextView {
             val view = TextView(this)
@@ -554,17 +583,78 @@ class MainActivity : AppCompatActivity() {
                 }
                 card.addView(choose, matchWidth(8))
             } else {
-                card.addView(label(getString(R.string.account_name_label, Cloud.name(this)), 14f), matchWidth(4))
-                state.setText(R.string.account_in_help)
-                card.addView(state, matchWidth(6))
-                val submitted = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
-                submitted.setText(R.string.account_submitted)
-                submitted.setOnClickListener {
+                // Laid out as Flex's User page: the picture and the name, then the profile rows.
+                card.removeAllViews()
+                val uid = Cloud.uid(this).orEmpty()
+                val photo = android.widget.ImageView(this)
+                photo.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                photo.clipToOutline = true
+                photo.outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) =
+                        outline.setOval(0, 0, view.width, view.height)
+                }
+                val ring = android.graphics.drawable.GradientDrawable()
+                ring.shape = android.graphics.drawable.GradientDrawable.OVAL
+                ring.setStroke(dp(2), getColor(R.color.accent))
+                val plus = label("+", 40f, getColor(R.color.accent))
+                plus.gravity = android.view.Gravity.CENTER
+                plus.background = ring
+                val holder = android.widget.FrameLayout(this)
+                holder.addView(plus, android.widget.FrameLayout.LayoutParams(dp(88), dp(88)))
+                holder.addView(photo, android.widget.FrameLayout.LayoutParams(dp(88), dp(88)))
+                holder.setOnClickListener { pickPhoto.launch("image/*") }
+                val centered = LinearLayout.LayoutParams(dp(88), dp(88))
+                centered.gravity = android.view.Gravity.CENTER_HORIZONTAL
+                centered.topMargin = dp(8)
+                card.addView(holder, centered)
+                fun show(encoded: String?) {
+                    val bytes = runCatching { android.util.Base64.decode(encoded.orEmpty(), android.util.Base64.DEFAULT) }.getOrNull()
+                    val bitmap = bytes?.takeIf { it.isNotEmpty() }
+                        ?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    photo.setImageBitmap(bitmap)
+                    photo.visibility = if (bitmap != null) View.VISIBLE else View.INVISIBLE
+                }
+                val kept = java.io.File(filesDir, "avatar_$uid")
+                show(runCatching { kept.readText() }.getOrNull())
+                if (!kept.exists() && uid.isNotEmpty()) {
+                    Bg.run({ Cloud.avatar(uid) }) { found ->
+                        val encoded = found.getOrNull()
+                        if (!isDestroyed && encoded != null) {
+                            runCatching { kept.writeText(encoded) }
+                            show(encoded)
+                        }
+                    }
+                }
+                val name = label(Cloud.name(this), 18f)
+                name.gravity = android.view.Gravity.CENTER
+                card.addView(name, matchWidth(8))
+                card.addView(label(getString(R.string.profile_settings), 13f, getColor(R.color.hint_text)), matchWidth(20))
+                fun row(text: CharSequence, dim: Boolean, onClick: (() -> Unit)?) {
+                    val view = label(text, 16f, if (dim) getColor(R.color.hint_text) else null)
+                    view.setPadding(0, dp(13), 0, dp(13))
+                    if (onClick != null) view.setOnClickListener { onClick() }
+                    card.addView(view, matchWidth(0))
+                    val line = View(this)
+                    line.setBackgroundColor(getColor(R.color.outline))
+                    card.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
+                }
+                row("\uD83D\uDC64  " + Cloud.name(this), true, null)
+                row("\u2709  $email", true, null)
+                row(getString(R.string.profile_password), false) {
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.profile_password)
+                        .setMessage(getString(R.string.profile_password_help, email))
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.ok) { _, _ ->
+                            call(R.string.profile_password_sent) { Cloud.resetPassword(appContext) }
+                        }
+                        .show()
+                }
+                row(getString(R.string.account_submitted), false) {
                     cloud.showMine()
                     findViewById<BottomNavigationView>(R.id.tabs).selectedItemId = R.id.tab_cloud
                 }
-                card.addView(submitted, matchWidth(8))
-            }
+                card.addView(state, matchWidth(6))
             val out = MaterialButton(this, null, android.R.attr.borderlessButtonStyle)
             out.setText(R.string.account_sign_out)
             out.setOnClickListener {

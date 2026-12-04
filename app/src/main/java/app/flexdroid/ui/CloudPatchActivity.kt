@@ -371,7 +371,8 @@ class CloudPatchActivity : AppCompatActivity() {
         /** The comment being answered, or null when writing a new one. */
         var replyTo: Cloud.Comment? = null
         /** The comment whose buttons are open; a tap on a comment shows them, as in Flex. */
-        var opened: String? = null
+        val opened = HashSet<String>()
+        var likes: Map<String, Int> = emptyMap()
         var loaded: List<Cloud.Comment> = emptyList()
         fun answer(comment: Cloud.Comment?) {
             replyTo = comment
@@ -407,14 +408,16 @@ class CloudPatchActivity : AppCompatActivity() {
             fun add(comment: Cloud.Comment, depth: Int) {
                 val box = LinearLayout(this)
                 box.orientation = LinearLayout.VERTICAL
-                box.setPadding(dp(if (depth > 0) 12 else 0), 0, 0, 0)
+                box.setPadding(dp(12 * depth.coerceAtMost(4)), 0, 0, 0)
+                // Whoever writes a comment gives it its first point, as in Flex.
+                val score = comment.points + 1
                 val head = text(
                     listOfNotNull(
-                        comment.author.ifBlank { "?" },
+                        "\u2714 " + comment.author.ifBlank { "?" },
                         if (comment.createdAt > 0) dates.format(Date(comment.createdAt)) else null,
-                        getString(R.string.comment_points, comment.points),
+                        getString(R.string.comment_points, score),
                         if (comment.deleted) getString(R.string.comment_deleted) else null
-                    ).joinToString(" · "),
+                    ).joinToString(" \u2022 "),
                     12f,
                     // The patch's author stands out among the commenters.
                     getColor(if (comment.uid == entry.ownerUid) R.color.accent else R.color.hint_text)
@@ -428,14 +431,16 @@ class CloudPatchActivity : AppCompatActivity() {
                 }
                 box.addView(words)
 
-                if (opened == comment.id) {
+                if (comment.id in opened) {
+                    val mine = likes[comment.id] ?: 0
                     val bar = LinearLayout(this)
                     bar.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                    fun button(label: CharSequence, color: Int, onClick: () -> Unit) {
-                        val view = text(label, 14f, getColor(color))
+                    fun button(label: CharSequence, color: Int, strong: Boolean = true, onClick: (() -> Unit)? = null) {
+                        val view = text(label, 15f, getColor(color))
                         view.setTypeface(view.typeface, Typeface.BOLD)
+                        view.alpha = if (strong) 1f else 0.4f
                         view.setPadding(dp(14), dp(4), dp(4), dp(12))
-                        view.setOnClickListener { onClick() }
+                        if (onClick != null) view.setOnClickListener { onClick() }
                         bar.addView(view)
                     }
                     if (comment.uid == me) {
@@ -444,39 +449,43 @@ class CloudPatchActivity : AppCompatActivity() {
                             R.color.hint_text
                         ) { act { Cloud.setCommentDeleted(context, entry.id, comment.id, !comment.deleted) } }
                     }
-                    // An answer to an answer stays under the same first comment.
-                    button(getString(R.string.comment_reply), R.color.accent) {
-                        answer(if (depth > 0) seen.firstOrNull { it.id == comment.parent } ?: comment else comment)
+                    button("\u21A9", R.color.hint_text) { answer(comment) }
+                    // Tapping the side already chosen takes the point back.
+                    fun point(side: Int) {
+                        if (comment.uid == me) toast(getString(R.string.comment_own))
+                        else act { Cloud.voteComment(context, entry.id, comment.id, if (mine == side) 0 else side, mine) }
                     }
-                    fun point(down: Boolean) = act {
-                        if (!Cloud.likeComment(context, entry.id, comment.id, down)) {
-                            runOnUiThread { toast(getString(R.string.comment_point_given)) }
-                        }
-                    }
-                    button("\uD83D\uDC4D", R.color.accent) { point(false) }
-                    button("\uD83D\uDC4E", R.color.accent) { point(true) }
+                    button(score.toString(), if (mine != 0) R.color.accent else R.color.hint_text)
+                    button("\uD83D\uDC4D", R.color.accent, strong = mine == 1) { point(1) }
+                    button("\uD83D\uDC4E", R.color.accent, strong = mine == -1) { point(-1) }
                     box.addView(bar)
                 }
                 box.setOnClickListener {
-                    opened = if (opened == comment.id) null else comment.id
+                    if (!opened.add(comment.id)) opened.remove(comment.id)
                     draw()
                 }
                 list.addView(box)
-                if (depth == 0) answers[comment.id]?.forEach { add(it, 1) }
+                answers[comment.id]?.forEach { add(it, depth + 1) }
             }
             seen.filter { it.parent !in ids }.forEach { add(it, 0) }
         }
 
         reload = {
-            Bg.run({ Cloud.comments(entry.id) }) { result ->
+            Bg.run({
+                val comments = Cloud.comments(entry.id)
+                val given: Map<String, Int> = if (me == null) emptyMap()
+                else runCatching { Cloud.myLikes(context, entry.id, comments.map { it.id }) }.getOrDefault(emptyMap())
+                comments to given
+            }) { result ->
                 if (!isDestroyed && tab == TAB_COMMENTS && list.parent != null) {
-                    val comments = result.getOrNull()
-                    if (comments == null) {
+                    val answer = result.getOrNull()
+                    if (answer == null) {
                         list.removeAllViews()
                         state.text = CloudText.of(this, result.exceptionOrNull())
                         list.addView(state)
                     } else {
-                        loaded = comments
+                        loaded = answer.first
+                        likes = answer.second
                         draw()
                     }
                 }

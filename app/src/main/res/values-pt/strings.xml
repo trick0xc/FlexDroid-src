@@ -325,4 +325,9 @@
     <string name="add_units_row">Adicionar units…</string>
     <string name="value_color">Cor personalizada…</string>
     <string name="value_date">Escolher data…</string>
+    <string name="comment_own">Você não pode votar no seu próprio comentário.</string>
+    <string name="profile_settings">Configurações do perfil</string>
+    <string name="profile_password">Trocar senha</string>
+    <string name="profile_password_help">Um link para escolher a senha nova será enviado para %1$s.</string>
+    <string name="profile_password_sent">E-mail enviado. Confira sua caixa de entrada.</string>
 </resources>

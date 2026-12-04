@@ -263,27 +263,59 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted'])
           && request.resource.data.deleted is bool;
 
-        // A point for or against a comment: one per account, together with likes/{account}.
+        // A point for or against a comment: each account has one, and can change it or take
+        // it back. The comment's total moves together with likes/{account}, in one commit.
+        function myLike() {
+          return /databases/$(database)/documents/patches/$(id)/comments/$(cid)/likes/$(request.auth.uid);
+        }
+        function worthBefore() {
+          return exists(myLike()) ? (get(myLike()).data.get('down', false) ? -1 : 1) : 0;
+        }
+        function worthAfter() {
+          return existsAfter(myLike()) ? (getAfter(myLike()).data.get('down', false) ? -1 : 1) : 0;
+        }
         allow update: if verified()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['points'])
-          && (request.resource.data.points == resource.data.get('points', 0) + 1
-              || request.resource.data.points == resource.data.get('points', 0) - 1)
-          && !exists(/databases/$(database)/documents/patches/$(id)/comments/$(cid)/likes/$(request.auth.uid))
-          && existsAfter(/databases/$(database)/documents/patches/$(id)/comments/$(cid)/likes/$(request.auth.uid));
+          && worthAfter() != worthBefore()
+          && request.resource.data.points == resource.data.get('points', 0) + worthAfter() - worthBefore();
 
         match /likes/{uid} {
+          function comment() {
+            return /databases/$(database)/documents/patches/$(id)/comments/$(cid);
+          }
+          function moved(by) {
+            return getAfter(comment()).data.points == get(comment()).data.get('points', 0) + by;
+          }
+          function worth(data) {
+            return data.get('down', false) ? -1 : 1;
+          }
+          function shaped() {
+            return request.resource.data.keys().hasOnly(['createdAt', 'down'])
+              && (!('down' in request.resource.data) || request.resource.data.down == true)
+              && request.resource.data.createdAt == request.time;
+          }
           allow get: if request.auth != null && uid == request.auth.uid;
-          allow create: if verified()
-            && uid == request.auth.uid
-            && request.resource.data.keys().hasOnly(['createdAt', 'down'])
-            && (!('down' in request.resource.data) || request.resource.data.down == true)
-            && request.resource.data.createdAt == request.time
-            // "down" takes the point away; without it the point is given.
-            && getAfter(/databases/$(database)/documents/patches/$(id)/comments/$(cid)).data.points
-                 == get(/databases/$(database)/documents/patches/$(id)/comments/$(cid)).data.get('points', 0)
-                    + (request.resource.data.get('down', false) ? -1 : 1);
+          allow create: if verified() && uid == request.auth.uid && shaped()
+            && moved(worth(request.resource.data));
+          allow update: if verified() && uid == request.auth.uid && shaped()
+            && worth(request.resource.data) != worth(resource.data)
+            && moved(worth(request.resource.data) - worth(resource.data));
+          allow delete: if verified() && uid == request.auth.uid
+            && moved(0 - worth(resource.data));
         }
       }
+    }
+
+    // A small profile picture per account, kept as text.
+    match /avatars/{uid} {
+      allow get: if true;
+      allow create, update: if verified()
+        && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['photo', 'updatedAt'])
+        && request.resource.data.photo is string
+        && request.resource.data.photo.size() <= 40000
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if request.auth != null && uid == request.auth.uid;
     }
 
     // What changed in each version of the app, shown under Dash > Updates.
