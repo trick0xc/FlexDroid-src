@@ -549,6 +549,13 @@ class MainActivity : AppCompatActivity() {
                 card.addView(label(getString(R.string.account_name_label, Cloud.name(this)), 14f), matchWidth(4))
                 state.setText(R.string.account_in_help)
                 card.addView(state, matchWidth(6))
+                val submitted = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+                submitted.setText(R.string.account_submitted)
+                submitted.setOnClickListener {
+                    cloud.showMine()
+                    findViewById<BottomNavigationView>(R.id.tabs).selectedItemId = R.id.tab_cloud
+                }
+                card.addView(submitted, matchWidth(8))
             }
             val out = MaterialButton(this, null, android.R.attr.borderlessButtonStyle)
             out.setText(R.string.account_sign_out)

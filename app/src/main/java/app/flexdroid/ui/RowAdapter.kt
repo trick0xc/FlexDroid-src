@@ -31,13 +31,16 @@ class Row(
     val chevron: Boolean = false,
     /** Colour of the title, or null for the normal text colour. */
     val titleColor: Int? = null,
+    /** Text of a pill button at the end of the row, or null for none. */
+    val action: CharSequence? = null,
     val payload: Any? = null
 )
 
 class RowAdapter(
     private val onClick: (Row) -> Unit,
     private val onLongClick: ((Row) -> Unit)? = null,
-    private val onToggle: ((Row, Boolean) -> Unit)? = null
+    private val onToggle: ((Row, Boolean) -> Unit)? = null,
+    private val onAction: ((Row) -> Unit)? = null
 ) : RecyclerView.Adapter<RowAdapter.Holder>() {
 
     private var rows: List<Row> = emptyList()
@@ -69,6 +72,7 @@ class RowAdapter(
         val toggle: MaterialSwitch = view.findViewById(R.id.toggle)
         val check: TextView = view.findViewById(R.id.check)
         val chevron: TextView = view.findViewById(R.id.chevron)
+        val action: TextView = view.findViewById(R.id.action)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
@@ -84,6 +88,8 @@ class RowAdapter(
         holder.title.typeface = if (row.code) Typeface.MONOSPACE else Typeface.DEFAULT
         holder.check.visibility = if (row.selected) View.VISIBLE else View.GONE
         holder.chevron.visibility = if (row.chevron) View.VISIBLE else View.GONE
+        bindText(holder.action, row.action)
+        holder.action.setOnClickListener { onAction?.invoke(row) }
         bindText(holder.subtitle, row.subtitle)
         bindText(holder.extra, row.extra)
 

@@ -174,6 +174,14 @@ class CloudPatchActivity : AppCompatActivity() {
         if (::getButton.isInitialized) paintButton()
     }
 
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        // Opened from the button on a list row: go straight to the download.
+        val wanted = autoGet
+        autoGet = false
+        if (wanted && savedInstanceState == null && !isFinishing) get()
+    }
+
     private fun localCopy(): Patch? = PatchStore.all().firstOrNull { it.sourceId == entry.id }
 
     private fun paintButton() {
@@ -593,5 +601,8 @@ class CloudPatchActivity : AppCompatActivity() {
 
         /** The entry to show; set by the list just before the screen is opened. */
         var shown: Cloud.Entry? = null
+
+        /** Set with [shown] when the screen should start the download by itself. */
+        var autoGet = false
     }
 }

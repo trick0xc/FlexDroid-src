@@ -65,6 +65,20 @@
         android:textSize="24sp"
         android:visibility="gone" />
 
+    <TextView
+        android:id="@+id/action"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:background="@drawable/bg_pill"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="6dp"
+        android:textAllCaps="true"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <com.google.android.material.materialswitch.MaterialSwitch
         android:id="@+id/toggle"
         android:layout_width="wrap_content"

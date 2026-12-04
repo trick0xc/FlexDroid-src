@@ -2,9 +2,13 @@ package app.flexdroid.ui
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -17,6 +21,8 @@ import app.flexdroid.R
 import app.flexdroid.data.Cloud
 import app.flexdroid.data.PatchStore
 import app.flexdroid.model.Patch
+import java.text.DateFormat
+import java.util.Date
 import java.util.UUID
 
 /**
@@ -34,7 +40,10 @@ class CloudPanel(
     /** What the "all apps" line at the top of an app's patches carries. */
     private object Back
 
-    private val adapter = RowAdapter(onClick = { row -> open(row.payload) })
+    private val adapter = RowAdapter(
+        onClick = { row -> open(row.payload) },
+        onAction = { row -> (row.payload as? Cloud.Entry)?.let { show(it, get = true) } }
+    )
     private var entries: List<Cloud.Entry> = emptyList()
     private var query = ""
     private var loading = false
@@ -42,23 +51,10 @@ class CloudPanel(
 
     /** The app whose patches are listed, or null on the list of apps. */
     private var app: String? = null
-    private var installedOnly = false
-    private var mineOnly = false
-    /** 0 = most downloaded, 1 = newest, 2 = by title. */
-    private var sort = 0
-
-    private val installedChip = chip(filters, R.string.cloud_filter_installed) {
-        installedOnly = !installedOnly
-        render()
-    }
-    private val mineChip = chip(filters, R.string.cloud_filter_mine) {
-        mineOnly = !mineOnly
-        render()
-    }
-    private val sortChip = chip(filters, R.string.cloud_sort_popular) {
-        sort = (sort + 1) % 3
-        render()
-    }
+    private var mode = INSTALLED
+    private val segments = ArrayList<TextView>()
+    private val dates: DateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM)
+    private val searchField = search
 
     init {
         list.layoutManager = LinearLayoutManager(activity)
@@ -75,39 +71,59 @@ class CloudPanel(
                 render()
             }
         })
-        paintChips()
+        buildSegments(filters)
+        paint()
     }
 
-    private fun chip(parent: LinearLayout, text: Int, onClick: () -> Unit): TextView {
+    /** The bar at the top, as in Flex: one outlined box split into the five lists. */
+    private fun buildSegments(bar: LinearLayout) {
         val density = activity.resources.displayMetrics.density
-        val view = TextView(activity)
-        view.setText(text)
-        view.textSize = 13f
-        view.gravity = Gravity.CENTER
-        view.setBackgroundResource(R.drawable.bg_field)
-        view.setPadding((14 * density).toInt(), (7 * density).toInt(), (14 * density).toInt(), (7 * density).toInt())
-        view.setOnClickListener { onClick() }
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        val accent = activity.getColor(R.color.accent)
+        val frame = GradientDrawable()
+        frame.cornerRadius = 7 * density
+        frame.setStroke(density.toInt().coerceAtLeast(1), accent)
+        bar.background = frame
+        bar.clipToOutline = true
+        val names = intArrayOf(
+            R.string.cloud_seg_installed, R.string.cloud_seg_recent, R.string.cloud_seg_trending,
+            R.string.cloud_seg_popular, R.string.cloud_seg_search
         )
-        params.marginEnd = (8 * density).toInt()
-        parent.addView(view, params)
-        return view
+        names.forEachIndexed { index, name ->
+            if (index > 0) {
+                val line = View(activity)
+                line.setBackgroundColor(accent)
+                bar.addView(line, LinearLayout.LayoutParams(density.toInt().coerceAtLeast(1), LinearLayout.LayoutParams.MATCH_PARENT))
+            }
+            val view = TextView(activity)
+            view.setText(name)
+            view.textSize = 12f
+            view.maxLines = 1
+            view.gravity = Gravity.CENTER
+            view.setTypeface(view.typeface, Typeface.BOLD)
+            view.setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
+            view.setOnClickListener { select(index) }
+            bar.addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            segments += view
+        }
     }
 
-    private fun paintChips() {
-        val on = activity.getColor(R.color.accent)
-        val off = activity.getColor(R.color.hint_text)
-        installedChip.setTextColor(if (installedOnly) on else off)
-        mineChip.setTextColor(if (mineOnly) on else off)
-        sortChip.setTextColor(on)
-        sortChip.setText(
-            when (sort) {
-                1 -> R.string.cloud_sort_recent
-                2 -> R.string.cloud_sort_title
-                else -> R.string.cloud_sort_popular
-            }
-        )
+    private fun select(newMode: Int) {
+        mode = newMode
+        app = null
+        render()
+    }
+
+    /** Lists the patches this account published, like Flex's "Submitted Patches". */
+    fun showMine() = select(MINE)
+
+    private fun paint() {
+        val accent = activity.getColor(R.color.accent)
+        segments.forEachIndexed { index, view ->
+            val on = index == mode
+            view.setBackgroundColor(if (on) accent else Color.TRANSPARENT)
+            view.setTextColor(if (on) Color.WHITE else accent)
+        }
+        searchField.visibility = if (mode == SEARCH) View.VISIBLE else View.GONE
     }
 
     /** Loads the list the first time the tab is opened, and again after something in it changed. */
@@ -117,7 +133,7 @@ class CloudPanel(
 
     /** Leaves an app's patches for the list of apps. False when already there. */
     fun back(): Boolean {
-        if (app == null) return false
+        if (mode == MINE) mode = INSTALLED else if (app == null) return false
         app = null
         render()
         return true
@@ -149,82 +165,103 @@ class CloudPanel(
         localCopy(entry)?.let { entry.updatedAt > it.sourceStamp } == true
 
     private fun render() {
-        paintChips()
+        paint()
         val me = Cloud.uid(activity)
-        val visible = entries.filter { entry ->
-            val mine = me != null && entry.ownerUid == me
-            // Patches reported by several accounts leave the list; their owner still sees them.
-            (mine || entry.reports < Cloud.REPORT_LIMIT) &&
-                (!mineOnly || mine) &&
-                (!installedOnly || Apps.isInstalled(activity, entry.packageName)) &&
-                (query.isEmpty() || entry.name.contains(query, true) || entry.packageName.contains(query, true) ||
-                    entry.author.contains(query, true) ||
-                    Apps.label(activity, entry.packageName).contains(query, true))
-        }
-        val order = when (sort) {
-            1 -> compareByDescending<Cloud.Entry> { it.updatedAt }
-            2 -> compareBy<Cloud.Entry> { it.name.lowercase() }
-            else -> compareByDescending<Cloud.Entry> { it.downloads }.thenByDescending { it.updatedAt }
-        }
+        fun mine(entry: Cloud.Entry) = me != null && entry.ownerUid == me
+        // Patches reported by several accounts leave the lists; their owner still sees them.
+        val visible = entries.filter { mine(it) || it.reports < Cloud.REPORT_LIMIT }
+        val backRow = Row(
+            title = activity.getString(R.string.cloud_all_apps),
+            titleColor = activity.getColor(R.color.accent),
+            payload = Back
+        )
 
         val rows = ArrayList<Row>()
-        val byApp = query.isEmpty() && !mineOnly && app == null
-        if (byApp) {
-            // New versions of patches already downloaded come first.
-            visible.filter { hasUpdate(it) }.sortedWith(order).forEach { rows += patchRow(it, withApp = true) }
-            val groups = visible.groupBy { it.packageName }.entries.sortedWith(
-                when (sort) {
-                    1 -> compareByDescending<Map.Entry<String, List<Cloud.Entry>>> { group ->
-                        group.value.maxOf { it.updatedAt }
+        var count = 0
+        fun list(patches: List<Cloud.Entry>, withApp: Boolean = true) {
+            count = patches.size
+            patches.forEach { rows += patchRow(it, withApp) }
+        }
+        val current = app
+        when {
+            mode == MINE -> {
+                rows += backRow
+                list(visible.filter { mine(it) }.sortedByDescending { it.updatedAt })
+            }
+            mode == INSTALLED && current != null -> {
+                rows += backRow
+                list(
+                    visible.filter { it.packageName == current }
+                        .sortedWith(compareByDescending<Cloud.Entry> { it.downloads }.thenByDescending { it.updatedAt }),
+                    withApp = false
+                )
+            }
+            mode == INSTALLED -> {
+                val installed = visible.filter { Apps.isInstalled(activity, it.packageName) }
+                count = installed.size
+                // New versions of patches already downloaded come first.
+                installed.filter { hasUpdate(it) }.forEach { rows += patchRow(it, withApp = true) }
+                installed.groupBy { it.packageName }.entries
+                    .sortedBy { Apps.label(activity, it.key).lowercase() }
+                    .forEach { (packageName, patches) ->
+                        rows += Row(
+                            title = Apps.label(activity, packageName),
+                            subtitle = activity.getString(
+                                R.string.cloud_app_summary, patches.size, patches.sumOf { it.downloads }
+                            ),
+                            iconPackage = packageName,
+                            chevron = true,
+                            payload = packageName
+                        )
                     }
-                    2 -> compareBy { group -> Apps.label(activity, group.key).lowercase() }
-                    else -> compareByDescending { group -> group.value.sumOf { it.downloads } }
-                }
+            }
+            mode == RECENT -> list(visible.sortedByDescending { it.updatedAt })
+            mode == TRENDING -> list(visible.sortedByDescending { trend(it) })
+            mode == POPULAR -> list(
+                visible.sortedWith(compareByDescending<Cloud.Entry> { it.downloads }.thenByDescending { it.updatedAt })
             )
-            for ((packageName, patches) in groups) {
-                rows += Row(
-                    title = Apps.label(activity, packageName),
-                    subtitle = packageName,
-                    extra = activity.getString(
-                        R.string.cloud_app_summary, patches.size, patches.sumOf { it.downloads }
-                    ),
-                    iconPackage = packageName,
-                    chevron = true,
-                    dim = !Apps.isInstalled(activity, packageName),
-                    payload = packageName
-                )
-            }
-        } else {
-            val current = app
-            if (current != null && query.isEmpty() && !mineOnly) {
-                rows += Row(
-                    title = activity.getString(R.string.cloud_all_apps),
-                    titleColor = activity.getColor(R.color.accent),
-                    payload = Back
-                )
-            }
-            val shown = if (current != null && query.isEmpty() && !mineOnly) {
-                visible.filter { it.packageName == current }
-            } else visible
-            shown.sortedWith(order).forEach { rows += patchRow(it, withApp = current == null || query.isNotEmpty() || mineOnly) }
+            else -> list(
+                visible.filter { entry ->
+                    query.isEmpty() || entry.name.contains(query, true) || entry.packageName.contains(query, true) ||
+                        entry.author.contains(query, true) ||
+                        Apps.label(activity, entry.packageName).contains(query, true)
+                }.sortedBy { it.name.lowercase() }
+            )
         }
         adapter.submit(rows)
-        status.text = if (visible.isEmpty()) activity.getString(R.string.cloud_empty)
-        else activity.getString(R.string.cloud_count, visible.size)
+        status.text = if (count == 0) activity.getString(R.string.cloud_empty)
+        else activity.getString(R.string.cloud_count, count)
+    }
+
+    /**
+     * Downloads weighed by how new the patch is. The server keeps one total per patch,
+     * not one per day, so this stands in for "most downloaded today".
+     */
+    private fun trend(entry: Cloud.Entry): Double {
+        val days = ((System.currentTimeMillis() - entry.updatedAt) / 86_400_000.0).coerceAtLeast(0.0)
+        return (entry.downloads + 1) / Math.pow(days + 2, 1.5)
     }
 
     private fun patchRow(entry: Cloud.Entry, withApp: Boolean): Row {
-        val update = hasUpdate(entry)
+        val local = localCopy(entry)
+        val update = local != null && entry.updatedAt > local.sourceStamp
         return Row(
             title = entry.name,
             subtitle = listOfNotNull(
                 if (withApp) Apps.label(activity, entry.packageName) else null,
-                if (entry.author.isBlank()) null else activity.getString(R.string.by_author, entry.author)
+                entry.author.ifBlank { null },
+                if (entry.updatedAt > 0) dates.format(Date(entry.updatedAt)) else null
             ).joinToString(" · "),
             extra = if (update) activity.getString(R.string.cloud_update_available)
             else activity.getString(R.string.cloud_downloads, entry.downloads),
             iconPackage = entry.packageName,
-            chevron = true,
+            action = activity.getString(
+                when {
+                    local == null -> R.string.cloud_download
+                    update -> R.string.cloud_update
+                    else -> R.string.cloud_open
+                }
+            ),
             titleColor = if (update) activity.getColor(R.color.accent) else null,
             payload = entry
         )
@@ -241,8 +278,9 @@ class CloudPanel(
         }
     }
 
-    private fun show(entry: Cloud.Entry) {
+    private fun show(entry: Cloud.Entry, get: Boolean = false) {
         CloudPatchActivity.shown = entry
+        CloudPatchActivity.autoGet = get
         activity.startActivity(Intent(activity, CloudPatchActivity::class.java))
     }
 
@@ -252,5 +290,12 @@ class CloudPanel(
         /** Set by the patch screen when a download, a vote or a removal made the list out of date. */
         @Volatile
         var stale = false
+
+        private const val INSTALLED = 0
+        private const val RECENT = 1
+        private const val TRENDING = 2
+        private const val POPULAR = 3
+        private const val SEARCH = 4
+        private const val MINE = 5
     }
 }

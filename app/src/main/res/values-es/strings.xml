@@ -290,4 +290,10 @@
     <string name="cloud_patch_title">Parche de la nube</string>
     <string name="cloud_share_button">Compartir</string>
     <string name="cloud_share_text">Parche “%1$s” para %2$s, en la nube de FlexDroid. Descarga la app: %3$s</string>
+    <string name="cloud_seg_installed">Instalados</string>
+    <string name="cloud_seg_recent">Recientes</string>
+    <string name="cloud_seg_trending">Tendencia</string>
+    <string name="cloud_seg_popular">Populares</string>
+    <string name="cloud_seg_search">Buscar</string>
+    <string name="account_submitted">Parches enviados</string>
 </resources>

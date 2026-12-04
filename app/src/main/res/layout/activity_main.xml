@@ -174,12 +174,21 @@
                     android:text="@string/cloud_refresh" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/cloud_filters"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal" />
+
             <EditText
                 android:id="@+id/cloud_search"
                 android:layout_width="match_parent"
                 android:layout_height="44dp"
                 android:layout_marginHorizontal="20dp"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="10dp"
+                android:visibility="gone"
                 android:background="@drawable/bg_field"
                 android:hint="@string/cloud_search"
                 android:importantForAutofill="no"
@@ -187,14 +196,6 @@
                 android:maxLines="1"
                 android:paddingHorizontal="14dp"
                 android:textSize="16sp" />
-
-            <LinearLayout
-                android:id="@+id/cloud_filters"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="20dp"
-                android:layout_marginTop="10dp"
-                android:orientation="horizontal" />
 
             <FrameLayout
                 android:layout_width="match_parent"
