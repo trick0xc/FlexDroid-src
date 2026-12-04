@@ -39,6 +39,8 @@ import java.util.UUID
 /** Home, with three tabs: the patches as a grid of cards, the live log and the settings. */
 class MainActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Themes.wrap(newBase))
+
     private lateinit var header: TextView
     private lateinit var pagePatches: View
     private lateinit var pageLog: View
@@ -479,6 +481,31 @@ class MainActivity : AppCompatActivity() {
         }
         look.addView(gridSwitch, matchWidth(0))
         note(look, R.string.setting_grid_help)
+
+        val theme = card()
+        val themeLabel = TextView(this)
+        themeLabel.setText(R.string.setting_theme)
+        themeLabel.textSize = 16f
+        theme.addView(themeLabel, matchWidth(0))
+        val themeNow = Themes.current(this)
+        val themeButton = MaterialButton(this)
+        themeButton.setText(themeNow.label)
+        themeButton.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.setting_theme)
+                .setSingleChoiceItems(
+                    Themes.all.map { getString(it.label) }.toTypedArray(), Themes.all.indexOf(themeNow)
+                ) { dialog, which ->
+                    dialog.dismiss()
+                    if (Themes.all[which] !== themeNow) {
+                        Themes.choose(this, Themes.all[which])
+                        // The screen is built again on the new colours.
+                        recreate()
+                    }
+                }
+                .show()
+        }
+        theme.addView(themeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
         val language = card()
         val tags = listOf("", "pt", "en", "es")

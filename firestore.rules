@@ -50,7 +50,7 @@ service cloud.firestore {
       allow create: if verified()
         && request.resource.data.keys().hasOnly(['patchId', 'uid', 'reason', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.patchId is string
+        && request.resource.data.patchId is string && request.resource.data.patchId.size() <= 100
         && rid == request.resource.data.patchId + '_' + request.auth.uid
         && request.resource.data.reason is string && request.resource.data.reason.size() <= 300
         && request.resource.data.createdAt == request.time
@@ -140,10 +140,10 @@ service cloud.firestore {
         return data.keys().hasOnly(['name', 'description', 'author', 'packageName', 'appVersion',
                  'units', 'hasCode', 'ownerUid', 'createdAt', 'updatedAt', 'downloads', 'reports',
                  'works', 'fails', 'recent', 'trendDay', 'trend', 'status', 'statusBy', 'statusNote'])
-          && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+          && data.name is string && data.name.trim().size() > 0 && data.name.size() <= 60
           && data.description is string && data.description.size() <= 500
           && data.author is string && data.author.size() <= 40
-          && data.packageName is string && data.packageName.size() > 0 && data.packageName.size() <= 200
+          && data.packageName is string && data.packageName.matches('^[A-Za-z0-9._]{1,200}$')
           && data.appVersion is string && data.appVersion.size() <= 60
           && data.units is int && data.units > 0 && data.units <= 1000
           && data.hasCode is bool
@@ -173,7 +173,10 @@ service cloud.firestore {
       }
 
       // A confirmed account publishes under its own id and name, together with the contents.
+      // A new patch starts with no verdict and no trend: those are never the author's to set.
       allow create: if verified()
+        && id.matches('^[A-Za-z0-9-]{1,64}$')
+        && !request.resource.data.keys().hasAny(['status', 'statusBy', 'statusNote', 'trendDay', 'trend'])
         && valid(request.resource.data)
         && signedBy(request.resource.data)
         && request.resource.data.ownerUid == request.auth.uid
@@ -269,7 +272,7 @@ service cloud.firestore {
           && request.resource.data.author
                == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
           && request.resource.data.text is string
-          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && request.resource.data.text.trim().size() > 0 && request.resource.data.text.size() <= 500
           && request.resource.data.createdAt == request.time
           && exists(/databases/$(database)/documents/patches/$(id));
         // Only who wrote a comment removes it.
@@ -331,7 +334,9 @@ service cloud.firestore {
         && uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['photo', 'updatedAt'])
         && request.resource.data.photo is string
-        && request.resource.data.photo.size() <= 40000
+        && request.resource.data.photo.size() > 0 && request.resource.data.photo.size() <= 40000
+        // Base64 text, as the app writes it; nothing else is kept here.
+        && request.resource.data.photo.matches('^[A-Za-z0-9+/=\n]+$')
         && request.resource.data.updatedAt == request.time;
       allow delete: if request.auth != null && uid == request.auth.uid;
     }
@@ -344,19 +349,37 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/authors/dhg0x).data.uid == request.auth.uid;
       }
       allow read: if true;
+      function described() {
+        return request.resource.data.version is string
+          && request.resource.data.version.matches('^[0-9A-Za-z._ -]{1,40}$')
+          && request.resource.data.notes is string && request.resource.data.notes.size() <= 4000
+          && request.resource.data.createdAt == request.time;
+      }
+      function install() {
+        return /databases/$(database)/documents/updates/$(version)/installs/$(request.auth.uid);
+      }
       allow create: if appOwner()
         && request.resource.data.keys().hasOnly(['version', 'notes', 'createdAt', 'downloads'])
-        && request.resource.data.version is string && request.resource.data.version.size() <= 40
-        && request.resource.data.notes is string && request.resource.data.notes.size() <= 4000
+        && described()
         && request.resource.data.get('downloads', 0) == 0;
       allow update: if (appOwner()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['version', 'notes', 'createdAt'])
-          && request.resource.data.version is string && request.resource.data.version.size() <= 40
-          && request.resource.data.notes is string && request.resource.data.notes.size() <= 4000)
-        // Installing a version from inside the app counts one download.
+          && described())
+        // Installing a version from inside the app counts one download, once per account:
+        // the count moves in the same write that leaves the account's mark.
         || (verified()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
-          && request.resource.data.downloads == resource.data.get('downloads', 0) + 1);
+          && request.resource.data.downloads == resource.data.get('downloads', 0) + 1
+          && !exists(install()) && existsAfter(install()));
+      match /installs/{uid} {
+        allow get: if request.auth != null && uid == request.auth.uid;
+        allow create: if verified()
+          && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/updates/$(version)).data.downloads
+               == get(/databases/$(database)/documents/updates/$(version)).data.get('downloads', 0) + 1;
+      }
       allow delete: if appOwner();
     }
   }

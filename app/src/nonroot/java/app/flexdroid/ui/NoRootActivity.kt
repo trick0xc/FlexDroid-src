@@ -28,6 +28,8 @@ import java.io.File
  */
 class NoRootActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Themes.wrap(newBase))
+
     private lateinit var log: TextView
     private lateinit var steps: List<MaterialButton>
     private var target: String? = null

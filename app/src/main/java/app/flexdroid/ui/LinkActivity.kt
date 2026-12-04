@@ -12,6 +12,8 @@ import app.flexdroid.data.Cloud
 /** Receives a shared link to a patch of the cloud, finds the patch and opens its screen. */
 class LinkActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Themes.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val id = intent?.data?.lastPathSegment.orEmpty()

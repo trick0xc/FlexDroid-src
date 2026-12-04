@@ -728,7 +728,16 @@ object Cloud {
                 JSONArray().put(JSONObject().put("fieldPath", "downloads").put("increment", integer(1)))
             )
         )
-        commit(listOf(count), session(context).first)
+        // The account's mark goes in the same write: the rules count each account once per version.
+        val (token, uid) = verifiedSession(context)
+        val mark = JSONObject()
+            .put("update", JSONObject().put("name", updatePath(version) + "/installs/$uid").put("fields", JSONObject()))
+            .put("currentDocument", JSONObject().put("exists", false))
+            .put(
+                "updateTransforms",
+                JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
+            )
+        commit(listOf(mark, count), token)
     }
 
     /** Removes a patch this account published. The rules refuse anyone else's. */

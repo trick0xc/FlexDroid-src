@@ -28,6 +28,8 @@ import java.util.UUID
  */
 class CloudPatchActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Themes.wrap(newBase))
+
     private lateinit var entry: Cloud.Entry
     private lateinit var body: LinearLayout
     private lateinit var getButton: TextView

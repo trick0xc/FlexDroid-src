@@ -388,4 +388,11 @@
     <string name="native_value_bad">Eso no es un número entero.</string>
     <string name="native_unit_saved">Unit guardada en el patch</string>
     <string name="native_view_only">Las funciones "Método Java" abren su clase. Toca cualquier otra para que devuelva un número (experimental).</string>
+    <string name="setting_theme">Tema</string>
+    <string name="theme_navy">Azul marino (predeterminado)</string>
+    <string name="theme_black">Negro (AMOLED)</string>
+    <string name="theme_graphite">Grafito y naranja</string>
+    <string name="theme_purple">Morado</string>
+    <string name="theme_green">Verde</string>
+    <string name="theme_red">Vino</string>
 </resources>

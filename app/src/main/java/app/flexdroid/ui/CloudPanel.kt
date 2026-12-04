@@ -177,7 +177,7 @@ class CloudPanel(
         val moderator = Cloud.isModerator(activity)
         // Rejected patches are seen by their owner and by the moderator only.
         val visible = entries.filter {
-            mine(it) || moderator || (it.reports < Cloud.REPORT_LIMIT && it.status != "rejected")
+            mine(it) || moderator || (it.status != "rejected" && (it.status == "approved" || it.reports < Cloud.REPORT_LIMIT))
         }
         val backRow = Row(
             title = activity.getString(R.string.cloud_all_apps),

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One of the looks under Settings > Theme; see ui/Themes.kt for how it is chosen. -->
+    <color name="background">#1E2126</color>
+    <color name="bar">#262A30</color>
+    <color name="surface">#2A2E35</color>
+    <color name="accent">#F0A04B</color>
+    <color name="field">#16181C</color>
+    <color name="outline">#4A505A</color>
+    <color name="hint_text">#B4BAC4</color>
+    <color name="good">#8FD45A</color>
+</resources>

@@ -26,6 +26,8 @@ import java.util.Date
 /** Somebody's page: photo, name, what they published, and the button to follow them. */
 class ProfileActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Themes.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val uid = intent.getStringExtra(EXTRA_UID).orEmpty()

@@ -18,6 +18,8 @@ import app.flexdroid.R
 /** Shared screen: toolbar, optional header, search box, list, empty text and one button. */
 abstract class BaseListActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Themes.wrap(newBase))
+
     protected lateinit var header: TextView
     protected lateinit var search: EditText
     protected lateinit var progress: ProgressBar

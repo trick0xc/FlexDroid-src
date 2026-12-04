@@ -27,6 +27,8 @@ import app.flexdroid.model.Types
 /** Edits what a unit changes: the return value and each argument. */
 class UnitEditorActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Themes.wrap(newBase))
+
     /** One choice in a slot's dropdown. [fixedValue] is used when no text has to be typed. */
     private class Option(val label: String, val mode: Mode, val fixedValue: String? = null) {
         val needsInput: Boolean get() = fixedValue == null && (mode == Mode.VALUE || mode == Mode.ENUM)
