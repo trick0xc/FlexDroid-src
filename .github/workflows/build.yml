@@ -24,6 +24,16 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
 
+      - name: Check Xposed module entry
+        run: |
+          apk=$(ls app/build/outputs/apk/debug/*.apk)
+          ls -la "$apk"
+          for f in java_init.list module.prop scope.list; do
+            echo "== META-INF/xposed/$f"
+            unzip -p "$apk" "META-INF/xposed/$f"
+          done
+          unzip -p "$apk" META-INF/xposed/java_init.list | grep -q .
+
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
