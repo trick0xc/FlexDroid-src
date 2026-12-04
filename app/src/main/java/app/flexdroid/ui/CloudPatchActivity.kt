@@ -408,6 +408,8 @@ class CloudPatchActivity : AppCompatActivity() {
         val opened = HashSet<String>()
         var likes: Map<String, Int> = emptyMap()
         var loaded: List<Cloud.Comment> = emptyList()
+        /** Profile photos of the commenters; null for an account that has none. */
+        val photos: MutableMap<String, android.graphics.Bitmap?> = java.util.Collections.synchronizedMap(HashMap())
         var reload: () -> Unit = {}
 
         /** The sheet where a comment, or the answer to one, is written and sent. */
@@ -496,7 +498,29 @@ class CloudPatchActivity : AppCompatActivity() {
                     // The patch's author stands out among the commenters.
                     getColor(if (comment.uid == entry.ownerUid) R.color.accent else R.color.hint_text)
                 )
-                box.addView(head)
+                // The writer's photo, or the first letter of the name on a disc.
+                val face: View = photos[comment.uid]?.let { bitmap ->
+                    android.widget.ImageView(this).apply {
+                        setImageBitmap(bitmap)
+                        scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                        outlineProvider = object : android.view.ViewOutlineProvider() {
+                            override fun getOutline(view: View, outline: android.graphics.Outline) =
+                                outline.setOval(0, 0, view.width, view.height)
+                        }
+                        clipToOutline = true
+                    }
+                } ?: text(comment.author.take(1).uppercase().ifBlank { "?" }, 12f).apply {
+                    gravity = Gravity.CENTER
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setColor(getColor(R.color.hint_text) and 0x55FFFFFF)
+                    }
+                }
+                val top = LinearLayout(this)
+                top.gravity = Gravity.CENTER_VERTICAL
+                top.addView(face, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(8) })
+                top.addView(head)
+                box.addView(top)
                 val words = text(comment.text, 15f)
                 words.setPadding(0, dp(2), 0, dp(10))
                 if (comment.deleted) {
@@ -549,6 +573,14 @@ class CloudPatchActivity : AppCompatActivity() {
                 val comments = Cloud.comments(entry.id)
                 val given: Map<String, Int> = if (me == null) emptyMap()
                 else runCatching { Cloud.myLikes(context, entry.id, comments.map { it.id }) }.getOrDefault(emptyMap())
+                comments.map { it.uid }.distinct().filter { it.isNotEmpty() && it !in photos }.take(MAX_PHOTOS).forEach { uid ->
+                    val bytes = runCatching {
+                        android.util.Base64.decode(Cloud.avatar(uid).orEmpty(), android.util.Base64.DEFAULT)
+                    }.getOrNull()
+                    val bitmap = bytes?.takeIf { it.isNotEmpty() }
+                        ?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    photos[uid] = bitmap
+                }
                 comments to given
             }) { result ->
                 if (!isDestroyed && tab == TAB_COMMENTS && list.parent != null) {
@@ -716,6 +748,7 @@ class CloudPatchActivity : AppCompatActivity() {
 
     companion object {
         private const val STATE_TAB = "tab"
+        private const val MAX_PHOTOS = 20
         private const val TAB_COMMENTS = 1
         private const val TAB_INFO = 2
 

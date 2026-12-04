@@ -154,8 +154,51 @@ class MainActivity : AppCompatActivity() {
     /** Hold a patch by its app icon and drag it to change the order, for example to the top. */
     private val patchDrag: androidx.recyclerview.widget.ItemTouchHelper = androidx.recyclerview.widget.ItemTouchHelper(
         object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
-            androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN, 0
+            androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN,
+            androidx.recyclerview.widget.ItemTouchHelper.LEFT
         ) {
+            private val red = android.graphics.Paint().apply { color = 0xFFE53935.toInt() }
+            private val word = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt()
+                textAlign = android.graphics.Paint.Align.RIGHT
+            }
+
+            private fun patchAt(viewHolder: RecyclerView.ViewHolder): Patch? =
+                rowAdapter.current.getOrNull(viewHolder.bindingAdapterPosition)?.payload as? Patch
+
+            /** Only patches can be swiped away, and only on the list that shows them. */
+            override fun getSwipeDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int =
+                if (recyclerView.adapter === rowAdapter && patchAt(viewHolder) != null) {
+                    super.getSwipeDirs(recyclerView, viewHolder)
+                } else 0
+
+            /** The red band with "Delete" that Flex shows behind a patch pulled to the left. */
+            override fun onChildDraw(
+                canvas: android.graphics.Canvas,
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                dX: Float,
+                dY: Float,
+                actionState: Int,
+                isCurrentlyActive: Boolean
+            ) {
+                if (actionState == androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_SWIPE && dX < 0) {
+                    val row = viewHolder.itemView
+                    canvas.drawRect(row.right + dX, row.top.toFloat(), row.right.toFloat(), row.bottom.toFloat(), red)
+                    word.textSize = 15f * resources.displayMetrics.scaledDensity
+                    canvas.save()
+                    canvas.clipRect(row.right + dX, row.top.toFloat(), row.right.toFloat(), row.bottom.toFloat())
+                    canvas.drawText(
+                        getString(R.string.delete),
+                        row.right - 20f * resources.displayMetrics.density,
+                        (row.top + row.bottom) / 2f - (word.ascent() + word.descent()) / 2f,
+                        word
+                    )
+                    canvas.restore()
+                }
+                super.onChildDraw(canvas, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+            }
+
             override fun isLongPressDragEnabled() = false
 
             override fun onMove(
@@ -167,7 +210,10 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
 
-            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+                val patch = patchAt(viewHolder)
+                if (patch == null) refresh() else confirmDelete(patch)
+            }
 
             override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
                 super.clearView(recyclerView, viewHolder)
@@ -382,10 +428,9 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.delete_patch_title)
             .setMessage(getString(R.string.delete_patch_message, patch.name))
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.delete) { _, _ ->
-                PatchStore.delete(patch.id)
-                refresh()
-            }
+            .setPositiveButton(R.string.delete) { _, _ -> PatchStore.delete(patch.id) }
+            // Also puts back a row that was swiped away and then kept.
+            .setOnDismissListener { refresh() }
             .show()
     }
 

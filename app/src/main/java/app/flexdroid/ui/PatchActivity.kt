@@ -85,7 +85,7 @@ class PatchActivity : BaseListActivity() {
             return
         }
         startActivity(
-            Intent(this, ClassBrowserActivity::class.java)
+            Intent(this, NativeLibsActivity::class.java)
                 .putExtra(Extras.PATCH_ID, patchId)
                 .putExtra(Extras.PACKAGE, patch.packageName)
         )

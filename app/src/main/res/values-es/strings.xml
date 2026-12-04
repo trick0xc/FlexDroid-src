@@ -354,4 +354,8 @@
     <string name="native_none">Esta app no tiene bibliotecas nativas.</string>
     <string name="native_no_functions">Esta biblioteca no exporta funciones.</string>
     <string name="native_view_only">Por ahora esta lista es solo de consulta: las units para funciones nativas llegan en una próxima versión.</string>
+    <string name="image_title">Seleccionar binario</string>
+    <string name="image_help">Elige dónde va la unit: las clases de la propia app o una de sus bibliotecas nativas.</string>
+    <string name="image_executable">Ejecutable</string>
+    <string name="image_app_classes">Clases de la app</string>
 </resources>

@@ -11,7 +11,18 @@ import app.flexdroid.dex.NativeLibs
  */
 class NativeLibsActivity : BaseListActivity() {
 
-    private val adapter = RowAdapter(onClick = { row -> (row.payload as? NativeLibs.Library)?.let { open(it) } })
+    private val adapter = RowAdapter(onClick = { row ->
+        when (val chosen = row.payload) {
+            is NativeLibs.Library -> open(chosen)
+            APP -> startActivity(
+                android.content.Intent(this, ClassBrowserActivity::class.java)
+                    .putExtra(Extras.PATCH_ID, patchId)
+                    .putExtra(Extras.PACKAGE, targetPackage)
+            )
+        }
+    })
+    private var patchId = ""
+    private var targetPackage = ""
     private var libraries: List<NativeLibs.Library> = emptyList()
     private var opened: NativeLibs.Library? = null
     private var functions: List<String> = emptyList()
@@ -19,14 +30,16 @@ class NativeLibsActivity : BaseListActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setTitle(R.string.native_title)
+        patchId = intent.getStringExtra(Extras.PATCH_ID).orEmpty()
+        targetPackage = intent.getStringExtra(Extras.PACKAGE).orEmpty()
+        setTitle(if (patchId.isEmpty()) R.string.native_title else R.string.image_title)
         hideAction()
         list.adapter = adapter
         enableSearch {
             query = it.trim()
             render()
         }
-        val targetPackage = intent.getStringExtra(Extras.PACKAGE).orEmpty()
+        val targetPackage = targetPackage
         val context = applicationContext
         showHeader(getString(R.string.cloud_loading))
         Bg.run({ NativeLibs.list(context, targetPackage) }) { result ->
@@ -68,13 +81,24 @@ class NativeLibsActivity : BaseListActivity() {
     private fun render() {
         val library = opened
         if (library == null) {
-            showHeader(getString(R.string.native_help))
+            showHeader(getString(if (patchId.isEmpty()) R.string.native_help else R.string.image_help))
             showSection(getString(R.string.native_libraries, libraries.size))
             val shown = libraries.filter { query.isEmpty() || it.name.contains(query, true) }
-            adapter.submit(shown.map {
+            // Reached from "Add units…": the app's own code comes first, as the executable does in Flex.
+            val app = if (patchId.isEmpty() || query.isNotEmpty()) emptyList() else listOf(
+                Row(
+                    title = Apps.label(this, targetPackage),
+                    subtitle = getString(R.string.image_app_classes),
+                    overline = getString(R.string.image_executable),
+                    iconPackage = targetPackage,
+                    chevron = true,
+                    payload = APP
+                )
+            )
+            adapter.submit(app + shown.map {
                 Row(title = it.name, subtitle = "${it.abi} · ${it.size / 1024} KB", code = true, chevron = true, payload = it)
             })
-            showEmpty(if (libraries.isEmpty()) getString(R.string.native_none) else null)
+            showEmpty(if (libraries.isEmpty() && app.isEmpty()) getString(R.string.native_none) else null)
         } else {
             showHeader(getString(R.string.native_view_only))
             showSection(getString(R.string.native_functions, library.name, functions.size))
@@ -86,5 +110,6 @@ class NativeLibsActivity : BaseListActivity() {
 
     private companion object {
         const val MAX_ROWS = 2000
+        const val APP = "app"
     }
 }

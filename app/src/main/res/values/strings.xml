@@ -354,4 +354,8 @@
     <string name="native_none">This app has no native libraries.</string>
     <string name="native_no_functions">This library exports no functions.</string>
     <string name="native_view_only">For now this list is only for looking: units for native functions come in a later version.</string>
+    <string name="image_title">Select binary</string>
+    <string name="image_help">Choose where the unit goes: the app's own classes or one of its native libraries.</string>
+    <string name="image_executable">Executable</string>
+    <string name="image_app_classes">Classes of the app</string>
 </resources>
