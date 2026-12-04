@@ -103,10 +103,10 @@
     <string name="log_calls_help">Cada llamada aparece en la pestaña “Registro”, con la clase del objeto y los argumentos. Sirve para descubrir qué método se usa.</string>
     <string name="advanced_closed">Avanzado: código Java  ▸</string>
     <string name="advanced_open">Avanzado: código Java  ▾</string>
-    <string name="method_count">%1$d método(s) con ese nombre</string>
+    <string name="method_count">%1$d método(s) · toca para añadir, mantén para ver la clase</string>
     <string name="search_all">Buscar clase, método o texto del código</string>
     <string name="no_results">No se encontró ninguna clase ni método.</string>
-    <string name="method_count_limited">Primeros %1$d métodos con ese nombre</string>
+    <string name="method_count_limited">Primeros %1$d métodos · toca para añadir, mantén para ver la clase</string>
     <string name="share_patch">Compartir parche (.json)</string>
     <string name="duplicate_patch">Duplicar parche</string>
     <string name="copy_of">%1$s (copia)</string>
@@ -281,4 +281,5 @@
     <string name="vote_recent">%1$d%% de los últimos %2$d votos</string>
     <string name="comment_points">▲ %1$d punto(s)</string>
     <string name="comment_point_given">Ya diste un punto a este comentario.</string>
+    <string name="unit_added">Unit añadida al parche.</string>
 </resources>

@@ -8,7 +8,10 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import app.flexdroid.R
+import app.flexdroid.data.PatchStore
+import app.flexdroid.model.PatchUnit
 import app.flexdroid.dex.DexIndex
 import app.flexdroid.dex.DexRepo
 
@@ -27,14 +30,49 @@ class ClassBrowserActivity : BaseListActivity() {
     /** Incremented on every filter request so that stale results are dropped. */
     private var generation = 0
 
-    private val adapter = RowAdapter(onClick = { row ->
+    private val adapter = RowAdapter(
+        onClick = { row ->
+            when (val payload = row.payload) {
+                is String -> openClass(payload)
+                // A method found by the search is what the user was looking for: add it.
+                is DexIndex.MethodHit -> addUnit(payload)
+            }
+        },
+        // Holding a found method shows the rest of its class instead.
+        onLongClick = { row -> (row.payload as? DexIndex.MethodHit)?.let { openClass(it.className) } }
+    )
+
+    private fun openClass(className: String) {
         startActivity(
             Intent(this, MethodListActivity::class.java)
                 .putExtra(Extras.PATCH_ID, patchId)
                 .putExtra(Extras.PACKAGE, targetPackage)
-                .putExtra(Extras.CLASS_NAME, row.payload as String)
+                .putExtra(Extras.CLASS_NAME, className)
         )
-    })
+    }
+
+    /** Adds the found method to the patch as a unit and opens it to choose what to change. */
+    private fun addUnit(hit: DexIndex.MethodHit) {
+        val patch = PatchStore.get(patchId) ?: return
+        val method = hit.method
+        val unit = PatchUnit(
+            className = hit.className,
+            methodName = method.name,
+            paramTypes = method.paramTypes,
+            returnType = method.returnType,
+            isStatic = method.isStatic,
+            hints = method.strings.take(PatchUnit.MAX_HINTS)
+        )
+        if (patch.units.none { it.signature == unit.signature }) {
+            PatchStore.put(patch.copy(units = patch.units + unit))
+            Toast.makeText(this, R.string.unit_added, Toast.LENGTH_SHORT).show()
+        }
+        startActivity(
+            Intent(this, UnitEditorActivity::class.java)
+                .putExtra(Extras.PATCH_ID, patchId)
+                .putExtra(Extras.SIGNATURE, unit.signature)
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -143,8 +181,7 @@ class ClassBrowserActivity : BaseListActivity() {
                         // Found by a text its code uses, not by its name.
                         extra = hit.matched?.let { getString(R.string.text_match, it) },
                         code = true,
-                        chevron = true,
-                        payload = hit.className
+                        payload = hit
                     )
                 }
             )

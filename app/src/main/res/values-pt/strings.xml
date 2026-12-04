@@ -103,10 +103,10 @@
     <string name="log_calls_help">Cada chamada aparece na aba “Log”, com a classe do objeto e os argumentos. Serve para descobrir qual método é usado.</string>
     <string name="advanced_closed">Avançado: código Java  ▸</string>
     <string name="advanced_open">Avançado: código Java  ▾</string>
-    <string name="method_count">%1$d método(s) com esse nome</string>
+    <string name="method_count">%1$d método(s) · toque para adicionar, segure para ver a classe</string>
     <string name="search_all">Buscar classe, método ou texto do código</string>
     <string name="no_results">Nenhuma classe ou método encontrado.</string>
-    <string name="method_count_limited">Primeiros %1$d métodos com esse nome</string>
+    <string name="method_count_limited">Primeiros %1$d métodos · toque para adicionar, segure para ver a classe</string>
     <string name="share_patch">Compartilhar patch (.json)</string>
     <string name="duplicate_patch">Duplicar patch</string>
     <string name="copy_of">%1$s (cópia)</string>
@@ -281,4 +281,5 @@
     <string name="vote_recent">%1$d%% dos últimos %2$d votos</string>
     <string name="comment_points">▲ %1$d ponto(s)</string>
     <string name="comment_point_given">Você já deu um ponto a este comentário.</string>
+    <string name="unit_added">Unit adicionada ao patch.</string>
 </resources>
