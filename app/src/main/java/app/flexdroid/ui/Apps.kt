@@ -8,6 +8,9 @@ object Extras {
     const val PACKAGE = "package"
     const val CLASS_NAME = "class_name"
     const val SIGNATURE = "signature"
+
+    /** The class the user started from before going up to a superclass. */
+    const val ORIGIN_CLASS = "origin_class"
 }
 
 object Apps {

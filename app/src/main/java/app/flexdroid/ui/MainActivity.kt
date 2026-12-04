@@ -36,6 +36,8 @@ class MainActivity : AppCompatActivity() {
         onLongClick = { patch -> confirmDelete(patch) },
         onToggle = { patch, checked ->
             PatchStore.put(patch.copy(enabled = checked))
+            // The target reads the patches when it starts, so restart it if it is open.
+            Restarter.restart(this, patch.packageName, onlyIfRunning = true)
             // Posted so the list is not rebuilt while the switch is still animating.
             header.post { refresh() }
         }
@@ -135,16 +137,55 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(Menu.NONE, MENU_IMPORT, Menu.NONE, R.string.import_patch)
         menu.add(Menu.NONE, MENU_LOG, Menu.NONE, R.string.view_log)
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == MENU_IMPORT) {
+            importPatch()
+            return true
+        }
         if (item.itemId == MENU_LOG) {
             showLog()
             return true
         }
         return super.onOptionsItemSelected(item)
+    }
+
+    /** Asks for the text produced by "Compartilhar patch" and adds it as a new patch. */
+    private fun importPatch() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.import_hint)
+            minLines = 4
+            maxLines = 8
+            // Offer what was just copied, when it looks like a patch.
+            val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+            val copied = runCatching {
+                clipboard?.primaryClip?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString()
+            }.getOrNull().orEmpty().trim()
+            if (copied.startsWith("{") && copied.contains("\"units\"")) setText(copied)
+        }
+        val container = LinearLayout(this).apply {
+            val margin = (20 * resources.displayMetrics.density).toInt()
+            setPadding(margin, margin / 2, margin, 0)
+            addView(input, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.import_patch)
+            .setView(container)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                val patch = Patch.importFromJson(input.text.toString(), UUID.randomUUID().toString())
+                if (patch == null) {
+                    android.widget.Toast.makeText(this, R.string.import_failed, android.widget.Toast.LENGTH_LONG).show()
+                } else {
+                    PatchStore.put(patch)
+                    openPatch(patch.id)
+                }
+            }
+            .show()
     }
 
     /** Shows what the hooks wrote to logcat: units installed, failures, script errors. */
@@ -172,5 +213,6 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val MENU_LOG = 1
+        const val MENU_IMPORT = 2
     }
 }

@@ -19,6 +19,9 @@ data class MethodInfo(
     val accessFlags: Int
 ) {
     val isStatic: Boolean get() = AccessFlags.STATIC.isSet(accessFlags)
+
+    /** Declared in Java but implemented in a native library (JNI). It can be hooked like any other. */
+    val isNative: Boolean get() = AccessFlags.NATIVE.isSet(accessFlags)
 }
 
 /** What is stored for one class. [superclass] is in Java form, null when unknown. */
@@ -60,6 +63,36 @@ class DexIndex private constructor(
             }
             return ClassInfo(superclass.ifEmpty { null }, methods)
         }
+    }
+
+    /** A method found by [searchMethods] and the class that declares it. */
+    class MethodHit(val className: String, val method: MethodInfo)
+
+    /**
+     * Looks for methods whose name contains [needle], in every class accepted by [accept].
+     * Reads the whole method file once, in the order it was written.
+     */
+    fun searchMethods(needle: String, limit: Int, accept: (String) -> Boolean): List<MethodHit> {
+        val result = ArrayList<MethodHit>()
+        val order = classNames.indices.sortedBy { offsets[it] }
+        DataInputStream(BufferedInputStream(FileInputStream(methodsFile), 1 shl 16)).use { input ->
+            for (position in order) {
+                val className = classNames[position]
+                val wanted = accept(className)
+                input.readUTF()
+                repeat(input.readInt()) {
+                    val name = input.readUTF()
+                    val flags = input.readInt()
+                    val returnType = input.readUTF()
+                    val params = List(input.readUnsignedShort()) { input.readUTF() }
+                    if (wanted && name.contains(needle, ignoreCase = true)) {
+                        result += MethodHit(className, MethodInfo(name, params, returnType, flags))
+                    }
+                }
+                if (result.size >= limit) return result
+            }
+        }
+        return result
     }
 
     companion object {

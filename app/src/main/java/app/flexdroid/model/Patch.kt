@@ -41,7 +41,16 @@ data class PatchUnit(
     val returnOverride: Override = Override.KEEP,
     val argOverrides: Map<Int, Override> = emptyMap(),
     /** Optional Java-like code that runs before the method; see ScriptEngine. */
-    val script: String = ""
+    val script: String = "",
+    /**
+     * When set, the unit only acts on objects of this class (or a subclass of it).
+     * Used for methods inherited from a superclass that many classes share.
+     */
+    val onlyClass: String = "",
+    /** Writes every call (object class and arguments) to the log. */
+    val logCalls: Boolean = false,
+    /** A unit can be switched off without being removed from the patch. */
+    val enabled: Boolean = true
 ) {
     val isConstructor: Boolean get() = methodName == "<init>"
 
@@ -50,7 +59,7 @@ data class PatchUnit(
         get() = className + "->" + methodName + paramTypes.joinToString("", "(", ")") + returnType
 
     val hasEffect: Boolean
-        get() = returnOverride.mode != Mode.KEEP || script.isNotBlank() ||
+        get() = returnOverride.mode != Mode.KEEP || script.isNotBlank() || logCalls ||
             argOverrides.values.any { it.mode != Mode.KEEP }
 
     fun toJson(): JSONObject {
@@ -67,6 +76,9 @@ data class PatchUnit(
             .put("returnOverride", returnOverride.toJson())
             .put("argOverrides", args)
             .put("script", script)
+            .put("onlyClass", onlyClass)
+            .put("log", logCalls)
+            .put("enabled", enabled)
     }
 
     companion object {
@@ -86,7 +98,10 @@ data class PatchUnit(
                 isStatic = json.optBoolean("static"),
                 returnOverride = Override.fromJson(json.optJSONObject("returnOverride")),
                 argOverrides = argOverrides,
-                script = json.optString("script")
+                script = json.optString("script"),
+                onlyClass = json.optString("onlyClass"),
+                logCalls = json.optBoolean("log"),
+                enabled = json.optBoolean("enabled", true)
             )
         }
     }
@@ -126,6 +141,11 @@ data class Patch(
                 color = json.optInt("color", -1)
             )
         }
+
+        /** A copy of a patch received as text, with a new id so it never replaces another one. */
+        fun importFromJson(text: String, newId: String): Patch? = runCatching {
+            fromJson(JSONObject(text.trim())).copy(id = newId)
+        }.getOrNull()
 
         fun listToJson(patches: List<Patch>): String =
             JSONArray(patches.map { it.toJson() }).toString()

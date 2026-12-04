@@ -21,7 +21,28 @@ Tipos que aceitam valor: `boolean`, `byte`, `short`, `char`, `int`, `long`,
 `float`, `double`, as classes equivalentes (`Integer`, `Boolean`…), `String` e
 `CharSequence`. Os demais objetos só aceitam `null`.
 
+## Mais funções
+
+- **Interruptor por unit:** cada unit do patch pode ser desligada sem ser removida.
+- **Busca de métodos:** na tela de classes, o botão "Métodos" faz a busca
+  procurar pelo nome do método no app inteiro.
+- **Compartilhar, importar e duplicar:** o menu do patch envia o patch como
+  texto; "Importar patch", na tela inicial, recebe esse texto.
+
+## Métodos herdados e monitor
+
+- **Só para uma classe:** ao subir para a superclasse (linha "↑ Superclasse") e
+  adicionar um método de lá, a unit já vem limitada à classe de onde você saiu.
+  Assim dá para bloquear o método herdado só naquela classe, sem afetar as
+  outras que usam a mesma superclasse. O campo fica em "Quando aplicar".
+- **Registrar chamadas no log:** liga um registro de cada chamada do método
+  (classe do objeto e argumentos), visível em "Log dos hooks". Serve para
+  descobrir qual método o app usa, sem escrever código.
+
 ## Units com código
+
+O código é o último recurso, para o que as opções acima não resolvem; por isso
+a seção fica recolhida em "Avançado".
 
 No editor de cada unit há um campo **Código (Java)**. O que você escrever ali é
 o corpo de um método que roda antes do método original, interpretado pelo
@@ -55,15 +76,22 @@ if ("receipt".equals(arg0.tag)) return;
 - O app alvo precisa estar no escopo do módulo no LSPosed. O FlexDroid pede o
   escopo ao criar o patch; se o pedido não aparecer, marque o app manualmente.
 
-## Limitações
+## Limitações e como o app lida com elas
 
-- As alterações valem quando o app alvo inicia: depois de mudar um patch,
-  reinicie o app (menu do patch → “Reiniciar o app alvo”, ou forçar parada).
-- Só métodos de código Java/Kotlin (dex). Código nativo fica de fora.
-- Apps ofuscados mostram nomes como `a.b.c`, e esses nomes podem mudar a cada
-  atualização do app, o que quebra o patch.
-- Classes carregadas depois da inicialização (plugins, dex baixado) não são
-  encontradas.
+- **Aplicação na inicialização:** os hooks são instalados quando o app alvo
+  inicia. Ao ligar ou desligar um patch na tela inicial, o FlexDroid reinicia o
+  app alvo sozinho (precisa de root; se o app estiver fechado, nada é feito).
+  Depois de editar units, use "Reiniciar o app alvo" no menu do patch.
+- **Código nativo:** métodos `native` declarados em Java (JNI) aparecem na
+  lista marcados como "nativo (JNI)" e podem ser alterados como os outros.
+  Funções internas das bibliotecas `.so`, sem declaração em Java, ficam de fora.
+- **Apps ofuscados:** nomes como `a.b.c` mudam a cada atualização do app. A
+  tela do patch confere as units com a versão instalada e marca as que não
+  existem mais; essas precisam ser escolhidas de novo.
+- **Classes carregadas depois:** units de classes que ainda não existem na
+  inicialização (módulos, plugins) ficam em espera e são aplicadas quando o app
+  carrega a classe. Código baixado da internet não aparece no navegador de
+  classes, porque não está no APK.
 
 ## Compilar
 

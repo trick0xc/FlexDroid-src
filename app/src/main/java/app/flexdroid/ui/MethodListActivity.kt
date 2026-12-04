@@ -20,6 +20,9 @@ class MethodListActivity : BaseListActivity() {
     private var methods: List<MethodInfo> = emptyList()
     private lateinit var targetPackage: String
 
+    /** Set when this screen was reached through "superclass" from another class. */
+    private var originClass: String? = null
+
     /** Shown as the first row when the app itself contains the superclass. */
     private var superclass: String? = null
 
@@ -40,6 +43,7 @@ class MethodListActivity : BaseListActivity() {
         patchId = intent.getStringExtra(Extras.PATCH_ID).orEmpty()
         className = intent.getStringExtra(Extras.CLASS_NAME).orEmpty()
         targetPackage = intent.getStringExtra(Extras.PACKAGE).orEmpty()
+        originClass = intent.getStringExtra(Extras.ORIGIN_CLASS)
         title = className.substringAfterLast('.')
         showHeader(className + "\n" + getString(R.string.select_methods))
         list.adapter = adapter
@@ -62,7 +66,9 @@ class MethodListActivity : BaseListActivity() {
                 methods = it.third
                 showHeader(
                     className + "\n" + getString(R.string.extends_class, declaredSuperclass ?: "?") +
-                        "\n" + getString(R.string.select_methods)
+                        "\n" + (originClass?.let {
+                            getString(R.string.only_for_origin, it.substringAfterLast('.'))
+                        } ?: getString(R.string.select_methods))
                 )
                 render()
             }.onFailure {
@@ -81,7 +87,9 @@ class MethodListActivity : BaseListActivity() {
         methodName = method.name,
         paramTypes = method.paramTypes,
         returnType = method.returnType,
-        isStatic = method.isStatic
+        isStatic = method.isStatic,
+        // Coming from a subclass, the unit starts limited to it so other subclasses are untouched.
+        onlyClass = if (method.isStatic) "" else originClass.orEmpty()
     )
 
     private fun existing(): Set<String> =
@@ -97,7 +105,10 @@ class MethodListActivity : BaseListActivity() {
             val signature = toUnit(method).signature
             Row(
                 title = Summary.signature(method.isStatic, method.returnType, method.name, method.paramTypes),
-                extra = if (signature in existing) getString(R.string.already_added) else null,
+                extra = listOfNotNull(
+                    if (method.isNative) getString(R.string.native_method) else null,
+                    if (signature in existing) getString(R.string.already_added) else null
+                ).joinToString(" · ").ifEmpty { null },
                 selected = signature in selected,
                 code = true,
                 payload = method
@@ -119,6 +130,7 @@ class MethodListActivity : BaseListActivity() {
                 .putExtra(Extras.PATCH_ID, patchId)
                 .putExtra(Extras.PACKAGE, targetPackage)
                 .putExtra(Extras.CLASS_NAME, name)
+                .putExtra(Extras.ORIGIN_CLASS, originClass ?: className)
         )
     }
 

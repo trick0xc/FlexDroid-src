@@ -40,7 +40,11 @@ object Summary {
                 parts += context.getString(R.string.summary_arg, index, value(override))
             }
         }
+        if (unit.logCalls) parts += context.getString(R.string.summary_log)
         if (unit.script.isNotBlank()) parts += context.getString(R.string.summary_script)
+        if (unit.onlyClass.isNotBlank() && !unit.isStatic && parts.isNotEmpty()) {
+            parts += context.getString(R.string.summary_only, unit.onlyClass.substringAfterLast('.'))
+        }
         return if (parts.isEmpty()) context.getString(R.string.no_changes) else parts.joinToString("; ")
     }
 
