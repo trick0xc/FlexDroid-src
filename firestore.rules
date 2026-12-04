@@ -285,5 +285,29 @@ service cloud.firestore {
         }
       }
     }
+
+    // What changed in each version of the app, shown under Dash > Updates.
+    // Written by the account that holds the author name "dhg0x".
+    match /updates/{version} {
+      function appOwner() {
+        return request.auth != null
+          && get(/databases/$(database)/documents/authors/dhg0x).data.uid == request.auth.uid;
+      }
+      allow read: if true;
+      allow create: if appOwner()
+        && request.resource.data.keys().hasOnly(['version', 'notes', 'createdAt', 'downloads'])
+        && request.resource.data.version is string && request.resource.data.version.size() <= 40
+        && request.resource.data.notes is string && request.resource.data.notes.size() <= 4000
+        && request.resource.data.get('downloads', 0) == 0;
+      allow update: if (appOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['version', 'notes', 'createdAt'])
+          && request.resource.data.version is string && request.resource.data.version.size() <= 40
+          && request.resource.data.notes is string && request.resource.data.notes.size() <= 4000)
+        // Installing a version from inside the app counts one download.
+        || (verified()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
+          && request.resource.data.downloads == resource.data.get('downloads', 0) + 1);
+      allow delete: if appOwner();
+    }
   }
 }

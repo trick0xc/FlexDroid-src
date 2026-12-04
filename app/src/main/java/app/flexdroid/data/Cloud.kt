@@ -576,6 +576,54 @@ object Cloud {
         commit(listOf(write), session(context).first)
     }
 
+    /** The name of the account that writes the app's update notes. */
+    const val APP_OWNER = "dhg0x"
+
+    class Update(val version: String, val notes: String, val createdAt: Long, val downloads: Long)
+
+    /** What changed in each version of the app, newest first. Needs no account. */
+    fun updates(): List<Update> {
+        val answer = JSONObject(
+            http("GET", "$FIRESTORE/updates?pageSize=50&orderBy=createdAt%20desc", null, JSON, null).ifBlank { "{}" }
+        )
+        val documents = answer.optJSONArray("documents") ?: return emptyList()
+        val result = ArrayList<Update>()
+        for (i in 0 until documents.length()) {
+            val fields = documents.getJSONObject(i).optJSONObject("fields") ?: continue
+            result += Update(
+                text(fields, "version"), text(fields, "notes"), time(fields, "createdAt"), number(fields, "downloads")
+            )
+        }
+        return result
+    }
+
+    private fun updatePath(version: String) = "$DOCUMENTS/updates/${checked(version.replace('.', '-'))}"
+
+    /** Writes the notes of a version. The rules only let the app's owner do it. */
+    fun publishUpdate(context: Context, version: String, notes: String) {
+        val fields = JSONObject().put("version", string(version)).put("notes", string(notes.take(4000)))
+        val write = JSONObject()
+            .put("update", JSONObject().put("name", updatePath(version)).put("fields", fields))
+            .put("updateMask", JSONObject().put("fieldPaths", JSONArray().put("version").put("notes")))
+            .put(
+                "updateTransforms",
+                JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
+            )
+        commit(listOf(write), session(context).first)
+    }
+
+    /** Counts one download of a version installed from inside the app. */
+    fun countUpdate(context: Context, version: String) {
+        val count = JSONObject().put(
+            "transform",
+            JSONObject().put("document", updatePath(version)).put(
+                "fieldTransforms",
+                JSONArray().put(JSONObject().put("fieldPath", "downloads").put("increment", integer(1)))
+            )
+        )
+        commit(listOf(count), session(context).first)
+    }
+
     /** Removes a patch this account published. The rules refuse anyone else's. */
     fun delete(context: Context, id: String) {
         val token = session(context).first

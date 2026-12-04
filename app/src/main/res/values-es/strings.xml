@@ -303,4 +303,16 @@
     <string name="comment_restore">Restaurar</string>
     <string name="comment_deleted">borrado</string>
     <string name="update_history">Historial de versiones</string>
+    <string name="tab_dash">Dash</string>
+    <string name="dash_social">Social</string>
+    <string name="dash_updates">Updates</string>
+    <string name="dash_user">Usuario</string>
+    <string name="dash_debug">Debug</string>
+    <string name="dash_social_text">Descarga versiones nuevas, comparte FlexDroid y sigue lo que se publica en la nube.</string>
+    <string name="dash_social_releases">FlexDroid en GitHub</string>
+    <string name="dash_social_share">Compartir FlexDroid</string>
+    <string name="dash_updates_write">Publicar notas</string>
+    <string name="dash_updates_hint">Qué cambió en esta versión</string>
+    <string name="dash_updates_new">Nueva</string>
+    <string name="dash_updates_installed">Instalada</string>
 </resources>

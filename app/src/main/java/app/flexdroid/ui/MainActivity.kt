@@ -44,6 +44,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageLog: View
     private lateinit var pageSettings: View
     private lateinit var log: LogPanel
+    private lateinit var pageDash: View
+    private lateinit var dash: DashPanel
     private lateinit var pageCloud: View
     private lateinit var cloud: CloudPanel
     private var currentTab = R.id.tab_patches
@@ -192,6 +194,13 @@ class MainActivity : AppCompatActivity() {
         log = LogPanel(this, findViewById(R.id.log_list), findViewById(R.id.log_status))
         findViewById<View>(R.id.log_clear).setOnClickListener { log.clear() }
         buildSettings(findViewById(R.id.settings_content))
+        pageDash = findViewById(R.id.page_dash)
+        dash = DashPanel(
+            this, findViewById(R.id.dash_segments), findViewById(R.id.dash_body), pageSettings, pageLog, log,
+            buildAccount = { card -> buildAccount(card) },
+            checkUpdate = { checkUpdate(silent = false) }
+        )
+        savedInstanceState?.getInt(STATE_DASH, DashPanel.UPDATES)?.let { dash.select(it) }
 
         findViewById<BottomNavigationView>(R.id.tabs).setOnItemSelectedListener { item ->
             showTab(item.itemId)
@@ -223,17 +232,16 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_TAB, currentTab)
+        outState.putInt(STATE_DASH, dash.mode)
     }
 
     private fun showTab(id: Int) {
         currentTab = id
         pagePatches.visibility = if (id == R.id.tab_patches) View.VISIBLE else View.GONE
-        pageLog.visibility = if (id == R.id.tab_log) View.VISIBLE else View.GONE
-        pageSettings.visibility = if (id == R.id.tab_settings) View.VISIBLE else View.GONE
+        pageDash.visibility = if (id == R.id.tab_dash) View.VISIBLE else View.GONE
         pageCloud.visibility = if (id == R.id.tab_cloud) View.VISIBLE else View.GONE
         if (id == R.id.tab_cloud) cloud.open()
-        // The log keeps a root process open, so it only runs while its tab is on screen.
-        if (id == R.id.tab_log) log.start() else log.stop()
+        dash.shown(id == R.id.tab_dash)
     }
 
     private fun showStatus(active: Boolean) {
@@ -244,7 +252,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
-        if (currentTab == R.id.tab_log) log.start()
+        if (currentTab == R.id.tab_dash) dash.shown(true)
         // Coming back from a cloud patch: show what changed there.
         if (currentTab == R.id.tab_cloud) cloud.open()
     }
@@ -370,8 +378,6 @@ class MainActivity : AppCompatActivity() {
             view.setTextColor(getColor(R.color.hint_text))
             parent.addView(view, matchWidth(6))
         }
-
-        buildAccount(card())
 
         val restart = card()
         val restartSwitch = MaterialSwitch(this).apply {
@@ -704,6 +710,8 @@ class MainActivity : AppCompatActivity() {
             .setCancelable(false)
             .show()
         val appContext = applicationContext
+        // Counted for the list under Dash > Updates; it does not matter if this fails.
+        Bg.run({ runCatching { Cloud.countUpdate(appContext, release.version.substringBefore(' ')) } }) { }
         Bg.run({
             val file = Updater.download(appContext, release) { percent ->
                 runOnUiThread { if (progress.isShowing) progress.setMessage(getString(R.string.update_downloading, percent)) }
@@ -735,5 +743,6 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val STATE_TAB = "tab"
+        const val STATE_DASH = "dash"
     }
 }
