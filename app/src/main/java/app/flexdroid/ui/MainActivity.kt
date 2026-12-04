@@ -11,6 +11,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -55,6 +56,32 @@ class MainActivity : AppCompatActivity() {
 
     /** Which of the two looks the list has now; null before the first setup. */
     private var gridShown: Boolean? = null
+
+    /** Writes every patch to a file the user chooses. */
+    private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val patches = PatchStore.all()
+        val done = runCatching {
+            contentResolver.openOutputStream(uri)!!.use { it.write(Patch.listToJson(patches).toByteArray()) }
+        }
+        val text = if (done.isSuccess) getString(R.string.backup_exported, patches.size) else getString(R.string.backup_failed)
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    }
+
+    /** Reads a backup file back. A patch that is still here is replaced by the one in the file. */
+    private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val patches = runCatching {
+            Patch.listFromJson(contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) })
+        }.getOrDefault(emptyList())
+        if (patches.isEmpty()) {
+            Toast.makeText(this, R.string.backup_failed, Toast.LENGTH_LONG).show()
+        } else {
+            patches.forEach { PatchStore.put(it) }
+            refresh()
+            Toast.makeText(this, getString(R.string.backup_imported, patches.size), Toast.LENGTH_LONG).show()
+        }
+    }
 
     private fun createPatch() = pickApp.launch(Intent(this, AppPickerActivity::class.java))
 
@@ -101,7 +128,8 @@ class MainActivity : AppCompatActivity() {
         pageSettings = findViewById(R.id.page_settings)
         pageCloud = findViewById(R.id.page_cloud)
         cloud = CloudPanel(
-            this, findViewById(R.id.cloud_list), findViewById(R.id.cloud_status), findViewById(R.id.cloud_search)
+            this, findViewById(R.id.cloud_list), findViewById(R.id.cloud_status), findViewById(R.id.cloud_search),
+            findViewById(R.id.cloud_filters)
         )
         findViewById<View>(R.id.cloud_refresh).setOnClickListener { cloud.refresh() }
 
@@ -130,6 +158,15 @@ class MainActivity : AppCompatActivity() {
             showTab(item.itemId)
             true
         }
+
+        // Back leaves an app's patches in the cloud tab before it leaves the app.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (currentTab == R.id.tab_cloud && cloud.back()) return
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        })
 
         // Changing the language recreates the screen: come back to the tab that was open.
         savedInstanceState?.getInt(STATE_TAB, 0)?.takeIf { it != 0 }?.let { showTab(it) }
@@ -364,6 +401,15 @@ class MainActivity : AppCompatActivity() {
         importButton.setText(R.string.import_patch)
         importButton.setOnClickListener { importPatch() }
         tools.addView(importButton, matchWidth(0))
+        val exportAll = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+        exportAll.setText(R.string.backup_export)
+        exportAll.setOnClickListener { saveBackup.launch("flexdroid-patches.json") }
+        tools.addView(exportAll, matchWidth(8))
+        val restore = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+        restore.setText(R.string.backup_import)
+        restore.setOnClickListener { openBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }
+        tools.addView(restore, matchWidth(4))
+        note(tools, R.string.backup_help)
         val forget = MaterialButton(this)
         forget.setText(R.string.setting_forget)
         forget.setOnClickListener {
@@ -392,8 +438,64 @@ class MainActivity : AppCompatActivity() {
         if (email != null) {
             card.addView(label(getString(R.string.account_title), 16f), matchWidth(0))
             card.addView(label(email, 14f, getColor(R.color.accent)), matchWidth(4))
-            card.addView(label(getString(R.string.account_in_help), 13f, getColor(R.color.hint_text)), matchWidth(6))
-            val out = MaterialButton(this)
+            val appContext = applicationContext
+            val state = label("", 13f, getColor(R.color.hint_text))
+
+            /** Runs one account call; redraws the card when it works, says why when it does not. */
+            fun call(doneText: Int?, work: () -> Unit) {
+                state.setText(R.string.cloud_loading)
+                Bg.run(work) { result ->
+                    if (isDestroyed) return@run
+                    when {
+                        result.isFailure -> state.text = CloudText.of(this, result.exceptionOrNull())
+                        doneText != null -> state.setText(doneText)
+                        else -> buildAccount(card)
+                    }
+                }
+            }
+
+            if (!Cloud.verified(this)) {
+                // Step 1: the e-mail has to be confirmed before anything can be published.
+                state.text = getString(R.string.account_unverified, email)
+                card.addView(state, matchWidth(6))
+                val check = MaterialButton(this)
+                check.setText(R.string.account_check_verified)
+                check.setOnClickListener {
+                    call(null) {
+                        Cloud.refreshProfile(appContext)
+                        if (!Cloud.verified(appContext)) throw Cloud.CloudException(Cloud.NOT_VERIFIED)
+                    }
+                }
+                card.addView(check, matchWidth(8))
+                val resend = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+                resend.setText(R.string.account_resend)
+                resend.setOnClickListener { call(R.string.account_resent) { Cloud.sendVerification(appContext) } }
+                card.addView(resend, matchWidth(4))
+            } else if (Cloud.name(this).isEmpty()) {
+                // Step 2: the name shown on everything this account publishes.
+                val nameInput = EditText(this).apply {
+                    setBackgroundResource(R.drawable.bg_field)
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    setSingleLine()
+                    setHint(R.string.account_name_hint)
+                    setText(Prefs.author(this@MainActivity))
+                }
+                card.addView(nameInput, matchWidth(8))
+                state.setText(R.string.account_name_help)
+                card.addView(state, matchWidth(6))
+                val choose = MaterialButton(this)
+                choose.setText(R.string.account_name_choose)
+                choose.setOnClickListener {
+                    val wanted = nameInput.text.toString().trim()
+                    call(null) { Cloud.claimName(appContext, wanted) }
+                }
+                card.addView(choose, matchWidth(8))
+            } else {
+                card.addView(label(getString(R.string.account_name_label, Cloud.name(this)), 14f), matchWidth(4))
+                state.setText(R.string.account_in_help)
+                card.addView(state, matchWidth(6))
+            }
+            val out = MaterialButton(this, null, android.R.attr.borderlessButtonStyle)
             out.setText(R.string.account_sign_out)
             out.setOnClickListener {
                 Cloud.signOut(this)

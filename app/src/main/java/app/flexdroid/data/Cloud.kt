@@ -37,7 +37,11 @@ object Cloud {
         val appVersion: String,
         val json: String,
         val ownerUid: String,
-        val downloads: Long
+        val downloads: Long,
+        val reports: Long,
+        /** When it was first published and last changed, in milliseconds. */
+        val createdAt: Long,
+        val updatedAt: Long
     )
 
     class CloudException(message: String) : Exception(message)
@@ -47,6 +51,20 @@ object Cloud {
     /** Thrown by calls that need an account when nobody is signed in. */
     const val NOT_SIGNED_IN = "NOT_SIGNED_IN"
 
+    /** The account's e-mail was not confirmed yet. */
+    const val NOT_VERIFIED = "NOT_VERIFIED"
+
+    /** The account has no author name yet. */
+    const val NO_NAME = "NO_NAME"
+    const val NAME_TAKEN = "NAME_TAKEN"
+    const val BAD_NAME = "BAD_NAME"
+    const val ALREADY_REPORTED = "ALREADY_REPORTED"
+
+    /** A patch reported by this many accounts is no longer listed. */
+    const val REPORT_LIMIT = 5
+
+    private const val JSON = "application/json"
+
     private fun prefs(context: Context) = context.getSharedPreferences("account", Context.MODE_PRIVATE)
 
     /** The id of the signed-in account, or null. */
@@ -55,11 +73,87 @@ object Cloud {
     /** The e-mail of the signed-in account, or null. */
     fun email(context: Context): String? = prefs(context).getString("email", null)
 
-    fun createAccount(context: Context, email: String, password: String) =
-        enter(context, "$IDENTITY:signUp", email, password)
+    /** The author name that belongs to the signed-in account, or empty. */
+    fun name(context: Context): String = prefs(context).getString("name", "").orEmpty()
 
-    fun signIn(context: Context, email: String, password: String) =
+    /** Whether the account's e-mail is known to be confirmed. */
+    fun verified(context: Context): Boolean = prefs(context).getBoolean("verified", false)
+
+    fun createAccount(context: Context, email: String, password: String) {
+        enter(context, "$IDENTITY:signUp", email, password)
+        // The account exists even if this e-mail fails; it can be sent again from the settings.
+        runCatching { sendVerification(context) }
+    }
+
+    fun signIn(context: Context, email: String, password: String) {
         enter(context, "$IDENTITY:signInWithPassword", email, password)
+        runCatching { refreshProfile(context) }
+    }
+
+    /** E-mails the link that confirms the account's address. */
+    fun sendVerification(context: Context) {
+        http(
+            "POST", "$IDENTITY:sendOobCode?key=$API_KEY",
+            JSONObject().put("requestType", "VERIFY_EMAIL").put("idToken", session(context).first).toString(),
+            JSON, null
+        )
+    }
+
+    /** Asks the server whether the e-mail was confirmed and which author name the account has. */
+    fun refreshProfile(context: Context) {
+        val (token, uid) = session(context)
+        if (!verified(context)) {
+            val answer = JSONObject(
+                http("POST", "$IDENTITY:lookup?key=$API_KEY", JSONObject().put("idToken", token).toString(), JSON, null)
+            )
+            if (answer.optJSONArray("users")?.optJSONObject(0)?.optBoolean("emailVerified") == true) {
+                // The token in use was issued before the confirmation; force a new one.
+                prefs(context).edit().putBoolean("verified", true).putLong("expires", 0).apply()
+            }
+        }
+        if (name(context).isEmpty()) {
+            val found = runCatching { http("GET", "$FIRESTORE/users/${checked(uid)}", null, JSON, null) }
+            if (found.isSuccess) {
+                val fields = JSONObject(found.getOrThrow()).optJSONObject("fields") ?: JSONObject()
+                prefs(context).edit().putString("name", text(fields, "name")).apply()
+            } else if (found.exceptionOrNull()?.message != "NOT_FOUND") {
+                throw found.exceptionOrNull()!!
+            }
+        }
+    }
+
+    /**
+     * Takes an author name for the account. A name belongs to one account only and an
+     * account keeps its name for good.
+     */
+    fun claimName(context: Context, name: String) {
+        if (!name.matches(Regex("[A-Za-z0-9][A-Za-z0-9_-]{2,23}"))) throw CloudException(BAD_NAME)
+        val (token, uid) = verifiedSession(context)
+        if (name(context).isNotEmpty()) return
+        val key = name.lowercase(java.util.Locale.ROOT)
+        val taken = runCatching { http("GET", "$FIRESTORE/authors/$key", null, JSON, null) }
+        if (taken.isSuccess) throw CloudException(NAME_TAKEN)
+        if (taken.exceptionOrNull()?.message != "NOT_FOUND") throw taken.exceptionOrNull()!!
+        fun create(path: String, fields: JSONObject) = JSONObject()
+            .put("update", JSONObject().put("name", "$DOCUMENTS/$path").put("fields", fields))
+            .put("currentDocument", JSONObject().put("exists", false))
+        commit(
+            listOf(
+                create("authors/$key", JSONObject().put("uid", string(uid)).put("name", string(name))),
+                create("users/$uid", JSONObject().put("name", string(name)))
+            ),
+            token
+        )
+        prefs(context).edit().putString("name", name).apply()
+    }
+
+    /** Like [session], for calls the rules only accept from a confirmed e-mail. */
+    private fun verifiedSession(context: Context): Pair<String, String> {
+        session(context)
+        if (!verified(context) || name(context).isEmpty()) refreshProfile(context)
+        if (!verified(context)) throw CloudException(NOT_VERIFIED)
+        return session(context)
+    }
 
     /** Asks Firebase to e-mail a link for choosing a new password. */
     fun resetPassword(email: String) {
@@ -122,7 +216,11 @@ object Cloud {
                 appVersion = text(fields, "appVersion"),
                 json = text(fields, "json"),
                 ownerUid = text(fields, "ownerUid"),
-                downloads = fields.optJSONObject("downloads")?.optString("integerValue")?.toLongOrNull() ?: 0
+                downloads = number(fields, "downloads"),
+                reports = number(fields, "reports"),
+                createdAt = time(fields, "createdAt"),
+                // Entries published before the field existed only have the first date.
+                updatedAt = time(fields, "updatedAt").takeIf { it > 0 } ?: time(fields, "createdAt")
             )
         }
         return result
@@ -131,46 +229,70 @@ object Cloud {
     /**
      * Sends the patch and returns its id in the library. A patch this account already
      * published (its [Patch.cloudId]) is updated in place; otherwise a new entry is made.
+     * The author is always the account's own name.
      */
     fun publish(context: Context, patch: Patch, appVersion: String): String {
-        val json = patch.copy(cloudId = "").toJson().toString()
+        val json = patch.copy(cloudId = "", sourceId = "", sourceStamp = 0).toJson().toString()
         if (json.length > MAX_JSON) throw CloudException("TOO_LARGE")
-        val (token, owner) = session(context)
+        val (token, owner) = verifiedSession(context)
+        val author = name(context)
+        if (author.isEmpty()) throw CloudException(NO_NAME)
         val fields = JSONObject()
             .put("name", string(patch.name.take(60)))
             .put("description", string(patch.description.take(500)))
-            .put("author", string(patch.author.take(40)))
+            .put("author", string(author))
             .put("packageName", string(patch.packageName))
             .put("appVersion", string(appVersion.take(60)))
             .put("json", string(json))
+        fun stamp(vararg names: String) = JSONArray().apply {
+            names.forEach { put(JSONObject().put("fieldPath", it).put("setToServerValue", "REQUEST_TIME")) }
+        }
 
         if (patch.cloudId.isNotEmpty()) {
-            val mask = listOf("name", "description", "author", "packageName", "appVersion", "json")
-                .joinToString("&") { "updateMask.fieldPaths=$it" }
-            val updated = runCatching {
-                http(
-                    "PATCH", "$FIRESTORE/$COLLECTION/${checked(patch.cloudId)}?$mask&currentDocument.exists=true",
-                    JSONObject().put("fields", fields).toString(), "application/json", token
-                )
+            val there = runCatching { http("GET", "$FIRESTORE/$COLLECTION/${checked(patch.cloudId)}", null, JSON, null) }
+            if (there.isSuccess) {
+                val mask = JSONArray(listOf("name", "description", "author", "packageName", "appVersion", "json"))
+                val write = JSONObject()
+                    .put("update", JSONObject().put("name", "$DOCUMENTS/$COLLECTION/${patch.cloudId}").put("fields", fields))
+                    .put("updateMask", JSONObject().put("fieldPaths", mask))
+                    .put("currentDocument", JSONObject().put("exists", true))
+                    .put("updateTransforms", stamp("updatedAt"))
+                commit(listOf(write), token)
+                return patch.cloudId
             }
-            if (updated.isSuccess) return patch.cloudId
             // Removed from the library in the meantime: publish it again as a new entry.
-            if (updated.exceptionOrNull()?.message != "NOT_FOUND") throw updated.exceptionOrNull()!!
+            if (there.exceptionOrNull()?.message != "NOT_FOUND") throw there.exceptionOrNull()!!
         }
 
         val id = UUID.randomUUID().toString()
-        fields.put("ownerUid", string(owner)).put("downloads", JSONObject().put("integerValue", "0"))
+        fields.put("ownerUid", string(owner))
+            .put("downloads", JSONObject().put("integerValue", "0"))
+            .put("reports", JSONObject().put("integerValue", "0"))
         val write = JSONObject()
             .put("update", JSONObject().put("name", "$DOCUMENTS/$COLLECTION/$id").put("fields", fields))
             .put("currentDocument", JSONObject().put("exists", false))
+            .put("updateTransforms", stamp("createdAt", "updatedAt"))
+        commit(listOf(write), token)
+        return id
+    }
+
+    /** Tells whoever looks after the library that something is wrong with a patch. Once per account. */
+    fun report(context: Context, id: String, reason: String) {
+        val (token, uid) = verifiedSession(context)
+        val reportId = "${checked(id)}_$uid"
+        val before = runCatching { http("GET", "$FIRESTORE/reports/$reportId", null, JSON, token) }
+        if (before.isSuccess) throw CloudException(ALREADY_REPORTED)
+        if (before.exceptionOrNull()?.message != "NOT_FOUND") throw before.exceptionOrNull()!!
+        val fields = JSONObject()
+            .put("patchId", string(id)).put("uid", string(uid)).put("reason", string(reason.take(300)))
+        val report = JSONObject()
+            .put("update", JSONObject().put("name", "$DOCUMENTS/reports/$reportId").put("fields", fields))
+            .put("currentDocument", JSONObject().put("exists", false))
             .put(
                 "updateTransforms",
-                JSONArray().put(
-                    JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME")
-                )
+                JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
             )
-        commit(write, token)
-        return id
+        commit(listOf(report, increment(id, "reports")), token)
     }
 
     /** Removes a patch this account published. The rules refuse anyone else's. */
@@ -179,28 +301,22 @@ object Cloud {
     }
 
     /** Adds one to the download counter. Needs no account. */
-    fun countDownload(id: String) {
-        val write = JSONObject().put(
-            "transform",
-            JSONObject()
-                .put("document", "$DOCUMENTS/$COLLECTION/${checked(id)}")
-                .put(
-                    "fieldTransforms",
-                    JSONArray().put(
-                        JSONObject()
-                            .put("fieldPath", "downloads")
-                            .put("increment", JSONObject().put("integerValue", "1"))
-                    )
-                )
-        )
-        commit(write, null)
-    }
+    fun countDownload(id: String) = commit(listOf(increment(id, "downloads")), null)
 
-    private fun commit(write: JSONObject, token: String?) {
-        http(
-            "POST", "$FIRESTORE:commit",
-            JSONObject().put("writes", JSONArray().put(write)).toString(), "application/json", token
-        )
+    private fun increment(id: String, field: String) = JSONObject().put(
+        "transform",
+        JSONObject()
+            .put("document", "$DOCUMENTS/$COLLECTION/${checked(id)}")
+            .put(
+                "fieldTransforms",
+                JSONArray().put(
+                    JSONObject().put("fieldPath", field).put("increment", JSONObject().put("integerValue", "1"))
+                )
+            )
+    )
+
+    private fun commit(writes: List<JSONObject>, token: String?) {
+        http("POST", "$FIRESTORE:commit", JSONObject().put("writes", JSONArray(writes)).toString(), JSON, token)
     }
 
     /** Document ids come from the server; accept only the characters an id may have in a URL. */
@@ -213,6 +329,13 @@ object Cloud {
 
     private fun text(fields: JSONObject, name: String): String =
         fields.optJSONObject(name)?.optString("stringValue").orEmpty()
+
+    private fun number(fields: JSONObject, name: String): Long =
+        fields.optJSONObject(name)?.optString("integerValue")?.toLongOrNull() ?: 0
+
+    private fun time(fields: JSONObject, name: String): Long = runCatching {
+        java.time.Instant.parse(fields.getJSONObject(name).getString("timestampValue")).toEpochMilli()
+    }.getOrDefault(0)
 
     /**
      * The token and id of the signed-in account; the token is renewed when it is about to expire.

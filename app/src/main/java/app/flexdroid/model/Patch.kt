@@ -126,7 +126,10 @@ data class Patch(
     val description: String = "",
     val author: String = "",
     /** Id of this patch in the shared library once its owner published it; empty otherwise. */
-    val cloudId: String = ""
+    val cloudId: String = "",
+    /** For a patch downloaded from the library: its id there and the date of the copy taken. */
+    val sourceId: String = "",
+    val sourceStamp: Long = 0
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -137,6 +140,8 @@ data class Patch(
         .put("description", description)
         .put("author", author)
         .put("cloudId", cloudId)
+        .put("sourceId", sourceId)
+        .put("sourceStamp", sourceStamp)
         .put("units", JSONArray(units.map { it.toJson() }))
 
     companion object {
@@ -155,13 +160,15 @@ data class Patch(
                 color = json.optInt("color", -1),
                 description = json.optString("description"),
                 author = json.optString("author"),
-                cloudId = json.optString("cloudId")
+                cloudId = json.optString("cloudId"),
+                sourceId = json.optString("sourceId"),
+                sourceStamp = json.optLong("sourceStamp")
             )
         }
 
         /** A copy of a patch received as text, with a new id so it never replaces another one. */
         fun importFromJson(text: String, newId: String): Patch? = runCatching {
-            fromJson(JSONObject(text.trim())).copy(id = newId, cloudId = "")
+            fromJson(JSONObject(text.trim())).copy(id = newId, cloudId = "", sourceId = "", sourceStamp = 0)
         }.getOrNull()
 
         fun listToJson(patches: List<Patch>): String =

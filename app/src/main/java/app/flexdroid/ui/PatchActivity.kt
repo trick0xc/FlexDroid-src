@@ -238,7 +238,10 @@ class PatchActivity : BaseListActivity() {
         Bg.run({ Cloud.publish(appContext, patch, version) }) { result ->
             result.onSuccess { cloudId ->
                 // Remembered so that publishing again updates the same entry.
-                PatchStore.get(patch.id)?.let { PatchStore.put(it.copy(cloudId = cloudId)) }
+                // The library shows the account's name as the author, so the local copy does too.
+                PatchStore.get(patch.id)?.let {
+                    PatchStore.put(it.copy(cloudId = cloudId, author = Cloud.name(appContext).ifEmpty { it.author }))
+                }
             }
             if (isDestroyed) return@run
             toast(

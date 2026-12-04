@@ -20,6 +20,11 @@ object CloudText {
             code.startsWith("TOO_MANY_ATTEMPTS") -> R.string.err_too_many
             code.startsWith("CONFIGURATION_NOT_FOUND") || code.startsWith("OPERATION_NOT_ALLOWED") ->
                 R.string.err_not_configured
+            code == Cloud.NOT_VERIFIED -> R.string.err_not_verified
+            code == Cloud.NO_NAME -> R.string.err_no_name
+            code == Cloud.NAME_TAKEN -> R.string.err_name_taken
+            code == Cloud.BAD_NAME -> R.string.err_bad_name
+            code == Cloud.ALREADY_REPORTED -> R.string.err_already_reported
             code == "PERMISSION_DENIED" -> R.string.err_denied
             code == "TOO_LARGE" -> R.string.err_too_large
             else -> null
