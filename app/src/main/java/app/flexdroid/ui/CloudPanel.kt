@@ -273,15 +273,13 @@ class CloudPanel(
             ).joinToString("  "),
             // On one's own patches, what the moderator decided, as in Flex's Submitted Patches.
             extra = when {
-                status && entry.status == "approved" -> activity.getString(R.string.mod_approved, entry.statusBy)
+                // A patch counts as approved from the moment it is sent; only a rejection is worth a line.
                 status && entry.status == "rejected" ->
                     activity.getString(R.string.mod_rejected, entry.statusBy) + "\n" + entry.statusNote
-                status -> activity.getString(R.string.mod_pending)
                 update -> activity.getString(R.string.cloud_update_available)
                 else -> activity.getString(R.string.cloud_downloads, entry.downloads)
             },
             extraColor = when {
-                status && entry.status == "approved" -> activity.getColor(R.color.good)
                 status && entry.status == "rejected" -> 0xFFE5484D.toInt()
                 else -> null
             },
