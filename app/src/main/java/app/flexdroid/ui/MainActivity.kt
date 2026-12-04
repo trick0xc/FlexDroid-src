@@ -69,32 +69,57 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Reads a file chosen by the user. One patch is added as a new patch; a backup (a list
-     * of patches) is restored, replacing the patches that are still here.
+     * Reads the .json files chosen by the user. Each file holds one patch or a list of
+     * patches. A single patch is added at once; with more, the user picks which to import.
      */
-    private val openImport = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@registerForActivityResult
-        val text = runCatching {
-            contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
-        }.getOrDefault("").trim().removePrefix("\uFEFF")
-        if (text.startsWith("[")) {
-            val patches = Patch.listFromJson(text)
-            if (patches.isEmpty()) {
-                Toast.makeText(this, R.string.import_failed, Toast.LENGTH_LONG).show()
+    private val openImport = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@registerForActivityResult
+        val single = ArrayList<Patch>()
+        val listed = ArrayList<Patch>()
+        for (uri in uris) {
+            val text = runCatching {
+                contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+            }.getOrDefault("").trim().removePrefix("\uFEFF")
+            if (text.startsWith("[")) {
+                listed += Patch.listFromJson(text)
             } else {
-                patches.forEach { PatchStore.put(it) }
-                refresh()
-                Toast.makeText(this, getString(R.string.backup_imported, patches.size), Toast.LENGTH_LONG).show()
-            }
-        } else {
-            val patch = Patch.importFromJson(text, UUID.randomUUID().toString())
-            if (patch == null) {
-                Toast.makeText(this, R.string.import_failed, Toast.LENGTH_LONG).show()
-            } else {
-                PatchStore.put(patch)
-                openPatch(patch.id)
+                // A patch shared on its own gets a new id, so it never replaces another one.
+                Patch.importFromJson(text, UUID.randomUUID().toString())?.let { single += it }
             }
         }
+        val found = single + listed
+        when {
+            found.isEmpty() -> Toast.makeText(this, R.string.import_failed, Toast.LENGTH_LONG).show()
+            found.size == 1 && listed.isEmpty() -> {
+                PatchStore.put(found[0])
+                openPatch(found[0].id)
+            }
+            else -> pickImports(found)
+        }
+    }
+
+    /** Lets the user tick which of the patches found in the files come in. */
+    private fun pickImports(found: List<Patch>) {
+        val labels = found.map { patch ->
+            val replaces = PatchStore.get(patch.id) != null
+            patch.name + "\n" + Apps.label(this, patch.packageName) + " · " +
+                getString(R.string.unit_count, patch.units.size) +
+                if (replaces) " · " + getString(R.string.import_replaces) else ""
+        }.toTypedArray()
+        val chosen = BooleanArray(found.size) { true }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.import_pick_title)
+            .setMultiChoiceItems(labels, chosen) { _, which, checked -> chosen[which] = checked }
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.import_pick_ok) { _, _ ->
+                val picked = found.filterIndexed { index, _ -> chosen[index] }
+                picked.forEach { PatchStore.put(it) }
+                refresh()
+                if (picked.isNotEmpty()) {
+                    Toast.makeText(this, getString(R.string.backup_imported, picked.size), Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
     }
 
     private fun createPatch() = pickApp.launch(Intent(this, AppPickerActivity::class.java))

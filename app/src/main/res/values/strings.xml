@@ -110,8 +110,8 @@
     <string name="share_patch">Share patch (.json)</string>
     <string name="duplicate_patch">Duplicate patch</string>
     <string name="copy_of">%1$s (copy)</string>
-    <string name="import_patch">Import patch from file (.json)</string>
-    <string name="import_failed">That file is not a valid patch.</string>
+    <string name="import_patch">Import patches from file (.json)</string>
+    <string name="import_failed">No valid patch found in the file.</string>
     <string name="restart_not_needed">The target app is closed: the patch applies when it opens.</string>
     <string name="native_method">native (JNI)</string>
     <string name="unit_missing">⚠ not in this version of the app · tap to look for it</string>
@@ -222,9 +222,9 @@
     <string name="account_name_choose">Take this name</string>
     <string name="account_name_label">Author name: %1$s</string>
     <string name="backup_export">Export all patches</string>
-    <string name="backup_help">“Import” takes the file of one patch or a backup with all of them. When a backup is restored, a patch that still exists here is replaced by the one in the file.</string>
+    <string name="backup_help">“Import” takes one or several .json files, each with one patch or a list of patches (like the backup). With more than one patch, you choose which come in.</string>
     <string name="backup_exported">%1$d patch(es) saved to the file.</string>
-    <string name="backup_imported">%1$d patch(es) restored.</string>
+    <string name="backup_imported">%1$d patch(es) imported.</string>
     <string name="backup_failed">Could not read or write the backup file.</string>
     <string name="setting_update">Look for updates when the app opens</string>
     <string name="setting_update_help">Checks the FlexDroid releases on GitHub, every 6 hours at most.</string>
@@ -283,4 +283,7 @@
     <string name="comment_point_given">You have already given this comment a point.</string>
     <string name="unit_added">Unit added to the patch.</string>
     <string name="err_gone">This patch is no longer in the cloud. The list was refreshed.</string>
+    <string name="import_pick_title">Choose the patches to import</string>
+    <string name="import_pick_ok">Import</string>
+    <string name="import_replaces">replaces the one already here</string>
 </resources>

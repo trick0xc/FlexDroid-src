@@ -110,8 +110,8 @@
     <string name="share_patch">Compartilhar patch (.json)</string>
     <string name="duplicate_patch">Duplicar patch</string>
     <string name="copy_of">%1$s (cópia)</string>
-    <string name="import_patch">Importar patch de arquivo (.json)</string>
-    <string name="import_failed">Esse arquivo não é um patch válido.</string>
+    <string name="import_patch">Importar patches de arquivo (.json)</string>
+    <string name="import_failed">Nenhum patch válido encontrado no arquivo.</string>
     <string name="restart_not_needed">O app alvo está fechado: o patch vale quando ele abrir.</string>
     <string name="native_method">nativo (JNI)</string>
     <string name="unit_missing">⚠ não existe nesta versão do app · toque para procurar</string>
@@ -222,9 +222,9 @@
     <string name="account_name_choose">Ficar com este nome</string>
     <string name="account_name_label">Nome de autor: %1$s</string>
     <string name="backup_export">Exportar todos os patches</string>
-    <string name="backup_help">“Importar” aceita o arquivo de um patch ou um backup com todos. Ao restaurar um backup, um patch que ainda existe aqui é substituído pelo do arquivo.</string>
+    <string name="backup_help">“Importar” aceita um ou vários arquivos .json, cada um com um patch ou com uma lista de patches (como o backup). Com mais de um patch, você escolhe quais entram.</string>
     <string name="backup_exported">%1$d patch(es) salvos no arquivo.</string>
-    <string name="backup_imported">%1$d patch(es) restaurados.</string>
+    <string name="backup_imported">%1$d patch(es) importados.</string>
     <string name="backup_failed">Não foi possível ler ou gravar o arquivo de backup.</string>
     <string name="setting_update">Procurar atualizações ao abrir o app</string>
     <string name="setting_update_help">Consulta os releases do FlexDroid no GitHub, no máximo a cada 6 horas.</string>
@@ -283,4 +283,7 @@
     <string name="comment_point_given">Você já deu um ponto a este comentário.</string>
     <string name="unit_added">Unit adicionada ao patch.</string>
     <string name="err_gone">Este patch não está mais na nuvem. A lista foi atualizada.</string>
+    <string name="import_pick_title">Escolha os patches para importar</string>
+    <string name="import_pick_ok">Importar</string>
+    <string name="import_replaces">substitui o que já existe</string>
 </resources>

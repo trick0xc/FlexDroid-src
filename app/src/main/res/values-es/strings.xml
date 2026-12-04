@@ -110,8 +110,8 @@
     <string name="share_patch">Compartir parche (.json)</string>
     <string name="duplicate_patch">Duplicar parche</string>
     <string name="copy_of">%1$s (copia)</string>
-    <string name="import_patch">Importar parche de archivo (.json)</string>
-    <string name="import_failed">Ese archivo no es un parche válido.</string>
+    <string name="import_patch">Importar parches de archivo (.json)</string>
+    <string name="import_failed">No se encontró ningún parche válido en el archivo.</string>
     <string name="restart_not_needed">La app objetivo está cerrada: el parche vale cuando se abra.</string>
     <string name="native_method">nativo (JNI)</string>
     <string name="unit_missing">⚠ no existe en esta versión de la app · toca para buscarlo</string>
@@ -222,9 +222,9 @@
     <string name="account_name_choose">Quedarme con este nombre</string>
     <string name="account_name_label">Nombre de autor: %1$s</string>
     <string name="backup_export">Exportar todos los parches</string>
-    <string name="backup_help">“Importar” acepta el archivo de un parche o una copia con todos. Al restaurar una copia, un parche que aún existe aquí se sustituye por el del archivo.</string>
+    <string name="backup_help">“Importar” acepta uno o varios archivos .json, cada uno con un parche o con una lista de parches (como la copia). Con más de un parche, eliges cuáles entran.</string>
     <string name="backup_exported">%1$d parche(s) guardados en el archivo.</string>
-    <string name="backup_imported">%1$d parche(s) restaurados.</string>
+    <string name="backup_imported">%1$d parche(s) importados.</string>
     <string name="backup_failed">No se pudo leer o escribir el archivo de copia.</string>
     <string name="setting_update">Buscar actualizaciones al abrir la app</string>
     <string name="setting_update_help">Consulta las versiones de FlexDroid en GitHub, como máximo cada 6 horas.</string>
@@ -283,4 +283,7 @@
     <string name="comment_point_given">Ya diste un punto a este comentario.</string>
     <string name="unit_added">Unit añadida al parche.</string>
     <string name="err_gone">Este parche ya no está en la nube. La lista se actualizó.</string>
+    <string name="import_pick_title">Elige los parches a importar</string>
+    <string name="import_pick_ok">Importar</string>
+    <string name="import_replaces">sustituye al que ya existe</string>
 </resources>
