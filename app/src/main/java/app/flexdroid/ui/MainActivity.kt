@@ -143,7 +143,7 @@ class MainActivity : AppCompatActivity() {
     )
 
     /** The default look: one line per patch with its switch, as in a table. */
-    private val rowAdapter = RowAdapter(
+    private val rowAdapter: RowAdapter = RowAdapter(
         onClick = { row -> openPatch((row.payload as Patch).id) },
         onLongClick = { row -> confirmDelete(row.payload as Patch) },
         onToggle = { row, checked -> toggle(row.payload as Patch, checked) },
@@ -152,7 +152,7 @@ class MainActivity : AppCompatActivity() {
     )
 
     /** Hold a patch by its app icon and drag it to change the order, for example to the top. */
-    private val patchDrag = androidx.recyclerview.widget.ItemTouchHelper(
+    private val patchDrag: androidx.recyclerview.widget.ItemTouchHelper = androidx.recyclerview.widget.ItemTouchHelper(
         object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
             androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN, 0
         ) {
