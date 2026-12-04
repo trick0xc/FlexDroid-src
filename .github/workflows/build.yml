@@ -31,7 +31,9 @@ jobs:
             'com/google/errorprone/*' 'com/google/j2objc/*' 'javax/annotation/*' 'META-INF/maven/*' 'java/*'
           # Its loader, native libraries and signing key go in as real assets: the Android build
           # drops a .so that arrives as a resource of a jar.
-          unzip -q -o app/libs/*.jar 'assets/*' -d app/src/main
+          # The jar's signing key is a desktop keystore (JKS), which Android cannot open; the one
+          # kept in this repository is the key of LSPatch's own Android manager (BKS).
+          unzip -q -o app/libs/*.jar 'assets/lspatch/*' -d app/src/main
           zip -q -d app/libs/*.jar 'assets/*'
           ls -la app/libs
 

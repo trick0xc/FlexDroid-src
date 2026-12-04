@@ -14,4 +14,3 @@ key_base64.txt
 /app/build
 app/libs/*.jar
 app/src/main/assets/lspatch/
-app/src/main/assets/keystore

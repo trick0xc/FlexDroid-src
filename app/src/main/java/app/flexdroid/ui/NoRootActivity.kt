@@ -131,7 +131,8 @@ class NoRootActivity : AppCompatActivity() {
                 ready = it
                 say(getString(R.string.noroot_repacked))
             }.onFailure {
-                say(getString(R.string.noroot_failed) + " " + it)
+                // The patcher wraps the real reason, so the whole chain is shown.
+                say(getString(R.string.noroot_failed) + " " + generateSequence(it) { e -> e.cause }.take(5).joinToString("\n← "))
             }
             paint()
         }

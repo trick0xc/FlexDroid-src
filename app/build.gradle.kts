@@ -22,8 +22,8 @@ android {
         minSdk = 28
         //noinspection OldTargetApi
         targetSdk = 34
-        versionCode = 40
-        versionName = "0.27.0 ($gitHash)"
+        versionCode = 41
+        versionName = "0.27.1 ($gitHash)"
     }
 
     packaging {
