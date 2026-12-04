@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background">#151922</color>
-    <color name="surface">#1E2430</color>
-    <color name="accent">#3D9CF5</color>
-    <color name="field">#252C3A</color>
+    <!-- Dark mode: navy tones. -->
+    <color name="background">#273959</color>
+    <color name="bar">#2F4166</color>
+    <color name="surface">#2F4166</color>
+    <color name="accent">#5AA2F0</color>
+    <color name="field">#1F2E4A</color>
 </resources>

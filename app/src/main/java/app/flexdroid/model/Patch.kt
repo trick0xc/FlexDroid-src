@@ -98,13 +98,16 @@ data class Patch(
     val name: String,
     val packageName: String,
     val enabled: Boolean = true,
-    val units: List<PatchUnit> = emptyList()
+    val units: List<PatchUnit> = emptyList(),
+    /** Index of the card colour chosen by the user, or -1 to pick one from the id. */
+    val color: Int = -1
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
         .put("name", name)
         .put("package", packageName)
         .put("enabled", enabled)
+        .put("color", color)
         .put("units", JSONArray(units.map { it.toJson() }))
 
     companion object {
@@ -119,7 +122,8 @@ data class Patch(
                 name = json.optString("name"),
                 packageName = json.getString("package"),
                 enabled = json.optBoolean("enabled", true),
-                units = parsed
+                units = parsed,
+                color = json.optInt("color", -1)
             )
         }
 

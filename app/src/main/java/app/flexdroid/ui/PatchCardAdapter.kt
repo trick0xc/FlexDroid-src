@@ -71,10 +71,7 @@ class PatchCardAdapter(
         }
 
         val patch = patches[position - if (showCreate) 1 else 0]
-        val colors = GRADIENTS[(patch.id.hashCode() and Int.MAX_VALUE) % GRADIENTS.size]
-        holder.card.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
-            cornerRadius = radius
-        }
+        holder.card.background = Gradients.drawable(Gradients.indexFor(patch), radius)
         // A patch that is switched off looks faded.
         holder.card.alpha = if (patch.enabled) 1f else 0.55f
 
@@ -98,18 +95,5 @@ class PatchCardAdapter(
             onLongClick(patch)
             true
         }
-    }
-
-    private companion object {
-        fun gradient(start: String, end: String) = intArrayOf(Color.parseColor(start), Color.parseColor(end))
-
-        val GRADIENTS = listOf(
-            gradient("#C471ED", "#8B3FE8"),
-            gradient("#21D4C6", "#5B7FE8"),
-            gradient("#F6C56B", "#F2817F"),
-            gradient("#4FD18B", "#1FA2C4"),
-            gradient("#FF8FB1", "#F2596B"),
-            gradient("#7FA8FF", "#5A5CE6")
-        )
     }
 }

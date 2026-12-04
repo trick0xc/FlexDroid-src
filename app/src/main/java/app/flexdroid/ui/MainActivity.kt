@@ -7,7 +7,7 @@ import android.text.TextWatcher
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.EditText
-import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -97,10 +97,13 @@ class MainActivity : AppCompatActivity() {
             setSingleLine()
             selectAll()
         }
-        val container = FrameLayout(this).apply {
+        val picker = Gradients.Picker(this, selected = (0 until Gradients.count).random())
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             val margin = (20 * resources.displayMetrics.density).toInt()
             setPadding(margin, margin / 2, margin, 0)
             addView(input)
+            addView(picker.view)
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.patch_name)
@@ -108,7 +111,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.ok) { _, _ ->
                 val name = input.text.toString().trim().ifEmpty { packageName }
-                val patch = Patch(UUID.randomUUID().toString(), name, packageName)
+                val patch = Patch(UUID.randomUUID().toString(), name, packageName, color = picker.selected)
                 PatchStore.put(patch)
                 // Best effort: LSPosed asks the user to confirm the new scope.
                 if (ScopeHelper.isInScope(packageName) == false) {

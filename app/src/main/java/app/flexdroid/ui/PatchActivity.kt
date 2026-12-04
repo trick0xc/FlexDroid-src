@@ -98,6 +98,7 @@ class PatchActivity : BaseListActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menu.add(Menu.NONE, MENU_RENAME, Menu.NONE, R.string.rename)
+        menu.add(Menu.NONE, MENU_COLOR, Menu.NONE, R.string.card_color)
         menu.add(Menu.NONE, MENU_SCOPE, Menu.NONE, R.string.request_scope)
         menu.add(Menu.NONE, MENU_RESTART, Menu.NONE, R.string.restart_app)
         menu.add(Menu.NONE, MENU_DELETE, Menu.NONE, R.string.delete_patch)
@@ -108,6 +109,7 @@ class PatchActivity : BaseListActivity() {
         val patch = PatchStore.get(patchId) ?: return super.onOptionsItemSelected(item)
         when (item.itemId) {
             MENU_RENAME -> rename(patch)
+            MENU_COLOR -> pickColor(patch)
             MENU_SCOPE -> requestScope(patch)
             MENU_RESTART -> restartTarget(patch)
             MENU_DELETE -> confirmDelete(patch)
@@ -138,6 +140,16 @@ class PatchActivity : BaseListActivity() {
                     refresh()
                 }
             }
+            .show()
+    }
+
+    private fun pickColor(patch: Patch) {
+        val picker = Gradients.Picker(this, selected = Gradients.indexFor(patch))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.card_color)
+            .setView(picker.view)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ok) { _, _ -> PatchStore.put(patch.copy(color = picker.selected)) }
             .show()
     }
 
@@ -191,5 +203,6 @@ class PatchActivity : BaseListActivity() {
         const val MENU_SCOPE = 2
         const val MENU_RESTART = 3
         const val MENU_DELETE = 4
+        const val MENU_COLOR = 5
     }
 }

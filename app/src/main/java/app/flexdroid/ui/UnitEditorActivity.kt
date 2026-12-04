@@ -124,6 +124,7 @@ class UnitEditorActivity : AppCompatActivity() {
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setHorizontallyScrolling(true)
         }
+        CodeHighlighter.attach(scriptInput)
         content.addView(scriptInput, matchWidth())
 
         val check = MaterialButton(this)

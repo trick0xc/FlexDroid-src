@@ -14,6 +14,7 @@
 
     <string name="new_patch">Novo patch</string>
     <string name="patches">Patches</string>
+    <string name="card_color">Cor do cartão</string>
     <string name="create_patch">Criar patch</string>
     <string name="plus_sign">+</string>
     <string name="no_patches">Nenhum patch ainda.\nToque em “Novo patch” e escolha um app.</string>
