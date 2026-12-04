@@ -24,8 +24,8 @@ Tipos que aceitam valor: `boolean`, `byte`, `short`, `char`, `int`, `long`,
 ## Mais funções
 
 - **Interruptor por unit:** cada unit do patch pode ser desligada sem ser removida.
-- **Busca de métodos:** na tela de classes, o botão "Métodos" faz a busca
-  procurar pelo nome do método no app inteiro.
+- **Busca única:** na tela de classes, a mesma busca traz as classes e, a
+  partir de duas letras, os métodos do app inteiro com aquele nome.
 - **Compartilhar, importar e duplicar:** o menu do patch envia o patch como
   texto; "Importar patch", na aba Ajustes, recebe esse texto.
 
