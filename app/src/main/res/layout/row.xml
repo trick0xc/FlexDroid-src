@@ -55,6 +55,16 @@
         android:textSize="22sp"
         android:visibility="gone" />
 
+    <TextView
+        android:id="@+id/chevron"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:text="@string/chevron"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="24sp"
+        android:visibility="gone" />
+
     <com.google.android.material.materialswitch.MaterialSwitch
         android:id="@+id/toggle"
         android:layout_width="wrap_content"

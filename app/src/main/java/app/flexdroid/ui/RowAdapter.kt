@@ -27,6 +27,8 @@ class Row(
     val code: Boolean = false,
     /** Draws the row faded, for something that is switched off. */
     val dim: Boolean = false,
+    /** Shows an arrow at the end: the row opens something (a class) instead of being selected. */
+    val chevron: Boolean = false,
     val payload: Any? = null
 )
 
@@ -63,6 +65,7 @@ class RowAdapter(
         val extra: TextView = view.findViewById(R.id.extra)
         val toggle: MaterialSwitch = view.findViewById(R.id.toggle)
         val check: TextView = view.findViewById(R.id.check)
+        val chevron: TextView = view.findViewById(R.id.chevron)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
@@ -76,6 +79,7 @@ class RowAdapter(
         holder.itemView.alpha = if (row.dim) 0.45f else 1f
         holder.title.typeface = if (row.code) Typeface.MONOSPACE else Typeface.DEFAULT
         holder.check.visibility = if (row.selected) View.VISIBLE else View.GONE
+        holder.chevron.visibility = if (row.chevron) View.VISIBLE else View.GONE
         bindText(holder.subtitle, row.subtitle)
         bindText(holder.extra, row.extra)
 

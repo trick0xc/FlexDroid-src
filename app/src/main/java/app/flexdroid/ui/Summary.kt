@@ -1,6 +1,12 @@
 package app.flexdroid.ui
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import app.flexdroid.R
 import app.flexdroid.model.Mode
 import app.flexdroid.model.Override
@@ -20,6 +26,39 @@ object Summary {
      */
     fun signature(isStatic: Boolean, returnType: String, name: String, paramTypes: List<String>): String =
         (if (isStatic) "+" else "-") + "(" + Types.short(returnType) + ") " + name + params(paramTypes)
+
+    /**
+     * The same text as [signature] with its parts told apart: punctuation faded,
+     * types in colour and the method name in bold.
+     */
+    fun styled(isStatic: Boolean, returnType: String, name: String, paramTypes: List<String>): CharSequence {
+        val text = SpannableStringBuilder()
+        fun add(part: String, vararg spans: Any) {
+            val start = text.length
+            text.append(part)
+            for (span in spans) text.setSpan(span, start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        fun faded() = ForegroundColorSpan(PUNCTUATION)
+        fun type() = ForegroundColorSpan(TYPE)
+
+        add(if (isStatic) "+(" else "-(", faded())
+        add(Types.short(returnType), type())
+        add(") ", faded())
+        add(name, StyleSpan(Typeface.BOLD))
+        add("(", faded())
+        paramTypes.forEachIndexed { index, param ->
+            if (index > 0) add(", ", faded())
+            add(Types.short(param), type())
+        }
+        add(")", faded())
+        return text
+    }
+
+    fun styled(unit: PatchUnit): CharSequence =
+        styled(unit.isStatic, unit.returnType, unit.methodName, unit.paramTypes)
+
+    private val PUNCTUATION = Color.parseColor("#8A93A5")
+    private val TYPE = Color.parseColor("#C06BE0")
 
     fun params(paramTypes: List<String>): String =
         paramTypes.joinToString(", ", "(", ")") { Types.short(it) }

@@ -103,6 +103,7 @@ class ClassBrowserActivity : BaseListActivity() {
                 Row(
                     title = name.substringAfterLast('.'),
                     subtitle = name.substringBeforeLast('.', ""),
+                    chevron = true,
                     payload = name
                 )
             })
@@ -132,9 +133,10 @@ class ClassBrowserActivity : BaseListActivity() {
             adapter.submit(hits.map { hit ->
                 val method = hit.method
                 Row(
-                    title = Summary.signature(method.isStatic, method.returnType, method.name, method.paramTypes),
+                    title = Summary.styled(method.isStatic, method.returnType, method.name, method.paramTypes),
                     subtitle = hit.className,
                     code = true,
+                    chevron = true,
                     payload = hit.className
                 )
             })

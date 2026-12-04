@@ -103,7 +103,7 @@ class PatchActivity : BaseListActivity() {
         )
         adapter.submit(patch.units.map { unit ->
             Row(
-                title = Summary.title(unit),
+                title = Summary.styled(unit),
                 subtitle = unit.className,
                 extra = if (unit.signature in missing) getString(R.string.unit_missing)
                 else Summary.changes(this, unit),

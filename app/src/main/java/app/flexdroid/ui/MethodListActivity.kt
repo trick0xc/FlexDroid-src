@@ -99,12 +99,12 @@ class MethodListActivity : BaseListActivity() {
         val existing = existing()
         selected.removeAll(existing)
         val parentRow = superclass?.let {
-            Row(title = getString(R.string.superclass, it.substringAfterLast('.')), subtitle = it, payload = it)
+            Row(title = getString(R.string.superclass, it.substringAfterLast('.')), subtitle = it, chevron = true, payload = it)
         }
         adapter.submit(listOfNotNull(parentRow) + methods.map { method ->
             val signature = toUnit(method).signature
             Row(
-                title = Summary.signature(method.isStatic, method.returnType, method.name, method.paramTypes),
+                title = Summary.styled(method.isStatic, method.returnType, method.name, method.paramTypes),
                 extra = listOfNotNull(
                     if (method.isNative) getString(R.string.native_method) else null,
                     if (signature in existing) getString(R.string.already_added) else null

@@ -58,6 +58,7 @@
     <string name="extends_class">Herda de: %1$s</string>
     <string name="version">Versão %1$s</string>
     <string name="check_mark">✓</string>
+    <string name="chevron">›</string>
     <string name="add_selected">Adicionar %1$d unit(s)</string>
     <string name="select_methods">Toque nos métodos para selecionar</string>
     <string name="log_empty">Nenhuma linha no log. Abra o app alvo com um patch ativo e tente de novo.</string>
