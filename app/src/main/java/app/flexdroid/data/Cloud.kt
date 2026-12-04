@@ -49,6 +49,10 @@ object Cloud {
         /** Downloads on [trendDay], a day in UTC written as the server writes it (2026-12-4). */
         val trendDay: String = "",
         val trend: Long = 0,
+        /** "approved", "rejected" or empty while nobody looked at it; who decided and why. */
+        val status: String = "",
+        val statusBy: String = "",
+        val statusNote: String = "",
         /** Entries published before the units moved to their own document still carry them here. */
         val legacyJson: String,
         /** When it was first published and last changed, in milliseconds. */
@@ -245,6 +249,9 @@ object Cloud {
                 recent = text(fields, "recent"),
                 trendDay = text(fields, "trendDay"),
                 trend = number(fields, "trend"),
+                status = text(fields, "status"),
+                statusBy = text(fields, "statusBy"),
+                statusNote = text(fields, "statusNote"),
                 legacyJson = text(fields, "json"),
                 createdAt = time(fields, "createdAt"),
                 // Entries published before the field existed only have the first date.
@@ -650,6 +657,25 @@ object Cloud {
         val write = JSONObject()
             .put("update", JSONObject().put("name", path).put("fields", fields))
             .put("updateMask", JSONObject().put("fieldPaths", JSONArray().put("deleted")))
+            .put("currentDocument", JSONObject().put("exists", true))
+        commit(listOf(write), session(context).first)
+    }
+
+    /** Whether this account is the one that moderates the library. The rules decide for real. */
+    fun isModerator(context: Context): Boolean = name(context).equals(APP_OWNER, true)
+
+    /** Approves a patch, or rejects it with a reason. Only the moderator's writes are accepted. */
+    fun moderate(context: Context, id: String, approve: Boolean, note: String) {
+        val fields = JSONObject()
+            .put("status", string(if (approve) "approved" else "rejected"))
+            .put("statusBy", string(name(context).take(40)))
+            .put("statusNote", string(note.take(300)))
+        val write = JSONObject()
+            .put("update", JSONObject().put("name", "$DOCUMENTS/$COLLECTION/${checked(id)}").put("fields", fields))
+            .put(
+                "updateMask",
+                JSONObject().put("fieldPaths", JSONArray().put("status").put("statusBy").put("statusNote"))
+            )
             .put("currentDocument", JSONObject().put("exists", true))
         commit(listOf(write), session(context).first)
     }

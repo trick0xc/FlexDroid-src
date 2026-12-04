@@ -253,7 +253,7 @@
     <string name="comments_title">Comentários · %1$s</string>
     <string name="comments_empty">Ninguém comentou ainda.</string>
     <string name="comment_hint">Escreva um comentário…</string>
-    <string name="comment_send">Enviar</string>
+    <string name="comment_send">Comentar</string>
     <string name="comment_tap_delete">toque para apagar</string>
     <string name="err_not_signed_in_comment">Entre na sua conta em Ajustes para comentar.</string>
     <string name="cloud_back">‹ Nuvem</string>
@@ -333,4 +333,18 @@
     <string name="cloud_order_date">🕒 Mais recentes primeiro</string>
     <string name="cloud_order_downloads">🕒 Mais baixados primeiro</string>
     <string name="dash_social_whatsapp">Canal do FlexDroid no WhatsApp</string>
+    <string name="comment_new">Novo comentário</string>
+    <string name="comment_reply_title">Responder comentário</string>
+    <string name="comment_sending">Enviando comentário…</string>
+    <string name="dash_process">Processar apps</string>
+    <string name="dash_processing">Processando… %1$d de %2$d</string>
+    <string name="dash_processed">Pronto: %1$d classes.</string>
+    <string name="mod_approved">Aprovado por %1$s</string>
+    <string name="mod_rejected">Rejeitado por %1$s</string>
+    <string name="mod_pending">Aguardando moderação</string>
+    <string name="mod_approve">Aprovar patch</string>
+    <string name="mod_reject">Rejeitar patch</string>
+    <string name="mod_reason">Motivo</string>
+    <string name="mod_done_approved">Patch aprovado.</string>
+    <string name="mod_done_rejected">Patch rejeitado.</string>
 </resources>

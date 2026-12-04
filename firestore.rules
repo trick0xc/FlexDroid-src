@@ -10,6 +10,11 @@ service cloud.firestore {
     }
 
     // The day of the request (UTC), as written in the ids of the download tickets.
+    // The account that looks after the library: the one holding the author name "dhg0x".
+    function moderator() {
+      return request.auth != null
+        && get(/databases/$(database)/documents/authors/dhg0x).data.uid == request.auth.uid;
+    }
     function today() {
       return string(request.time.year()) + '-' + string(request.time.month()) + '-' + string(request.time.day());
     }
@@ -134,7 +139,7 @@ service cloud.firestore {
       function valid(data) {
         return data.keys().hasOnly(['name', 'description', 'author', 'packageName', 'appVersion',
                  'units', 'hasCode', 'ownerUid', 'createdAt', 'updatedAt', 'downloads', 'reports',
-                 'works', 'fails', 'recent', 'trendDay', 'trend'])
+                 'works', 'fails', 'recent', 'trendDay', 'trend', 'status', 'statusBy', 'statusNote'])
           && data.name is string && data.name.size() > 0 && data.name.size() <= 60
           && data.description is string && data.description.size() <= 500
           && data.author is string && data.author.size() <= 40
@@ -186,7 +191,14 @@ service cloud.firestore {
         && valid(request.resource.data)
         && signedBy(request.resource.data)
         && !changed().hasAny(['ownerUid', 'createdAt', 'downloads', 'reports', 'works', 'fails', 'recent',
-                              'trendDay', 'trend']);
+                              'trendDay', 'trend', 'status', 'statusBy', 'statusNote']);
+
+      // The moderator approves a patch or rejects it with a reason; nothing else changes.
+      allow update: if moderator()
+        && changed().hasOnly(['status', 'statusBy', 'statusNote'])
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.statusBy is string && request.resource.data.statusBy.size() <= 40
+        && request.resource.data.statusNote is string && request.resource.data.statusNote.size() <= 300;
 
       // A first download by an account adds exactly one to the counter, in the same write
       // that makes its grant.

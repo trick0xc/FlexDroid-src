@@ -36,7 +36,8 @@ class DashPanel(
     private val logPage: View,
     private val log: LogPanel,
     private val buildAccount: (LinearLayout) -> Unit,
-    private val checkUpdate: () -> Unit
+    private val checkUpdate: () -> Unit,
+    private val processApps: () -> Unit
 ) {
     private val density = activity.resources.displayMetrics.density
     private val segments = ArrayList<TextView>()
@@ -86,6 +87,14 @@ class DashPanel(
             bar.addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             segments += view
         }
+        // Flex's Debug page starts with "Process Apps"; the log follows it.
+        val process = MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+        process.setText(R.string.dash_process)
+        process.setOnClickListener { processApps() }
+        val margins = spaced(8)
+        margins.marginStart = dp(20)
+        margins.marginEnd = dp(20)
+        (logPage as? LinearLayout)?.addView(process, 1, margins)
         buildSocial()
         buildAccount(card(user))
     }

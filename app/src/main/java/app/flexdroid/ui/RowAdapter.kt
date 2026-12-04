@@ -33,6 +33,8 @@ class Row(
     val titleColor: Int? = null,
     /** Text of a pill button at the end of the row, or null for none. */
     val action: CharSequence? = null,
+    /** Colour of the third line, or null for the accent colour. */
+    val extraColor: Int? = null,
     /** A small line above the title: the app a patch belongs to. */
     val overline: CharSequence? = null,
     /** Draws the row on a lighter band, as Flex does with patches that are on. */
@@ -75,6 +77,7 @@ class RowAdapter(
         val normalTitleColor: Int = title.currentTextColor
         val subtitle: TextView = view.findViewById(R.id.subtitle)
         val extra: TextView = view.findViewById(R.id.extra)
+        val normalExtraColor: Int = extra.currentTextColor
         val toggle: MaterialSwitch = view.findViewById(R.id.toggle)
         val check: TextView = view.findViewById(R.id.check)
         val chevron: TextView = view.findViewById(R.id.chevron)
@@ -101,6 +104,7 @@ class RowAdapter(
         holder.action.setOnClickListener { onAction?.invoke(row) }
         bindText(holder.subtitle, row.subtitle)
         bindText(holder.extra, row.extra)
+        holder.extra.setTextColor(row.extraColor ?: holder.normalExtraColor)
 
         val icon = row.iconPackage?.let { loadIcon(holder.itemView, it) }
         holder.icon.visibility = if (row.iconPackage != null) View.VISIBLE else View.GONE

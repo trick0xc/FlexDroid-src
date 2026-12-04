@@ -314,6 +314,49 @@ class CloudPatchActivity : AppCompatActivity() {
         action.setPadding(0, dp(8), 0, dp(8))
         action.setOnClickListener { if (mine) confirmRemove() else askReport() }
         body.addView(action, spaced(20))
+
+        if (entry.status.isNotEmpty()) {
+            val approved = entry.status == "approved"
+            val decided = text(
+                getString(if (approved) R.string.mod_approved else R.string.mod_rejected, entry.statusBy) +
+                    if (entry.statusNote.isBlank()) "" else "\n" + entry.statusNote,
+                14f, if (approved) getColor(R.color.good) else 0xFFE5484D.toInt()
+            )
+            body.addView(decided, spaced(8))
+        }
+        if (Cloud.isModerator(this)) {
+            val context = applicationContext
+            fun decide(approve: Boolean, note: String) {
+                Bg.run({ Cloud.moderate(context, entry.id, approve, note) }) { done ->
+                    if (isDestroyed) return@run
+                    if (done.isSuccess) {
+                        CloudPanel.stale = true
+                        toast(getString(if (approve) R.string.mod_done_approved else R.string.mod_done_rejected))
+                        finish()
+                    } else toast(CloudText.of(this, done.exceptionOrNull()))
+                }
+            }
+            val approve = text(getString(R.string.mod_approve), 15f, getColor(R.color.good))
+            approve.setPadding(0, dp(8), 0, dp(8))
+            approve.setOnClickListener { decide(true, "") }
+            body.addView(approve, spaced(12))
+            val reject = text(getString(R.string.mod_reject), 15f, 0xFFE5484D.toInt())
+            reject.setPadding(0, dp(8), 0, dp(8))
+            reject.setOnClickListener {
+                val reason = EditText(this)
+                reason.setHint(R.string.mod_reason)
+                val holder = android.widget.FrameLayout(this)
+                holder.setPadding(dp(20), dp(8), dp(20), 0)
+                holder.addView(reason)
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.mod_reject)
+                    .setView(holder)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(android.R.string.ok) { _, _ -> decide(false, reason.text.toString().trim()) }
+                    .show()
+            }
+            body.addView(reject, spaced(4))
+        }
     }
 
     private fun vote(side: Boolean) {
@@ -354,33 +397,64 @@ class CloudPatchActivity : AppCompatActivity() {
         list.addView(state)
         body.addView(list)
 
-        val input = EditText(this)
-        input.setBackgroundResource(R.drawable.bg_field)
-        input.setPadding(dp(14), dp(9), dp(14), dp(9))
-        input.setHint(R.string.comment_hint)
-        input.textSize = 15f
-        input.maxLines = 4
-        footer.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        val send = text(getString(R.string.comment_send), 15f, getColor(R.color.accent))
-        send.setTypeface(send.typeface, Typeface.BOLD)
-        send.setPadding(dp(14), dp(10), dp(10), dp(10))
-        footer.addView(send)
+        // As in Flex, the line at the bottom opens a sheet of its own to write in.
+        val write = text(getString(R.string.comment_hint), 15f, getColor(R.color.hint_text))
+        write.setPadding(dp(4), dp(12), dp(4), dp(12))
+        footer.addView(write, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         val context = applicationContext
         val me = Cloud.uid(this)
-        /** The comment being answered, or null when writing a new one. */
-        var replyTo: Cloud.Comment? = null
         /** The comment whose buttons are open; a tap on a comment shows them, as in Flex. */
         val opened = HashSet<String>()
         var likes: Map<String, Int> = emptyMap()
         var loaded: List<Cloud.Comment> = emptyList()
+        var reload: () -> Unit = {}
+
+        /** The sheet where a comment, or the answer to one, is written and sent. */
         fun answer(comment: Cloud.Comment?) {
-            replyTo = comment
+            if (me == null) {
+                toast(getString(R.string.err_not_signed_in_comment))
+                return
+            }
+            val input = EditText(this)
+            input.setBackgroundResource(R.drawable.bg_field)
+            input.setPadding(dp(14), dp(10), dp(14), dp(10))
+            input.minLines = 5
+            input.gravity = Gravity.TOP
+            input.textSize = 16f
             input.hint = if (comment == null) getString(R.string.comment_hint)
             else getString(R.string.comment_reply_hint, comment.author.ifBlank { "?" })
-            if (comment != null) input.requestFocus()
+            val holder = android.widget.FrameLayout(this)
+            holder.setPadding(dp(20), dp(10), dp(20), 0)
+            holder.addView(input)
+            val sheet = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(if (comment == null) R.string.comment_new else R.string.comment_reply_title)
+                .setView(holder)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.comment_send, null)
+                .show()
+            input.requestFocus()
+            sheet.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            val send = sheet.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+            send.setOnClickListener {
+                val written = input.text.toString().trim()
+                if (written.isEmpty()) return@setOnClickListener
+                send.isEnabled = false
+                sheet.setTitle(R.string.comment_sending)
+                Bg.run({ Cloud.addComment(context, entry.id, written, comment?.id.orEmpty()) }) { result ->
+                    if (isDestroyed) return@run
+                    if (result.isSuccess) {
+                        sheet.dismiss()
+                        reload()
+                    } else {
+                        send.isEnabled = true
+                        sheet.setTitle(if (comment == null) R.string.comment_new else R.string.comment_reply_title)
+                        toast(CloudText.of(this, result.exceptionOrNull()))
+                    }
+                }
+            }
         }
-        var reload: () -> Unit = {}
+        write.setOnClickListener { answer(null) }
 
         fun act(work: () -> Unit) {
             if (me == null) {
@@ -492,27 +566,6 @@ class CloudPatchActivity : AppCompatActivity() {
             }
         }
         reload()
-        send.setOnClickListener {
-            val written = input.text.toString().trim()
-            if (written.isEmpty()) return@setOnClickListener
-            if (me == null) {
-                toast(getString(R.string.err_not_signed_in_comment))
-                return@setOnClickListener
-            }
-            send.isEnabled = false
-            val parent = replyTo?.id.orEmpty()
-            Bg.run({ Cloud.addComment(context, entry.id, written, parent) }) { result ->
-                if (isDestroyed) return@run
-                send.isEnabled = true
-                if (result.isSuccess) {
-                    input.setText("")
-                    answer(null)
-                    reload()
-                } else {
-                    toast(CloudText.of(this, result.exceptionOrNull()))
-                }
-            }
-        }
     }
 
     /** Downloads the patch, brings the local copy up to date, or opens the copy that is current. */

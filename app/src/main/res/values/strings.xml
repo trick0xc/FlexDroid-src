@@ -253,7 +253,7 @@
     <string name="comments_title">Comments · %1$s</string>
     <string name="comments_empty">No comments yet.</string>
     <string name="comment_hint">Write a comment…</string>
-    <string name="comment_send">Send</string>
+    <string name="comment_send">Comment</string>
     <string name="comment_tap_delete">tap to delete</string>
     <string name="err_not_signed_in_comment">Sign in to your account in Settings to comment.</string>
     <string name="cloud_back">‹ Cloud</string>
@@ -333,4 +333,18 @@
     <string name="cloud_order_date">🕒 Newest first</string>
     <string name="cloud_order_downloads">🕒 Most downloaded first</string>
     <string name="dash_social_whatsapp">FlexDroid channel on WhatsApp</string>
+    <string name="comment_new">New comment</string>
+    <string name="comment_reply_title">Comment reply</string>
+    <string name="comment_sending">Submitting comment…</string>
+    <string name="dash_process">Process apps</string>
+    <string name="dash_processing">Processing… %1$d of %2$d</string>
+    <string name="dash_processed">Done: %1$d classes.</string>
+    <string name="mod_approved">Approved by %1$s</string>
+    <string name="mod_rejected">Rejected by %1$s</string>
+    <string name="mod_pending">Pending moderation</string>
+    <string name="mod_approve">Approve patch</string>
+    <string name="mod_reject">Reject patch</string>
+    <string name="mod_reason">Reason</string>
+    <string name="mod_done_approved">Patch approved.</string>
+    <string name="mod_done_rejected">Patch rejected.</string>
 </resources>

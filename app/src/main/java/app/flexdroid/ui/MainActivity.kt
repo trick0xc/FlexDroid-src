@@ -227,7 +227,8 @@ class MainActivity : AppCompatActivity() {
         dash = DashPanel(
             this, findViewById(R.id.dash_segments), findViewById(R.id.dash_body), pageSettings, pageLog, log,
             buildAccount = { card -> buildAccount(card) },
-            checkUpdate = { checkUpdate(silent = false) }
+            checkUpdate = { checkUpdate(silent = false) },
+            processApps = { pickProcess.launch(Intent(this, AppPickerActivity::class.java)) }
         )
         savedInstanceState?.getInt(STATE_DASH, DashPanel.UPDATES)?.let { dash.select(it) }
 
@@ -517,6 +518,34 @@ class MainActivity : AppCompatActivity() {
      * actions. Signed in: who is signed in and a way out.
      */
     private var accountCard: LinearLayout? = null
+
+    /** Dash > Debug > Process apps: reads an app's classes again, as after an update of the app. */
+    private val pickProcess = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val packageName = result.data?.getStringExtra(Extras.PACKAGE)
+        if (result.resultCode != RESULT_OK || packageName == null || packageName == Shared.SYSTEM) {
+            return@registerForActivityResult
+        }
+        val appContext = applicationContext
+        val progress = MaterialAlertDialogBuilder(this)
+            .setTitle(Apps.label(this, packageName))
+            .setMessage(getString(R.string.dash_processing, 0, 0))
+            .setCancelable(false)
+            .show()
+        Bg.run({
+            app.flexdroid.dex.DexRepo.forget(appContext, packageName)
+            app.flexdroid.dex.DexRepo.get(appContext, packageName) { done, total ->
+                runOnUiThread { if (progress.isShowing) progress.setMessage(getString(R.string.dash_processing, done, total)) }
+            }.classNames.size
+        }) { done ->
+            if (isDestroyed) return@run
+            progress.dismiss()
+            Toast.makeText(
+                this,
+                done.getOrNull()?.let { getString(R.string.dash_processed, it) } ?: done.exceptionOrNull().toString(),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     /** A picture chosen for the profile: cut square, made small and sent to the cloud. */
     private val pickPhoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
