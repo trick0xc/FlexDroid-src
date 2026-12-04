@@ -19,9 +19,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io")
     }
 }
 
-rootProject.name = "Wa Enhancer"
+rootProject.name = "FlexDroid"
 include(":app")

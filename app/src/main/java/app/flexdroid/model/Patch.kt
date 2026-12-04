@@ -1,0 +1,141 @@
+package app.flexdroid.model
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** How a return value or an argument is overridden. */
+enum class Mode { KEEP, VALUE, NULL }
+
+/**
+ * An override for one slot (the return value or one argument).
+ * [value] is the text typed by the user; it is parsed with [Types.parse] for the slot's type.
+ */
+data class Override(val mode: Mode = Mode.KEEP, val value: String = "") {
+
+    fun toJson(): JSONObject = JSONObject().put("mode", mode.name).put("value", value)
+
+    companion object {
+        val KEEP = Override()
+
+        fun fromJson(json: JSONObject?): Override {
+            if (json == null) return KEEP
+            val mode = runCatching { Mode.valueOf(json.optString("mode")) }.getOrDefault(Mode.KEEP)
+            return Override(mode, json.optString("value"))
+        }
+    }
+}
+
+/**
+ * A unit is one method (or constructor) of the target app plus what to change in it.
+ * Types are stored as dex descriptors, e.g. `I`, `Ljava/lang/String;`, `[B`.
+ *
+ * For the return slot, [Mode.NULL] means "return null" for object types and
+ * "do not run the method" for `void` methods.
+ */
+data class PatchUnit(
+    val className: String,
+    val methodName: String,
+    val paramTypes: List<String>,
+    val returnType: String,
+    val isStatic: Boolean,
+    val returnOverride: Override = Override.KEEP,
+    val argOverrides: Map<Int, Override> = emptyMap()
+) {
+    val isConstructor: Boolean get() = methodName == "<init>"
+
+    /** Identity of the method this unit points to, ignoring the overrides. */
+    val signature: String
+        get() = className + "->" + methodName + paramTypes.joinToString("", "(", ")") + returnType
+
+    val hasEffect: Boolean
+        get() = returnOverride.mode != Mode.KEEP || argOverrides.values.any { it.mode != Mode.KEEP }
+
+    fun toJson(): JSONObject {
+        val args = JSONObject()
+        argOverrides.forEach { (index, override) ->
+            if (override.mode != Mode.KEEP) args.put(index.toString(), override.toJson())
+        }
+        return JSONObject()
+            .put("class", className)
+            .put("method", methodName)
+            .put("params", JSONArray(paramTypes))
+            .put("return", returnType)
+            .put("static", isStatic)
+            .put("returnOverride", returnOverride.toJson())
+            .put("argOverrides", args)
+    }
+
+    companion object {
+        fun fromJson(json: JSONObject): PatchUnit {
+            val params = json.optJSONArray("params") ?: JSONArray()
+            val args = json.optJSONObject("argOverrides") ?: JSONObject()
+            val argOverrides = HashMap<Int, Override>()
+            for (key in args.keys()) {
+                val index = key.toIntOrNull() ?: continue
+                argOverrides[index] = Override.fromJson(args.optJSONObject(key))
+            }
+            return PatchUnit(
+                className = json.getString("class"),
+                methodName = json.getString("method"),
+                paramTypes = List(params.length()) { params.getString(it) },
+                returnType = json.optString("return", "V"),
+                isStatic = json.optBoolean("static"),
+                returnOverride = Override.fromJson(json.optJSONObject("returnOverride")),
+                argOverrides = argOverrides
+            )
+        }
+    }
+}
+
+/** A patch groups units for one target app and can be switched on and off. */
+data class Patch(
+    val id: String,
+    val name: String,
+    val packageName: String,
+    val enabled: Boolean = true,
+    val units: List<PatchUnit> = emptyList()
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("package", packageName)
+        .put("enabled", enabled)
+        .put("units", JSONArray(units.map { it.toJson() }))
+
+    companion object {
+        fun fromJson(json: JSONObject): Patch {
+            val units = json.optJSONArray("units") ?: JSONArray()
+            val parsed = ArrayList<PatchUnit>()
+            for (i in 0 until units.length()) {
+                runCatching { PatchUnit.fromJson(units.getJSONObject(i)) }.onSuccess { parsed += it }
+            }
+            return Patch(
+                id = json.getString("id"),
+                name = json.optString("name"),
+                packageName = json.getString("package"),
+                enabled = json.optBoolean("enabled", true),
+                units = parsed
+            )
+        }
+
+        fun listToJson(patches: List<Patch>): String =
+            JSONArray(patches.map { it.toJson() }).toString()
+
+        fun listFromJson(text: String?): List<Patch> {
+            if (text.isNullOrBlank()) return emptyList()
+            val array = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
+            val result = ArrayList<Patch>()
+            for (i in 0 until array.length()) {
+                runCatching { fromJson(array.getJSONObject(i)) }.onSuccess { result += it }
+            }
+            return result
+        }
+    }
+}
+
+/** Names shared by the app and by the code that runs inside hooked apps. */
+object Shared {
+    const val PREFS_NAME = "flexdroid_patches"
+    const val KEY_PATCHES = "patches"
+    const val TAG = "FlexDroid"
+}
