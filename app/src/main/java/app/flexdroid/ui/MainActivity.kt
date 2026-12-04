@@ -291,13 +291,11 @@ class MainActivity : AppCompatActivity() {
         } else {
             rowAdapter.submit(visible.map { patch ->
                 Row(
+                    overline = Apps.label(this, patch.packageName),
                     title = patch.name,
-                    subtitle = Apps.label(this, patch.packageName),
-                    extra = getString(R.string.unit_count, patch.units.size),
                     iconPackage = patch.packageName,
                     checked = patch.enabled,
-                    dim = !patch.enabled,
-                    titleColor = Gradients.color(Gradients.indexFor(patch)),
+                    highlight = patch.enabled,
                     payload = patch
                 )
             })

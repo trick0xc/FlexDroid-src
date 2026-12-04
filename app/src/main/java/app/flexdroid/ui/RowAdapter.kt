@@ -33,6 +33,10 @@ class Row(
     val titleColor: Int? = null,
     /** Text of a pill button at the end of the row, or null for none. */
     val action: CharSequence? = null,
+    /** A small line above the title: the app a patch belongs to. */
+    val overline: CharSequence? = null,
+    /** Draws the row on a lighter band, as Flex does with patches that are on. */
+    val highlight: Boolean = false,
     val payload: Any? = null
 )
 
@@ -73,6 +77,7 @@ class RowAdapter(
         val check: TextView = view.findViewById(R.id.check)
         val chevron: TextView = view.findViewById(R.id.chevron)
         val action: TextView = view.findViewById(R.id.action)
+        val overline: TextView = view.findViewById(R.id.overline)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
@@ -89,6 +94,8 @@ class RowAdapter(
         holder.check.visibility = if (row.selected) View.VISIBLE else View.GONE
         holder.chevron.visibility = if (row.chevron) View.VISIBLE else View.GONE
         bindText(holder.action, row.action)
+        bindText(holder.overline, row.overline)
+        holder.itemView.foreground = if (row.highlight) android.graphics.drawable.ColorDrawable(0x16FFFFFF) else null
         holder.action.setOnClickListener { onAction?.invoke(row) }
         bindText(holder.subtitle, row.subtitle)
         bindText(holder.extra, row.extra)

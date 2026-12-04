@@ -321,4 +321,8 @@
     <string name="unit_default_name">Unit for %1$s</string>
     <string name="unit_title">Unit title</string>
     <string name="unit_title_help">Choose a title for this unit.</string>
+    <string name="patch_editor">Patch Editor</string>
+    <string name="add_units_row">Add Units…</string>
+    <string name="value_color">Custom color…</string>
+    <string name="value_date">Pick a date…</string>
 </resources>

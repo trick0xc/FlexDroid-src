@@ -246,12 +246,12 @@ class CloudPanel(
         val local = localCopy(entry)
         val update = local != null && entry.updatedAt > local.sourceStamp
         return Row(
+            overline = if (withApp) Apps.label(activity, entry.packageName) else null,
             title = entry.name,
             subtitle = listOfNotNull(
-                if (withApp) Apps.label(activity, entry.packageName) else null,
                 entry.author.ifBlank { null },
                 if (entry.updatedAt > 0) dates.format(Date(entry.updatedAt)) else null
-            ).joinToString(" · "),
+            ).joinToString("  "),
             extra = if (update) activity.getString(R.string.cloud_update_available)
             else activity.getString(R.string.cloud_downloads, entry.downloads),
             iconPackage = entry.packageName,

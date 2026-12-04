@@ -394,8 +394,34 @@ class UnitEditorActivity : AppCompatActivity() {
             }
         }
         val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
         container.setPadding(dp(20), dp(10), dp(20), 0)
         container.addView(input, matchWidth(0))
+        // Flex offers a colour and a date as kinds of value; here they fill in the number.
+        fun helper(label: Int, onClick: () -> Unit) {
+            val view = TextView(this)
+            view.setText(label)
+            view.textSize = 15f
+            view.setTextColor(getColor(R.color.accent))
+            view.setPadding(0, dp(12), 0, dp(4))
+            view.setOnClickListener { onClick() }
+            container.addView(view, matchWidth(0))
+        }
+        if (type == "I" || type == "Ljava/lang/Integer;") {
+            helper(R.string.value_color) { pickColor(input.text.toString().toIntOrNull()) { input.setText(it.toString()) } }
+        }
+        if (type == "J" || type == "Ljava/lang/Long;") {
+            helper(R.string.value_date) {
+                val now = java.util.Calendar.getInstance()
+                input.text.toString().toLongOrNull()?.let { now.timeInMillis = it }
+                android.app.DatePickerDialog(this, { _, year, month, day ->
+                    val chosen = java.util.Calendar.getInstance()
+                    chosen.clear()
+                    chosen.set(year, month, day)
+                    input.setText(chosen.timeInMillis.toString())
+                }, now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH), now.get(java.util.Calendar.DAY_OF_MONTH)).show()
+            }
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle(slot.label)
             .setView(container)
@@ -410,6 +436,44 @@ class UnitEditorActivity : AppCompatActivity() {
                     showMessage(getString(R.string.invalid_value, Types.readable(type)))
                 }
             }
+            .show()
+    }
+
+    /** Four sliders and a sample; gives the colour as the int Android uses for it. */
+    private fun pickColor(start: Int?, onPicked: (Int) -> Unit) {
+        var color = start ?: 0xFF1E9BF0.toInt()
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(12), dp(20), 0)
+        val sample = View(this)
+        box.addView(sample, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+        fun paint() = sample.setBackgroundColor(color)
+        paint()
+        listOf("A" to 24, "R" to 16, "G" to 8, "B" to 0).forEach { (name, shift) ->
+            val row = LinearLayout(this)
+            row.gravity = android.view.Gravity.CENTER_VERTICAL
+            val label = TextView(this)
+            label.text = name
+            row.addView(label, LinearLayout.LayoutParams(dp(24), LinearLayout.LayoutParams.WRAP_CONTENT))
+            val bar = android.widget.SeekBar(this)
+            bar.max = 255
+            bar.progress = (color ushr shift) and 0xFF
+            bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                    color = (color and (0xFF shl shift).inv()) or (progress shl shift)
+                    paint()
+                }
+                override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) = Unit
+            })
+            row.addView(bar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            box.addView(row, matchWidth(10))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.value_color)
+            .setView(box)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ok) { _, _ -> onPicked(color) }
             .show()
     }
 

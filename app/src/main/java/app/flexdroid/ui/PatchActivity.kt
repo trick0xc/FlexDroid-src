@@ -34,10 +34,12 @@ class PatchActivity : BaseListActivity() {
 
     private val adapter = RowAdapter(
         onClick = { row ->
-            val unit = row.payload as PatchUnit
-            if (unit.signature in missing) offerRepair(unit) else editUnit(unit)
+            when (val unit = row.payload) {
+                is PatchUnit -> if (unit.signature in missing) offerRepair(unit) else editUnit(unit)
+                else -> addUnits()
+            }
         },
-        onToggle = { row, isChecked -> setUnitEnabled(row.payload as PatchUnit, isChecked) }
+        onToggle = { row, isChecked -> (row.payload as? PatchUnit)?.let { setUnitEnabled(it, isChecked) } }
     )
 
     /** Swipe a unit sideways to remove it; hold and drag to change the order. */
@@ -50,6 +52,8 @@ class PatchActivity : BaseListActivity() {
             viewHolder: RecyclerView.ViewHolder,
             target: RecyclerView.ViewHolder
         ): Boolean {
+            // The first row is "Add units…": it stays where it is.
+            if (viewHolder.bindingAdapterPosition == 0 || target.bindingAdapterPosition == 0) return false
             adapter.move(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
             return true
         }
@@ -70,18 +74,21 @@ class PatchActivity : BaseListActivity() {
         patchId = intent.getStringExtra(Extras.PATCH_ID).orEmpty()
         list.adapter = adapter
         gestures.attachToRecyclerView(list)
-        showAction(R.string.add_units) {
-            val patch = PatchStore.get(patchId) ?: return@showAction
-            if (!Apps.isInstalled(this, patch.packageName)) {
-                toast(getString(R.string.app_not_installed))
-                return@showAction
-            }
-            startActivity(
-                Intent(this, ClassBrowserActivity::class.java)
-                    .putExtra(Extras.PATCH_ID, patchId)
-                    .putExtra(Extras.PACKAGE, patch.packageName)
-            )
+        hideAction()
+    }
+
+    /** Opens the app's classes to pick methods, the way "Add Units…" does in Flex. */
+    private fun addUnits() {
+        val patch = PatchStore.get(patchId) ?: return
+        if (!Apps.isInstalled(this, patch.packageName)) {
+            toast(getString(R.string.app_not_installed))
+            return
         }
+        startActivity(
+            Intent(this, ClassBrowserActivity::class.java)
+                .putExtra(Extras.PATCH_ID, patchId)
+                .putExtra(Extras.PACKAGE, patch.packageName)
+        )
     }
 
     override fun onResume() {
@@ -96,7 +103,7 @@ class PatchActivity : BaseListActivity() {
             finish()
             return
         }
-        title = patch.name
+        setTitle(R.string.patch_editor)
         val scope = when (ScopeHelper.isInScope(patch.packageName)) {
             true -> getString(R.string.scope_yes)
             false -> getString(R.string.scope_no)
@@ -104,7 +111,8 @@ class PatchActivity : BaseListActivity() {
         }
         showInfo(patch, scope)
         showSection(getString(R.string.units_section, patch.units.size))
-        adapter.submit(patch.units.map { unit ->
+        val add = Row(title = getString(R.string.add_units_row), chevron = true)
+        adapter.submit(listOf(add) + patch.units.map { unit ->
             Row(
                 title = if (unit.name.isNotBlank()) unit.name else Summary.styled(unit),
                 subtitle = if (unit.name.isNotBlank()) Summary.title(unit) else unit.className,
@@ -116,7 +124,7 @@ class PatchActivity : BaseListActivity() {
                 payload = unit
             )
         })
-        showEmpty(if (patch.units.isEmpty()) getString(R.string.no_units) else null)
+        showEmpty(null)
     }
 
     /**
@@ -381,11 +389,13 @@ class PatchActivity : BaseListActivity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        // Publishing sits in the bar as a cloud, where Flex has it.
+        menu.add(Menu.NONE, MENU_PUBLISH, Menu.NONE, R.string.cloud_publish)
+            .setIcon(R.drawable.ic_tab_cloud).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         menu.add(Menu.NONE, MENU_RENAME, Menu.NONE, R.string.rename)
         menu.add(Menu.NONE, MENU_COLOR, Menu.NONE, R.string.card_color)
         menu.add(Menu.NONE, MENU_SHARE, Menu.NONE, R.string.share_patch)
         menu.add(Menu.NONE, MENU_SAVE_FILE, Menu.NONE, R.string.save_file)
-        menu.add(Menu.NONE, MENU_PUBLISH, Menu.NONE, R.string.cloud_publish)
         menu.add(Menu.NONE, MENU_DUPLICATE, Menu.NONE, R.string.duplicate_patch)
         menu.add(Menu.NONE, MENU_SCOPE, Menu.NONE, R.string.request_scope)
         menu.add(Menu.NONE, MENU_RESTART, Menu.NONE, R.string.restart_app)
