@@ -29,6 +29,10 @@ jobs:
           # The jar bundles libraries the app already has; one copy of each is enough.
           zip -q -d app/libs/*.jar 'com/google/common/*' 'com/google/thirdparty/*' 'org/checkerframework/*' \
             'com/google/errorprone/*' 'com/google/j2objc/*' 'javax/annotation/*' 'META-INF/maven/*' 'java/*'
+          # Its loader, native libraries and signing key go in as real assets: the Android build
+          # drops a .so that arrives as a resource of a jar.
+          unzip -q -o app/libs/*.jar 'assets/*' -d app/src/main
+          zip -q -d app/libs/*.jar 'assets/*'
           ls -la app/libs
 
       - name: Build debug APK
@@ -48,6 +52,7 @@ jobs:
           # The pieces LSPatch puts into an app it repackages have to travel inside the APK.
           unzip -l "$apk" | grep -E 'assets/(lspatch|keystore)'
           unzip -l "$apk" | grep -q 'assets/lspatch/loader.dex'
+          unzip -l "$apk" | grep -q 'assets/lspatch/so/arm64-v8a/liblspatch.so'
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
