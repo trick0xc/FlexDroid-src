@@ -419,7 +419,7 @@ class MainActivity : AppCompatActivity() {
         }
         card.addView(create, matchWidth(4))
 
-        val reset = MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle)
+        val reset = MaterialButton(this, null, android.R.attr.borderlessButtonStyle)
         reset.setText(R.string.account_reset)
         reset.setOnClickListener { attempt(R.string.account_reset_sent) { address, _ -> Cloud.resetPassword(address) } }
         card.addView(reset, matchWidth(0))
