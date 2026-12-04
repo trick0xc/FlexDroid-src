@@ -278,4 +278,7 @@
     <string name="err_vote_needs_download">Only those who downloaded the patch can vote on it.</string>
     <string name="patch_needs_restart">Needs an app restart</string>
     <string name="patch_needs_restart_help">Switch on when the patch only takes effect once the app is opened again (for example, values the app reads once when it starts). Switching the patch on or off then restarts the target app. Uses root.</string>
+    <string name="vote_recent">%1$d%% of the last %2$d votes</string>
+    <string name="comment_points">▲ %1$d point(s)</string>
+    <string name="comment_point_given">You have already given this comment a point.</string>
 </resources>

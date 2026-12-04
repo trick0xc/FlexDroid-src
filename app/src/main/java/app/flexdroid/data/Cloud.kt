@@ -44,6 +44,8 @@ object Cloud {
         /** Votes from people who downloaded it. */
         val works: Long,
         val fails: Long,
+        /** The newest first votes, newest first: '1' for works, '0' for does not. Ten at most. */
+        val recent: String,
         /** When it was first published and last changed, in milliseconds. */
         val createdAt: Long,
         val updatedAt: Long
@@ -232,6 +234,7 @@ object Cloud {
                 hasCode = fields.optJSONObject("hasCode")?.optBoolean("booleanValue") == true,
                 works = number(fields, "works"),
                 fails = number(fields, "fails"),
+                recent = text(fields, "recent"),
                 createdAt = time(fields, "createdAt"),
                 // Entries published before the field existed only have the first date.
                 updatedAt = time(fields, "updatedAt").takeIf { it > 0 } ?: time(fields, "createdAt")
@@ -292,7 +295,7 @@ object Cloud {
         val id = UUID.randomUUID().toString()
         fields.put("ownerUid", string(owner))
             .put("downloads", integer(0)).put("reports", integer(0))
-            .put("works", integer(0)).put("fails", integer(0))
+            .put("works", integer(0)).put("fails", integer(0)).put("recent", string(""))
         val write = JSONObject()
             .put("update", JSONObject().put("name", "$DOCUMENTS/$COLLECTION/$id").put("fields", fields))
             .put("currentDocument", JSONObject().put("exists", false))
@@ -408,16 +411,29 @@ object Cloud {
         val side = if (works) "works" else "fails"
         val other = if (works) "fails" else "works"
         // A changed vote leaves the side it was on; both counters go in a single write.
-        val counters = JSONObject().put(
-            "transform",
-            JSONObject().put("document", "$DOCUMENTS/$COLLECTION/$id").put(
-                "fieldTransforms",
-                JSONArray().apply {
-                    put(JSONObject().put("fieldPath", side).put("increment", integer(1)))
-                    if (before != null) put(JSONObject().put("fieldPath", other).put("increment", integer(-1)))
-                }
+        val changes = JSONArray().apply {
+            put(JSONObject().put("fieldPath", side).put("increment", integer(1)))
+            if (before != null) put(JSONObject().put("fieldPath", other).put("increment", integer(-1)))
+        }
+        val counters = if (before != null) {
+            JSONObject().put(
+                "transform",
+                JSONObject().put("document", "$DOCUMENTS/$COLLECTION/$id").put("fieldTransforms", changes)
             )
-        )
+        } else {
+            // A first vote also goes to the front of the newest votes, which the rules check
+            // against the list as it is on the server.
+            val now = JSONObject(http("GET", "$FIRESTORE/$COLLECTION/$id", null, JSON, null))
+            val recent = ((if (works) "1" else "0") + text(now.optJSONObject("fields") ?: JSONObject(), "recent")).take(10)
+            JSONObject()
+                .put(
+                    "update",
+                    JSONObject().put("name", "$DOCUMENTS/$COLLECTION/$id")
+                        .put("fields", JSONObject().put("recent", string(recent)))
+                )
+                .put("updateMask", JSONObject().put("fieldPaths", JSONArray().put("recent")))
+                .put("updateTransforms", changes)
+        }
         commit(listOf(vote, counters), token)
         return before
     }
@@ -441,7 +457,15 @@ object Cloud {
         commit(listOf(report, increment(id, "reports", 1)), token)
     }
 
-    class Comment(val id: String, val uid: String, val author: String, val text: String, val createdAt: Long)
+    class Comment(
+        val id: String,
+        val uid: String,
+        val author: String,
+        val text: String,
+        val createdAt: Long,
+        /** How many accounts found the comment useful. */
+        val points: Long
+    )
 
     /** The newest comments on a patch. Needs no account. */
     fun comments(id: String): List<Comment> {
@@ -461,10 +485,36 @@ object Cloud {
                 uid = text(fields, "uid"),
                 author = text(fields, "author"),
                 text = text(fields, "text"),
-                createdAt = time(fields, "createdAt")
+                createdAt = time(fields, "createdAt"),
+                points = number(fields, "points")
             )
         }
         return result
+    }
+
+    /** Gives a comment one point. An account gives each comment a point once; a second try does nothing. */
+    fun likeComment(context: Context, id: String, commentId: String): Boolean {
+        val (token, uid) = verifiedSession(context)
+        val comment = "$COLLECTION/${checked(id)}/comments/${checked(commentId)}"
+        val given = runCatching { http("GET", "$FIRESTORE/$comment/likes/$uid", null, JSON, token) }
+        if (given.isSuccess) return false
+        if (given.exceptionOrNull()?.message != "NOT_FOUND") throw given.exceptionOrNull()!!
+        val like = JSONObject()
+            .put("update", JSONObject().put("name", "$DOCUMENTS/$comment/likes/$uid").put("fields", JSONObject()))
+            .put("currentDocument", JSONObject().put("exists", false))
+            .put(
+                "updateTransforms",
+                JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
+            )
+        val point = JSONObject().put(
+            "transform",
+            JSONObject().put("document", "$DOCUMENTS/$comment").put(
+                "fieldTransforms",
+                JSONArray().put(JSONObject().put("fieldPath", "points").put("increment", integer(1)))
+            )
+        )
+        commit(listOf(like, point), token)
+        return true
     }
 
     /** Adds a comment under the account's author name. */
@@ -474,6 +524,7 @@ object Cloud {
         if (author.isEmpty()) throw CloudException(NO_NAME)
         val fields = JSONObject()
             .put("uid", string(uid)).put("author", string(author)).put("text", string(comment.take(500)))
+            .put("points", integer(0))
         val path = "$DOCUMENTS/$COLLECTION/${checked(id)}/comments/${UUID.randomUUID()}"
         val write = JSONObject()
             .put("update", JSONObject().put("name", path).put("fields", fields))

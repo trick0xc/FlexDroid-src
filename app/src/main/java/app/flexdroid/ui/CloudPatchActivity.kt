@@ -38,6 +38,7 @@ class CloudPatchActivity : AppCompatActivity() {
     /** Votes as shown; they follow the account's own vote without loading the list again. */
     private var works = 0L
     private var fails = 0L
+    private var recent = ""
     private var myVote: Boolean? = null
 
     private val dates: DateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM)
@@ -52,6 +53,7 @@ class CloudPatchActivity : AppCompatActivity() {
         entry = pending
         works = entry.works
         fails = entry.fails
+        recent = entry.recent
         tab = savedInstanceState?.getInt(STATE_TAB) ?: 0
 
         val root = LinearLayout(this)
@@ -220,6 +222,16 @@ class CloudPatchActivity : AppCompatActivity() {
         bar.max = 100
         bar.progress = percent
         body.addView(bar, spaced(4))
+        if (recent.isNotEmpty()) {
+            val recentPercent = recent.count { it == '1' } * 100 / recent.length
+            val recentSummary = text(getString(R.string.vote_recent, recentPercent, recent.length), 14f)
+            recentSummary.gravity = Gravity.CENTER
+            body.addView(recentSummary, spaced(12))
+            val recentBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+            recentBar.max = 100
+            recentBar.progress = recentPercent
+            body.addView(recentBar, spaced(4))
+        }
 
         fun row(label: Int, value: String) {
             val line = LinearLayout(this)
@@ -268,6 +280,8 @@ class CloudPatchActivity : AppCompatActivity() {
             if (before != side) {
                 if (side) works++ else fails++
                 if (before != null) { if (side) fails-- else works-- }
+                // Only a first vote enters the newest votes.
+                else recent = ((if (side) "1" else "0") + recent).take(10)
             }
             myVote = side
             CloudPanel.stale = true
@@ -325,7 +339,27 @@ class CloudPatchActivity : AppCompatActivity() {
                             }
                         }
                     }
-                    list.addView(head)
+                    val points = text(getString(R.string.comment_points, comment.points), 12f, getColor(R.color.accent))
+                    points.setPadding(dp(12), dp(4), 0, dp(4))
+                    points.setOnClickListener {
+                        if (me == null) {
+                            toast(getString(R.string.err_not_signed_in_comment))
+                            return@setOnClickListener
+                        }
+                        Bg.run({ Cloud.likeComment(context, entry.id, comment.id) }) { done ->
+                            if (isDestroyed) return@run
+                            when {
+                                done.isFailure -> toast(CloudText.of(this, done.exceptionOrNull()))
+                                done.getOrNull() == true -> load()
+                                else -> toast(getString(R.string.comment_point_given))
+                            }
+                        }
+                    }
+                    val top = LinearLayout(this)
+                    top.gravity = Gravity.CENTER_VERTICAL
+                    top.addView(head, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    top.addView(points)
+                    list.addView(top)
                     val words = text(comment.text, 15f)
                     words.setPadding(0, 0, 0, dp(14))
                     list.addView(words)

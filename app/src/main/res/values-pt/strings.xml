@@ -278,4 +278,7 @@
     <string name="err_vote_needs_download">Só quem baixou o patch pode votar nele.</string>
     <string name="patch_needs_restart">Precisa reiniciar o app</string>
     <string name="patch_needs_restart_help">Ligue quando o patch só fizer efeito com o app aberto de novo (por exemplo, valores que o app lê uma vez ao abrir). Ao ligar ou desligar o patch, o app alvo é reiniciado. Usa root.</string>
+    <string name="vote_recent">%1$d%% dos últimos %2$d votos</string>
+    <string name="comment_points">▲ %1$d ponto(s)</string>
+    <string name="comment_point_given">Você já deu um ponto a este comentário.</string>
 </resources>

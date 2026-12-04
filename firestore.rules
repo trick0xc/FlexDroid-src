@@ -134,7 +134,7 @@ service cloud.firestore {
       function valid(data) {
         return data.keys().hasOnly(['name', 'description', 'author', 'packageName', 'appVersion',
                  'units', 'hasCode', 'ownerUid', 'createdAt', 'updatedAt', 'downloads', 'reports',
-                 'works', 'fails'])
+                 'works', 'fails', 'recent'])
           && data.name is string && data.name.size() > 0 && data.name.size() <= 60
           && data.description is string && data.description.size() <= 500
           && data.author is string && data.author.size() <= 40
@@ -177,6 +177,7 @@ service cloud.firestore {
         && request.resource.data.reports == 0
         && request.resource.data.works == 0
         && request.resource.data.fails == 0
+        && request.resource.data.recent == ''
         && existsAfter(/databases/$(database)/documents/contents/$(id));
 
       // The owner can replace the description; owner, date and counters stay as they are.
@@ -184,7 +185,7 @@ service cloud.firestore {
         && resource.data.ownerUid == request.auth.uid
         && valid(request.resource.data)
         && signedBy(request.resource.data)
-        && !changed().hasAny(['ownerUid', 'createdAt', 'downloads', 'reports', 'works', 'fails']);
+        && !changed().hasAny(['ownerUid', 'createdAt', 'downloads', 'reports', 'works', 'fails', 'recent']);
 
       // A first download by an account adds exactly one to the counter, in the same write
       // that makes its grant.
@@ -201,20 +202,33 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/reports/$(id + '_' + request.auth.uid))
         && existsAfter(/databases/$(database)/documents/reports/$(id + '_' + request.auth.uid));
 
-      // A vote from an account that downloaded the patch: a first vote adds one to its
-      // side; a changed vote moves one from the other side.
+      // The newest votes first, one letter each ('1' works, '0' does not), ten at most.
+      function recentAfter(letter) {
+        return resource.data.get('recent', '').size() < 10
+          ? letter + resource.data.get('recent', '')
+          : letter + resource.data.get('recent', '')[0:9];
+      }
+
+      // A vote from an account that downloaded the patch. A first vote adds one to its
+      // side and goes to the front of the newest votes. A changed vote moves one from the
+      // other side and leaves the newest votes alone, so that one account changing its
+      // mind over and over cannot fill them.
       allow update: if verified()
-        && changed().hasOnly(['works', 'fails'])
+        && changed().hasOnly(['works', 'fails', 'recent'])
         && exists(grant())
         && existsAfter(vote())
         && (
           (!exists(vote()) && getAfter(vote()).data.works == true
+            && request.resource.data.recent == recentAfter('1')
             && now('works') == was('works') + 1 && now('fails') == was('fails'))
           || (!exists(vote()) && getAfter(vote()).data.works == false
+            && request.resource.data.recent == recentAfter('0')
             && now('fails') == was('fails') + 1 && now('works') == was('works'))
           || (exists(vote()) && get(vote()).data.works == false && getAfter(vote()).data.works == true
+            && !changed().hasAny(['recent'])
             && now('works') == was('works') + 1 && now('fails') == was('fails') - 1)
           || (exists(vote()) && get(vote()).data.works == true && getAfter(vote()).data.works == false
+            && !changed().hasAny(['recent'])
             && now('fails') == was('fails') + 1 && now('works') == was('works') - 1)
         );
 
@@ -226,7 +240,8 @@ service cloud.firestore {
       match /comments/{cid} {
         allow read: if true;
         allow create: if verified()
-          && request.resource.data.keys().hasOnly(['uid', 'author', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'author', 'text', 'createdAt', 'points'])
+          && request.resource.data.points == 0
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.author
                == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
@@ -237,6 +252,23 @@ service cloud.firestore {
         allow delete: if request.auth != null
           && (resource.data.uid == request.auth.uid
               || get(/databases/$(database)/documents/patches/$(id)).data.ownerUid == request.auth.uid);
+
+        // A point for a comment: one per account, given together with likes/{account}.
+        allow update: if verified()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['points'])
+          && request.resource.data.points == resource.data.get('points', 0) + 1
+          && !exists(/databases/$(database)/documents/patches/$(id)/comments/$(cid)/likes/$(request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/patches/$(id)/comments/$(cid)/likes/$(request.auth.uid));
+
+        match /likes/{uid} {
+          allow get: if request.auth != null && uid == request.auth.uid;
+          allow create: if verified()
+            && uid == request.auth.uid
+            && request.resource.data.keys().hasOnly(['createdAt'])
+            && request.resource.data.createdAt == request.time
+            && getAfter(/databases/$(database)/documents/patches/$(id)/comments/$(cid)).data.points
+                 == get(/databases/$(database)/documents/patches/$(id)/comments/$(cid)).data.get('points', 0) + 1;
+        }
       }
     }
   }
