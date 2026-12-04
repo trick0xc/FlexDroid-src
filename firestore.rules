@@ -5,28 +5,38 @@ service cloud.firestore {
       // Anyone can browse the library.
       allow read: if true;
 
-      // A signed-in device publishes under its own id, with checked sizes.
+      // What every patch must look like.
+      function valid(data) {
+        return data.keys().hasOnly(['name', 'description', 'author', 'packageName',
+                 'appVersion', 'json', 'ownerUid', 'createdAt', 'downloads'])
+          && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+          && data.description is string && data.description.size() <= 500
+          && data.author is string && data.author.size() <= 40
+          && data.packageName is string && data.packageName.size() > 0 && data.packageName.size() <= 200
+          && data.appVersion is string && data.appVersion.size() <= 60
+          && data.json is string && data.json.size() <= 100000;
+      }
+
+      // Someone with an account publishes under their own id.
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['name', 'description', 'author', 'packageName',
-             'appVersion', 'json', 'ownerUid', 'createdAt', 'downloads'])
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && valid(request.resource.data)
         && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
-        && request.resource.data.description is string && request.resource.data.description.size() <= 500
-        && request.resource.data.author is string && request.resource.data.author.size() <= 40
-        && request.resource.data.packageName is string
-        && request.resource.data.packageName.size() > 0 && request.resource.data.packageName.size() <= 200
-        && request.resource.data.appVersion is string && request.resource.data.appVersion.size() <= 60
-        && request.resource.data.json is string && request.resource.data.json.size() <= 100000
         && request.resource.data.createdAt == request.time
         && request.resource.data.downloads == 0;
 
-      // The only change allowed afterwards: the download counter goes up by one.
+      // The owner can replace the contents; owner, date and counter stay as they are.
       allow update: if request.auth != null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
+        && resource.data.ownerUid == request.auth.uid
+        && valid(request.resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+             .hasAny(['ownerUid', 'createdAt', 'downloads']);
+
+      // Anyone who downloads adds exactly one to the counter and changes nothing else.
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
         && request.resource.data.downloads == resource.data.downloads + 1;
 
-      // Only the device that published a patch can remove it.
+      // Only the account that published a patch can remove it.
       allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
     }
   }

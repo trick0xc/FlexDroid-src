@@ -45,7 +45,10 @@ A aba Nuvem lista patches publicados por outras pessoas; "Publicar na nuvem",
 no menu do patch, envia o seu. Um patch baixado chega desligado e, se tiver
 código, o código é mostrado antes de baixar.
 
-A nuvem usa um projeto Firebase (Firestore e login anônimo). As regras de
+Baixar não precisa de conta. Para publicar, atualizar ou apagar os seus
+patches, crie uma conta com e-mail e senha em Ajustes.
+
+A nuvem usa um projeto Firebase (Firestore e login por e-mail e senha). As regras de
 segurança estão em `firestore.rules`.
 
 ## Métodos herdados e monitor

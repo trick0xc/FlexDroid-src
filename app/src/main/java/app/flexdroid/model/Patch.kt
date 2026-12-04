@@ -124,7 +124,9 @@ data class Patch(
     /** Index of the card colour chosen by the user, or -1 to pick one from the id. */
     val color: Int = -1,
     val description: String = "",
-    val author: String = ""
+    val author: String = "",
+    /** Id of this patch in the shared library once its owner published it; empty otherwise. */
+    val cloudId: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -134,6 +136,7 @@ data class Patch(
         .put("color", color)
         .put("description", description)
         .put("author", author)
+        .put("cloudId", cloudId)
         .put("units", JSONArray(units.map { it.toJson() }))
 
     companion object {
@@ -151,13 +154,14 @@ data class Patch(
                 units = parsed,
                 color = json.optInt("color", -1),
                 description = json.optString("description"),
-                author = json.optString("author")
+                author = json.optString("author"),
+                cloudId = json.optString("cloudId")
             )
         }
 
         /** A copy of a patch received as text, with a new id so it never replaces another one. */
         fun importFromJson(text: String, newId: String): Patch? = runCatching {
-            fromJson(JSONObject(text.trim())).copy(id = newId)
+            fromJson(JSONObject(text.trim())).copy(id = newId, cloudId = "")
         }.getOrNull()
 
         fun listToJson(patches: List<Patch>): String =

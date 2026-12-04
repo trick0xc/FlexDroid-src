@@ -212,9 +212,18 @@ class PatchActivity : BaseListActivity() {
             toast(getString(R.string.cloud_nothing))
             return
         }
+        if (Cloud.uid(this) == null) {
+            toast(getString(R.string.err_not_signed_in))
+            return
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.cloud_publish)
-            .setMessage(getString(R.string.cloud_publish_message, patch.name))
+            .setMessage(
+                getString(
+                    if (patch.cloudId.isEmpty()) R.string.cloud_publish_message else R.string.cloud_update_message,
+                    patch.name
+                )
+            )
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.cloud_publish_ok) { _, _ -> publish(patch) }
             .show()
@@ -227,10 +236,14 @@ class PatchActivity : BaseListActivity() {
         }.getOrNull().orEmpty()
         toast(getString(R.string.cloud_publishing))
         Bg.run({ Cloud.publish(appContext, patch, version) }) { result ->
+            result.onSuccess { cloudId ->
+                // Remembered so that publishing again updates the same entry.
+                PatchStore.get(patch.id)?.let { PatchStore.put(it.copy(cloudId = cloudId)) }
+            }
             if (isDestroyed) return@run
             toast(
                 if (result.isSuccess) getString(R.string.cloud_published)
-                else getString(R.string.cloud_failed, result.exceptionOrNull()?.message ?: "?")
+                else CloudText.of(this, result.exceptionOrNull())
             )
         }
     }

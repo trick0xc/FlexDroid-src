@@ -4,6 +4,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
 import android.widget.EditText
@@ -23,6 +24,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.highcapable.yukihookapi.YukiHook
 import app.flexdroid.BuildConfig
 import app.flexdroid.R
+import app.flexdroid.data.Cloud
 import app.flexdroid.data.PatchStore
 import app.flexdroid.data.Prefs
 import app.flexdroid.data.ScopeHelper
@@ -277,6 +279,8 @@ class MainActivity : AppCompatActivity() {
             parent.addView(view, matchWidth(6))
         }
 
+        buildAccount(card())
+
         val restart = card()
         val restartSwitch = MaterialSwitch(this).apply {
             setText(R.string.setting_auto_restart)
@@ -333,6 +337,92 @@ class MainActivity : AppCompatActivity() {
         }
         tools.addView(forget, matchWidth(8))
         note(tools, R.string.setting_forget_help)
+    }
+
+    /**
+     * The account used to publish patches. Signed out: e-mail, password and the three
+     * actions. Signed in: who is signed in and a way out.
+     */
+    private fun buildAccount(card: LinearLayout) {
+        card.removeAllViews()
+        fun label(text: CharSequence, size: Float, color: Int? = null): TextView {
+            val view = TextView(this)
+            view.text = text
+            view.textSize = size
+            if (color != null) view.setTextColor(color)
+            return view
+        }
+
+        val email = Cloud.email(this)
+        if (email != null) {
+            card.addView(label(getString(R.string.account_title), 16f), matchWidth(0))
+            card.addView(label(email, 14f, getColor(R.color.accent)), matchWidth(4))
+            card.addView(label(getString(R.string.account_in_help), 13f, getColor(R.color.hint_text)), matchWidth(6))
+            val out = MaterialButton(this)
+            out.setText(R.string.account_sign_out)
+            out.setOnClickListener {
+                Cloud.signOut(this)
+                buildAccount(card)
+            }
+            card.addView(out, matchWidth(8))
+            return
+        }
+
+        fun input(hintRes: Int, type: Int) = EditText(this).apply {
+            setBackgroundResource(R.drawable.bg_field)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setSingleLine()
+            setHint(hintRes)
+            inputType = type
+        }
+        val emailInput = input(
+            R.string.account_email,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        )
+        val passwordInput = input(
+            R.string.account_password,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        )
+        val status = label("", 13f, getColor(R.color.hint_text))
+        status.setText(R.string.account_out_help)
+
+        /** Runs one account call and reports how it went under the fields. */
+        fun attempt(doneText: Int?, work: (String, String) -> Unit) {
+            val address = emailInput.text.toString().trim()
+            val password = passwordInput.text.toString()
+            status.setText(R.string.cloud_loading)
+            Bg.run({ work(address, password) }) { result ->
+                if (isDestroyed) return@run
+                when {
+                    result.isFailure -> status.text = CloudText.of(this, result.exceptionOrNull())
+                    doneText != null -> status.setText(doneText)
+                    else -> buildAccount(card)
+                }
+            }
+        }
+
+        val appContext = applicationContext
+        card.addView(label(getString(R.string.account_title), 16f), matchWidth(0))
+        card.addView(emailInput, matchWidth(8))
+        card.addView(passwordInput, matchWidth(8))
+        card.addView(status, matchWidth(6))
+
+        val signIn = MaterialButton(this)
+        signIn.setText(R.string.account_sign_in)
+        signIn.setOnClickListener { attempt(null) { address, password -> Cloud.signIn(appContext, address, password) } }
+        card.addView(signIn, matchWidth(8))
+
+        val create = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+        create.setText(R.string.account_create)
+        create.setOnClickListener {
+            attempt(null) { address, password -> Cloud.createAccount(appContext, address, password) }
+        }
+        card.addView(create, matchWidth(4))
+
+        val reset = MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle)
+        reset.setText(R.string.account_reset)
+        reset.setOnClickListener { attempt(R.string.account_reset_sent) { address, _ -> Cloud.resetPassword(address) } }
+        card.addView(reset, matchWidth(0))
     }
 
     /** Asks for the text produced by "Compartilhar patch" and adds it as a new patch. */

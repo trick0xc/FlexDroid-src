@@ -65,7 +65,7 @@ class CloudPanel(
                 entries = it
                 render()
             }.onFailure {
-                status.text = activity.getString(R.string.cloud_failed, it.message ?: it.javaClass.simpleName)
+                status.text = CloudText.of(activity, it)
             }
         }
     }
@@ -132,8 +132,7 @@ class CloudPanel(
     private fun download(entry: Cloud.Entry, patch: Patch) {
         val saved = patch.copy(enabled = false)
         PatchStore.put(saved)
-        val context = activity.applicationContext
-        Bg.run({ Cloud.countDownload(context, entry.id) }) { }
+        Bg.run({ Cloud.countDownload(entry.id) }) { }
         toast(R.string.cloud_downloaded)
         activity.startActivity(Intent(activity, PatchActivity::class.java).putExtra(Extras.PATCH_ID, saved.id))
     }
@@ -146,7 +145,7 @@ class CloudPanel(
                 entries = entries.filter { it.id != entry.id }
                 render()
             }.onFailure {
-                status.text = activity.getString(R.string.cloud_failed, it.message ?: it.javaClass.simpleName)
+                status.text = CloudText.of(activity, it)
             }
         }
     }

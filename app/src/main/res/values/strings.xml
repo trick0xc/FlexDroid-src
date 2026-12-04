@@ -171,5 +171,25 @@
     <string name="cloud_publishing">Publicando…</string>
     <string name="cloud_published">Patch publicado.</string>
     <string name="cloud_nothing">Adicione ao menos uma unit antes de publicar.</string>
+    <string name="cloud_update_message">O patch “%1$s” já está na nuvem. Publicar de novo substitui a versão de lá por esta. Atualizar?</string>
+    <string name="account_title">Conta da nuvem</string>
+    <string name="account_email">E-mail</string>
+    <string name="account_password">Senha (6 ou mais caracteres)</string>
+    <string name="account_out_help">Baixar patches não precisa de conta. A conta serve para publicar, atualizar e apagar os seus.</string>
+    <string name="account_in_help">Você pode publicar patches pelo menu de cada patch.</string>
+    <string name="account_sign_in">Entrar</string>
+    <string name="account_create">Criar conta</string>
+    <string name="account_reset">Esqueci a senha</string>
+    <string name="account_reset_sent">Enviamos um e-mail com o link para trocar a senha.</string>
+    <string name="account_sign_out">Sair</string>
+    <string name="err_not_signed_in">Entre na sua conta em Ajustes para publicar.</string>
+    <string name="err_email_exists">Já existe uma conta com esse e-mail. Use “Entrar”.</string>
+    <string name="err_bad_login">E-mail ou senha incorretos.</string>
+    <string name="err_weak_password">A senha precisa ter 6 ou mais caracteres.</string>
+    <string name="err_bad_email">Digite um e-mail válido.</string>
+    <string name="err_too_many">Muitas tentativas. Aguarde um pouco e tente de novo.</string>
+    <string name="err_not_configured">A nuvem ainda não foi ativada no servidor.</string>
+    <string name="err_denied">O servidor recusou a operação.</string>
+    <string name="err_too_large">O patch é grande demais para a nuvem.</string>
     <string name="unit_saved">Unit salva. Reinicie o app alvo para aplicar.</string>
 </resources>
