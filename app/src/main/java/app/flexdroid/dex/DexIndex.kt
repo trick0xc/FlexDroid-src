@@ -19,6 +19,9 @@ data class MethodInfo(
     val accessFlags: Int
 ) {
     val isStatic: Boolean get() = AccessFlags.STATIC.isSet(accessFlags)
+
+    /** Declared in Java but implemented in a native library (JNI). It can be hooked like any other. */
+    val isNative: Boolean get() = AccessFlags.NATIVE.isSet(accessFlags)
 }
 
 /** What is stored for one class. [superclass] is in Java form, null when unknown. */

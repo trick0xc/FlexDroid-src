@@ -76,15 +76,22 @@ if ("receipt".equals(arg0.tag)) return;
 - O app alvo precisa estar no escopo do módulo no LSPosed. O FlexDroid pede o
   escopo ao criar o patch; se o pedido não aparecer, marque o app manualmente.
 
-## Limitações
+## Limitações e como o app lida com elas
 
-- As alterações valem quando o app alvo inicia: depois de mudar um patch,
-  reinicie o app (menu do patch → “Reiniciar o app alvo”, ou forçar parada).
-- Só métodos de código Java/Kotlin (dex). Código nativo fica de fora.
-- Apps ofuscados mostram nomes como `a.b.c`, e esses nomes podem mudar a cada
-  atualização do app, o que quebra o patch.
-- Classes carregadas depois da inicialização (plugins, dex baixado) não são
-  encontradas.
+- **Aplicação na inicialização:** os hooks são instalados quando o app alvo
+  inicia. Ao ligar ou desligar um patch na tela inicial, o FlexDroid reinicia o
+  app alvo sozinho (precisa de root; se o app estiver fechado, nada é feito).
+  Depois de editar units, use "Reiniciar o app alvo" no menu do patch.
+- **Código nativo:** métodos `native` declarados em Java (JNI) aparecem na
+  lista marcados como "nativo (JNI)" e podem ser alterados como os outros.
+  Funções internas das bibliotecas `.so`, sem declaração em Java, ficam de fora.
+- **Apps ofuscados:** nomes como `a.b.c` mudam a cada atualização do app. A
+  tela do patch confere as units com a versão instalada e marca as que não
+  existem mais; essas precisam ser escolhidas de novo.
+- **Classes carregadas depois:** units de classes que ainda não existem na
+  inicialização (módulos, plugins) ficam em espera e são aplicadas quando o app
+  carrega a classe. Código baixado da internet não aparece no navegador de
+  classes, porque não está no APK.
 
 ## Compilar
 

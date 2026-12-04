@@ -15,6 +15,14 @@ object PatchApplier {
     /** A value decided ahead of time, so the hook callback does no parsing. */
     private class Planned(val index: Int, val value: Any?)
 
+    /** A unit whose class was not there yet; tried again with each class loader the app creates. */
+    private class Pending(val patchName: String, val unit: PatchUnit)
+
+    private val pending = ArrayList<Pending>()
+
+    /** Stops a retry from starting another one when hooking itself creates a class loader. */
+    private val retrying = ThreadLocal<Boolean>()
+
     fun apply(param: PackageParam) {
         val packageName = param.packageName
         val json = runCatching { param.preferences(Shared.PREFS_NAME).getString(Shared.KEY_PATCHES, "") }
@@ -36,11 +44,62 @@ object PatchApplier {
                 runCatching { install(param, classLoader, unit, engine) }
                     .onSuccess { installed++ }
                     .onFailure {
-                        Log.e(Shared.TAG, "Patch \"${patch.name}\": could not hook ${unit.signature}", it)
+                        if (it is ClassNotFoundException) {
+                            // Probably a plugin or a module the app loads later.
+                            synchronized(pending) { pending += Pending(patch.name, unit) }
+                        } else {
+                            Log.e(Shared.TAG, "Patch \"${patch.name}\": could not hook ${unit.signature}", it)
+                        }
                     }
             }
         }
-        Log.i(Shared.TAG, "$packageName (${param.processName}): $installed unit(s) active")
+        val waiting = synchronized(pending) { pending.size }
+        Log.i(
+            Shared.TAG,
+            "$packageName (${param.processName}): $installed unit(s) active" +
+                if (waiting > 0) ", $waiting waiting for their class to be loaded" else ""
+        )
+        if (waiting > 0) watchClassLoaders(param)
+    }
+
+    /** Tries the pending units again whenever the app creates a class loader for extra code. */
+    private fun watchClassLoaders(param: PackageParam) {
+        runCatching {
+            with(param) {
+                for (constructor in dalvik.system.BaseDexClassLoader::class.java.declaredConstructors) {
+                    constructor.hook {
+                        after {
+                            val loader = instanceOrNull as? ClassLoader ?: return@after
+                            retryPending(param, loader)
+                        }
+                    }
+                }
+            }
+        }.onFailure { Log.e(Shared.TAG, "Could not watch for classes loaded later", it) }
+    }
+
+    private fun retryPending(param: PackageParam, loader: ClassLoader) {
+        if (retrying.get() == true) return
+        retrying.set(true)
+        try {
+            val candidates = synchronized(pending) { ArrayList(pending) }
+            if (candidates.isEmpty()) return
+            val engine = lazy { ScriptEngine(loader) }
+            for (candidate in candidates) {
+                val unit = candidate.unit
+                // Only this loader's own answer matters; a missing class is the normal case.
+                if (runCatching { Class.forName(unit.className, false, loader) }.isFailure) continue
+                // Another thread may have taken it in the meantime.
+                if (!synchronized(pending) { pending.remove(candidate) }) continue
+                runCatching { install(param, loader, unit, engine) }
+                    .onSuccess { Log.i(Shared.TAG, "Late class found, unit active: ${unit.signature}") }
+                    .onFailure {
+                        Log.e(Shared.TAG, "Patch \"${candidate.patchName}\": could not hook ${unit.signature}", it)
+                    }
+            }
+        } finally {
+            retrying.set(false)
+        }
     }
 
     private fun install(

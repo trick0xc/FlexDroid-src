@@ -36,6 +36,8 @@ class MainActivity : AppCompatActivity() {
         onLongClick = { patch -> confirmDelete(patch) },
         onToggle = { patch, checked ->
             PatchStore.put(patch.copy(enabled = checked))
+            // The target reads the patches when it starts, so restart it if it is open.
+            Restarter.restart(this, patch.packageName, onlyIfRunning = true)
             // Posted so the list is not rebuilt while the switch is still animating.
             header.post { refresh() }
         }

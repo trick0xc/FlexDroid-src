@@ -117,5 +117,8 @@
     <string name="import_patch">Importar patch</string>
     <string name="import_hint">Cole aqui o texto do patch compartilhado</string>
     <string name="import_failed">Esse texto não é um patch válido.</string>
+    <string name="restart_not_needed">O app alvo está fechado: o patch vale quando ele abrir.</string>
+    <string name="native_method">nativo (JNI)</string>
+    <string name="unit_missing">⚠ não existe nesta versão do app</string>
     <string name="unit_saved">Unit salva. Reinicie o app alvo para aplicar.</string>
 </resources>

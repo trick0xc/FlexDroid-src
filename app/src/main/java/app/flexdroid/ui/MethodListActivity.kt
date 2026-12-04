@@ -105,7 +105,10 @@ class MethodListActivity : BaseListActivity() {
             val signature = toUnit(method).signature
             Row(
                 title = Summary.signature(method.isStatic, method.returnType, method.name, method.paramTypes),
-                extra = if (signature in existing) getString(R.string.already_added) else null,
+                extra = listOfNotNull(
+                    if (method.isNative) getString(R.string.native_method) else null,
+                    if (signature in existing) getString(R.string.already_added) else null
+                ).joinToString(" · ").ifEmpty { null },
                 selected = signature in selected,
                 code = true,
                 payload = method

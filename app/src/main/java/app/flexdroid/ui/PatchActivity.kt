@@ -10,7 +10,7 @@ import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import app.flexdroid.R
 import app.flexdroid.data.PatchStore
-import app.flexdroid.data.Root
+import app.flexdroid.dex.DexRepo
 import app.flexdroid.data.ScopeHelper
 import app.flexdroid.model.Patch
 import app.flexdroid.model.PatchUnit
@@ -19,6 +19,9 @@ import app.flexdroid.model.PatchUnit
 class PatchActivity : BaseListActivity() {
 
     private lateinit var patchId: String
+
+    /** Signatures of the units whose method is not in the installed version of the app. */
+    private var missing: Set<String> = emptySet()
 
     private val adapter = RowAdapter(
         onClick = { row -> editUnit(row.payload as PatchUnit) },
@@ -47,6 +50,7 @@ class PatchActivity : BaseListActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        checkUnits()
     }
 
     private fun refresh() {
@@ -68,13 +72,41 @@ class PatchActivity : BaseListActivity() {
             Row(
                 title = Summary.title(unit),
                 subtitle = unit.className,
-                extra = Summary.changes(this, unit),
+                extra = if (unit.signature in missing) getString(R.string.unit_missing)
+                else Summary.changes(this, unit),
                 code = true,
                 checked = unit.enabled,
                 payload = unit
             )
         })
         showEmpty(if (patch.units.isEmpty()) getString(R.string.no_units) else null)
+    }
+
+    /**
+     * Looks each unit up in the processed app. After an update of an obfuscated app the
+     * names change, and this shows which units no longer point to anything.
+     */
+    private fun checkUnits() {
+        val patch = PatchStore.get(patchId) ?: return
+        val appContext = applicationContext
+        if (patch.units.isEmpty() || !Apps.isInstalled(this, patch.packageName) ||
+            !DexRepo.isExtracted(appContext, patch.packageName)
+        ) return
+        Bg.run({
+            val index = DexRepo.get(appContext, patch.packageName)
+            patch.units.filter { unit ->
+                index.methodsOf(unit.className).none {
+                    it.name == unit.methodName && it.paramTypes == unit.paramTypes && it.returnType == unit.returnType
+                }
+            }.map { it.signature }.toSet()
+        }) { result ->
+            if (isDestroyed) return@run
+            val found = result.getOrDefault(emptySet())
+            if (found != missing) {
+                missing = found
+                refresh()
+            }
+        }
     }
 
     private fun editUnit(unit: PatchUnit) {
@@ -201,20 +233,7 @@ class PatchActivity : BaseListActivity() {
     }
 
     /** Hooks are installed when the target app starts, so it has to be restarted. */
-    private fun restartTarget(patch: Patch) {
-        val target = patch.packageName
-        // The name goes into a root shell command, so accept only package-name characters.
-        if (!target.matches(Regex("[A-Za-z0-9._]+"))) return
-        Bg.run({ Root.run("am force-stop $target").first }) { result ->
-            if (isDestroyed) return@run
-            if (result.getOrDefault(false)) {
-                packageManager.getLaunchIntentForPackage(target)?.let { startActivity(it) }
-                toast(getString(R.string.restart_done))
-            } else {
-                toast(getString(R.string.restart_failed))
-            }
-        }
-    }
+    private fun restartTarget(patch: Patch) = Restarter.restart(this, patch.packageName, onlyIfRunning = false)
 
     private fun confirmDelete(patch: Patch) {
         MaterialAlertDialogBuilder(this)
