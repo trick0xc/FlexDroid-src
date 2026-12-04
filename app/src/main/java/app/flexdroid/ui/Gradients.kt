@@ -28,6 +28,9 @@ object Gradients {
     fun indexFor(patch: Patch): Int =
         if (patch.color in ALL.indices) patch.color else (patch.id.hashCode() and Int.MAX_VALUE) % ALL.size
 
+    /** The main colour of a choice, used for outlines and text. */
+    fun color(index: Int): Int = ALL[index.coerceIn(0, ALL.lastIndex)][0]
+
     fun drawable(index: Int, radius: Float): GradientDrawable =
         GradientDrawable(GradientDrawable.Orientation.TL_BR, ALL[index.coerceIn(0, ALL.lastIndex)]).apply {
             cornerRadius = radius

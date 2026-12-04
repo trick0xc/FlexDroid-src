@@ -13,8 +13,8 @@ import app.flexdroid.R
 import app.flexdroid.model.Patch
 
 /**
- * The home grid: a "create" card followed by one coloured card per patch.
- * Each patch keeps the same colour, picked from its id.
+ * The home grid: a "create" card followed by one outlined card per patch,
+ * drawn in the patch's colour.
  */
 class PatchCardAdapter(
     private val onCreate: () -> Unit,
@@ -71,7 +71,13 @@ class PatchCardAdapter(
         }
 
         val patch = patches[position - if (showCreate) 1 else 0]
-        holder.card.background = Gradients.drawable(Gradients.indexFor(patch), radius)
+        // Outlined card: transparent inside, with the patch colour on the border and the title.
+        val color = Gradients.color(Gradients.indexFor(patch))
+        holder.card.background = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            setStroke((2.5f * context.resources.displayMetrics.density).toInt(), color)
+            cornerRadius = radius
+        }
         // A patch that is switched off looks faded.
         holder.card.alpha = if (patch.enabled) 1f else 0.55f
 
@@ -81,10 +87,10 @@ class PatchCardAdapter(
             runCatching { context.packageManager.getApplicationIcon(patch.packageName) }.getOrNull()
         )
         holder.title.text = patch.name
-        holder.title.setTextColor(Color.WHITE)
+        holder.title.setTextColor(color)
         holder.subtitle.visibility = View.VISIBLE
         holder.subtitle.text = Apps.label(context, patch.packageName)
-        holder.subtitle.setTextColor(Color.WHITE)
+        holder.subtitle.setTextColor(holder.plus.currentTextColor)
 
         holder.toggle.visibility = View.VISIBLE
         holder.toggle.isChecked = patch.enabled
