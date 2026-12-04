@@ -232,6 +232,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        // News from followed accounts: looked for now and a few times a day in the background.
+        app.flexdroid.data.Follows.schedule(this)
+        applicationContext.let { context -> Bg.run({ app.flexdroid.data.Follows.check(context) }) { } }
         // This screen has no toolbar: the system bars take the colours of what touches them.
         window.statusBarColor = getColor(R.color.background)
         window.navigationBarColor = getColor(R.color.bar)
@@ -754,6 +757,20 @@ class MainActivity : AppCompatActivity() {
                             call(R.string.profile_password_sent) { Cloud.resetPassword(appContext) }
                         }
                         .show()
+                }
+                val followed = app.flexdroid.data.Follows.all(this)
+                row(getString(R.string.follow_list, followed.size), false) {
+                    if (followed.isEmpty()) {
+                        Toast.makeText(this, R.string.follow_none, Toast.LENGTH_LONG).show()
+                    } else {
+                        val ids = followed.keys.toList()
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle(getString(R.string.follow_list, ids.size))
+                            .setItems(ids.map { followed[it].orEmpty().ifBlank { "?" } }.toTypedArray()) { _, which ->
+                                ProfileActivity.open(this, ids[which], followed[ids[which]].orEmpty())
+                            }
+                            .show()
+                    }
                 }
                 row(getString(R.string.account_submitted), false) {
                     cloud.showMine()

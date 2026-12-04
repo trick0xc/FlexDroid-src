@@ -359,4 +359,12 @@
     <string name="image_executable">Executable</string>
     <string name="image_app_classes">Classes of the app</string>
     <string name="restart_by_hand">No root: tap "Force stop" here and open the app again.</string>
+    <string name="follow">Follow</string>
+    <string name="follow_on">Following</string>
+    <string name="follow_list">Following (%1$d)</string>
+    <string name="follow_none">You follow nobody yet. Tap an author\'s name on a patch of the cloud to open their page.</string>
+    <string name="follow_channel">Patches from people you follow</string>
+    <string name="follow_new_patch">%1$s published a patch</string>
+    <string name="profile_their_patches">Published patches</string>
+    <string name="profile_summary">%1$d patches · %2$d downloads</string>
 </resources>

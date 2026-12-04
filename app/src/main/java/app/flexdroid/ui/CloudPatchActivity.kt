@@ -103,7 +103,10 @@ class CloudPatchActivity : AppCompatActivity() {
         title.setTypeface(title.typeface, Typeface.BOLD)
         names.addView(title)
         if (entry.author.isNotBlank()) {
-            names.addView(text(getString(R.string.by_author, entry.author), 13f, getColor(R.color.hint_text)))
+            // The author's name opens their page, where they can be followed.
+            val by = text(getString(R.string.by_author, entry.author), 13f, getColor(R.color.accent))
+            by.setOnClickListener { ProfileActivity.open(this, entry.ownerUid, entry.author) }
+            names.addView(by)
         }
         head.addView(names, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         // A small pill, like the "GET" of an app store.
@@ -518,6 +521,7 @@ class CloudPatchActivity : AppCompatActivity() {
                 }
                 val top = LinearLayout(this)
                 top.gravity = Gravity.CENTER_VERTICAL
+                face.setOnClickListener { ProfileActivity.open(this, comment.uid, comment.author) }
                 top.addView(face, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(8) })
                 top.addView(head)
                 box.addView(top)

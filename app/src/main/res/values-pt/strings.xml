@@ -359,4 +359,12 @@
     <string name="image_executable">Executável</string>
     <string name="image_app_classes">Classes do app</string>
     <string name="restart_by_hand">Sem root: toque em "Forçar parada" aqui e abra o app de novo.</string>
+    <string name="follow">Seguir</string>
+    <string name="follow_on">Seguindo</string>
+    <string name="follow_list">Seguindo (%1$d)</string>
+    <string name="follow_none">Você ainda não segue ninguém. Toque no nome do autor em um patch da nuvem para abrir o perfil.</string>
+    <string name="follow_channel">Patches de quem você segue</string>
+    <string name="follow_new_patch">%1$s publicou um patch</string>
+    <string name="profile_their_patches">Patches publicados</string>
+    <string name="profile_summary">%1$d patches · %2$d downloads</string>
 </resources>

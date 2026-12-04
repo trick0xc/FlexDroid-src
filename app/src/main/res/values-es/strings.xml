@@ -359,4 +359,12 @@
     <string name="image_executable">Ejecutable</string>
     <string name="image_app_classes">Clases de la app</string>
     <string name="restart_by_hand">Sin root: toca "Forzar detención" aquí y abre la app de nuevo.</string>
+    <string name="follow">Seguir</string>
+    <string name="follow_on">Siguiendo</string>
+    <string name="follow_list">Siguiendo (%1$d)</string>
+    <string name="follow_none">Aún no sigues a nadie. Toca el nombre del autor en un patch de la nube para abrir su perfil.</string>
+    <string name="follow_channel">Patches de quienes sigues</string>
+    <string name="follow_new_patch">%1$s publicó un patch</string>
+    <string name="profile_their_patches">Patches publicados</string>
+    <string name="profile_summary">%1$d patches · %2$d descargas</string>
 </resources>
