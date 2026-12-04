@@ -107,12 +107,11 @@
     <string name="search_all">Search class or method</string>
     <string name="no_results">No class or method found.</string>
     <string name="method_count_limited">First %1$d methods with that name</string>
-    <string name="share_patch">Share patch</string>
+    <string name="share_patch">Share patch (.json)</string>
     <string name="duplicate_patch">Duplicate patch</string>
     <string name="copy_of">%1$s (copy)</string>
-    <string name="import_patch">Import patch</string>
-    <string name="import_hint">Paste the text of the shared patch here</string>
-    <string name="import_failed">That text is not a valid patch.</string>
+    <string name="import_patch">Import patch from file (.json)</string>
+    <string name="import_failed">That file is not a valid patch.</string>
     <string name="restart_not_needed">The target app is closed: the patch applies when it opens.</string>
     <string name="native_method">native (JNI)</string>
     <string name="unit_missing">⚠ not in this version of the app</string>
@@ -122,7 +121,7 @@
     <string name="log_waiting">Waiting… Open the target app with a patch switched on.</string>
     <string name="log_count">%1$d line(s), live</string>
     <string name="setting_auto_restart">Restart the app when a patch is switched on or off</string>
-    <string name="setting_auto_restart_help">Uses root. Only restarts if the app is open.</string>
+    <string name="setting_auto_restart_help">Usually not needed: a running app gets the changes in about 2 seconds. Switch it on if some patch only works after a restart. Uses root.</string>
     <string name="setting_author">Your author name</string>
     <string name="setting_author_help">Goes into new patches and is shown to whoever receives the patch.</string>
     <string name="setting_forget">Delete processed apps</string>
@@ -193,7 +192,7 @@
     <string name="err_too_large">The patch is too large for the cloud.</string>
     <string name="setting_language">Language</string>
     <string name="language_system">System default</string>
-    <string name="unit_saved">Unit saved. Restart the target app to apply.</string>
+    <string name="unit_saved">Unit saved. A running app gets the change in a moment.</string>
     <string name="cloud_filter_installed">Installed</string>
     <string name="cloud_filter_mine">Mine</string>
     <string name="cloud_sort_popular">Popular ⇅</string>
@@ -223,8 +222,7 @@
     <string name="account_name_choose">Take this name</string>
     <string name="account_name_label">Author name: %1$s</string>
     <string name="backup_export">Export all patches</string>
-    <string name="backup_import">Restore backup</string>
-    <string name="backup_help">The backup is one file with every patch. When restoring, a patch that still exists here is replaced by the one in the file.</string>
+    <string name="backup_help">“Import” takes the file of one patch or a backup with all of them. When a backup is restored, a patch that still exists here is replaced by the one in the file.</string>
     <string name="backup_exported">%1$d patch(es) saved to the file.</string>
     <string name="backup_imported">%1$d patch(es) restored.</string>
     <string name="backup_failed">Could not read or write the backup file.</string>
@@ -242,4 +240,6 @@
     <string name="update_downloading">Downloading… %1$d%%</string>
     <string name="update_installing">Installing… The app will close; open it again afterwards.</string>
     <string name="update_install_failed">Could not install by itself (no root?). Opening the page to download the APK.</string>
+    <string name="save_file">Save to file</string>
+    <string name="save_file_done">Patch saved to the file.</string>
 </resources>

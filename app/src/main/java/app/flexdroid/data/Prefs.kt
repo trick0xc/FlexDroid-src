@@ -11,8 +11,11 @@ object Prefs {
 
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    /** Restart the target app when one of its patches is switched on or off. */
-    fun autoRestart(context: Context): Boolean = prefs(context).getBoolean(AUTO_RESTART, true)
+    /**
+     * Restart the target app when one of its patches is switched on or off. Off unless the
+     * user asks for it: a running app picks the changes up by itself.
+     */
+    fun autoRestart(context: Context): Boolean = prefs(context).getBoolean(AUTO_RESTART, false)
 
     fun setAutoRestart(context: Context, value: Boolean) =
         prefs(context).edit().putBoolean(AUTO_RESTART, value).apply()

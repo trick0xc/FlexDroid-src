@@ -107,12 +107,11 @@
     <string name="search_all">Buscar clase o método</string>
     <string name="no_results">No se encontró ninguna clase ni método.</string>
     <string name="method_count_limited">Primeros %1$d métodos con ese nombre</string>
-    <string name="share_patch">Compartir parche</string>
+    <string name="share_patch">Compartir parche (.json)</string>
     <string name="duplicate_patch">Duplicar parche</string>
     <string name="copy_of">%1$s (copia)</string>
-    <string name="import_patch">Importar parche</string>
-    <string name="import_hint">Pega aquí el texto del parche compartido</string>
-    <string name="import_failed">Ese texto no es un parche válido.</string>
+    <string name="import_patch">Importar parche de archivo (.json)</string>
+    <string name="import_failed">Ese archivo no es un parche válido.</string>
     <string name="restart_not_needed">La app objetivo está cerrada: el parche vale cuando se abra.</string>
     <string name="native_method">nativo (JNI)</string>
     <string name="unit_missing">⚠ no existe en esta versión de la app</string>
@@ -122,7 +121,7 @@
     <string name="log_waiting">Esperando… Abre la app objetivo con un parche activado.</string>
     <string name="log_count">%1$d línea(s), en vivo</string>
     <string name="setting_auto_restart">Reiniciar la app al activar o desactivar un parche</string>
-    <string name="setting_auto_restart_help">Usa root. Solo reinicia si la app está abierta.</string>
+    <string name="setting_auto_restart_help">Normalmente no hace falta: la app abierta recibe los cambios en unos 2 segundos. Actívalo si algún parche solo funciona al reiniciar. Usa root.</string>
     <string name="setting_author">Tu nombre de autor</string>
     <string name="setting_author_help">Va en los parches nuevos y lo ve quien reciba el parche.</string>
     <string name="setting_forget">Borrar apps procesadas</string>
@@ -193,7 +192,7 @@
     <string name="err_too_large">El parche es demasiado grande para la nube.</string>
     <string name="setting_language">Idioma</string>
     <string name="language_system">Predeterminado del sistema</string>
-    <string name="unit_saved">Unit guardada. Reinicia la app objetivo para aplicar.</string>
+    <string name="unit_saved">Unit guardada. La app abierta recibe el cambio en un momento.</string>
     <string name="cloud_filter_installed">Instalados</string>
     <string name="cloud_filter_mine">Míos</string>
     <string name="cloud_sort_popular">Populares ⇅</string>
@@ -223,8 +222,7 @@
     <string name="account_name_choose">Quedarme con este nombre</string>
     <string name="account_name_label">Nombre de autor: %1$s</string>
     <string name="backup_export">Exportar todos los parches</string>
-    <string name="backup_import">Restaurar copia</string>
-    <string name="backup_help">La copia es un archivo con todos los parches. Al restaurar, un parche que aún existe aquí se sustituye por el del archivo.</string>
+    <string name="backup_help">“Importar” acepta el archivo de un parche o una copia con todos. Al restaurar una copia, un parche que aún existe aquí se sustituye por el del archivo.</string>
     <string name="backup_exported">%1$d parche(s) guardados en el archivo.</string>
     <string name="backup_imported">%1$d parche(s) restaurados.</string>
     <string name="backup_failed">No se pudo leer o escribir el archivo de copia.</string>
@@ -242,4 +240,6 @@
     <string name="update_downloading">Descargando… %1$d%%</string>
     <string name="update_installing">Instalando… La app se cerrará; ábrela de nuevo después.</string>
     <string name="update_install_failed">No se pudo instalar automáticamente (¿sin root?). Abriendo la página para descargar el APK.</string>
+    <string name="save_file">Guardar en archivo</string>
+    <string name="save_file_done">Parche guardado en el archivo.</string>
 </resources>

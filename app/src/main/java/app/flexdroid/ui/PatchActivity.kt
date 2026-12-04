@@ -197,13 +197,42 @@ class PatchActivity : BaseListActivity() {
         if (sorted.size == patch.units.size && sorted != patch.units) PatchStore.put(patch.copy(units = sorted))
     }
 
-    /** Sends the patch as text, to be pasted into "Importar patch" on another device. */
+    /** A file name made from the patch name, safe for any file system. */
+    private fun fileName(patch: Patch): String =
+        patch.name.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifEmpty { "patch" }.take(60) + ".json"
+
+    /** Sends the patch as a .json file, to be opened with "Importar patch" on another device. */
     private fun share(patch: Patch) {
+        val shared = runCatching {
+            val folder = java.io.File(cacheDir, "shared").apply { mkdirs() }
+            // Only the file being sent stays in the folder.
+            folder.listFiles()?.forEach { it.delete() }
+            val file = java.io.File(folder, fileName(patch))
+            file.writeText(patch.toJson().toString())
+            androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", file)
+        }.getOrNull()
+        if (shared == null) {
+            toast(getString(R.string.backup_failed))
+            return
+        }
         val send = Intent(Intent.ACTION_SEND)
-            .setType("text/plain")
+            .setType("application/json")
             .putExtra(Intent.EXTRA_SUBJECT, patch.name)
-            .putExtra(Intent.EXTRA_TEXT, patch.toJson().toString())
+            .putExtra(Intent.EXTRA_STREAM, shared)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = android.content.ClipData.newRawUri(patch.name, shared)
         startActivity(Intent.createChooser(send, getString(R.string.share_patch)))
+    }
+
+    private val saveFile = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val patch = PatchStore.get(patchId)
+        if (uri == null || patch == null) return@registerForActivityResult
+        val done = runCatching {
+            contentResolver.openOutputStream(uri)!!.use { it.write(patch.toJson().toString().toByteArray()) }
+        }
+        toast(getString(if (done.isSuccess) R.string.save_file_done else R.string.backup_failed))
     }
 
     /** Publishing shows the patch to everyone, so it is confirmed first. */
@@ -280,6 +309,7 @@ class PatchActivity : BaseListActivity() {
         menu.add(Menu.NONE, MENU_RENAME, Menu.NONE, R.string.rename)
         menu.add(Menu.NONE, MENU_COLOR, Menu.NONE, R.string.card_color)
         menu.add(Menu.NONE, MENU_SHARE, Menu.NONE, R.string.share_patch)
+        menu.add(Menu.NONE, MENU_SAVE_FILE, Menu.NONE, R.string.save_file)
         menu.add(Menu.NONE, MENU_PUBLISH, Menu.NONE, R.string.cloud_publish)
         menu.add(Menu.NONE, MENU_DUPLICATE, Menu.NONE, R.string.duplicate_patch)
         menu.add(Menu.NONE, MENU_SCOPE, Menu.NONE, R.string.request_scope)
@@ -294,6 +324,7 @@ class PatchActivity : BaseListActivity() {
             MENU_RENAME -> rename(patch)
             MENU_COLOR -> pickColor(patch)
             MENU_SHARE -> share(patch)
+            MENU_SAVE_FILE -> saveFile.launch(fileName(patch))
             MENU_PUBLISH -> confirmPublish(patch)
             MENU_DUPLICATE -> duplicate(patch)
             MENU_SCOPE -> requestScope(patch)
@@ -390,5 +421,6 @@ class PatchActivity : BaseListActivity() {
         const val MENU_SHARE = 6
         const val MENU_PUBLISH = 8
         const val MENU_DUPLICATE = 7
+        const val MENU_SAVE_FILE = 9
     }
 }

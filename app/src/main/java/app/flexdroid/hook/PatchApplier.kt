@@ -9,7 +9,11 @@ import app.flexdroid.model.Shared
 import app.flexdroid.model.Types
 import java.lang.reflect.Member
 
-/** Runs inside the target app: reads the enabled patches and installs one hook per unit. */
+/**
+ * Runs inside the target app: reads the enabled patches and installs one hook per unit.
+ * It keeps looking at the patches while the app runs, so switching a patch or editing a
+ * unit takes effect without restarting the app.
+ */
 object PatchApplier {
 
     /** Gives the replacement value for one call. Built ahead of time, so the hook does no parsing. */
@@ -20,7 +24,21 @@ object PatchApplier {
     private class Planned(val index: Int, val producer: Producer)
 
     /** A unit whose class was not there yet; tried again with each class loader the app creates. */
-    private class Pending(val patchName: String, val unit: PatchUnit)
+    private class Pending(val session: Session, val patchName: String, val unit: PatchUnit)
+
+    /** What is installed for one package in this process. */
+    private class Session(val param: PackageParam, val packageName: String, val classLoader: ClassLoader) {
+        var current: List<Patch> = emptyList()
+
+        /** One per installed hook; calling it takes the hook out again. */
+        val removers = ArrayList<() -> Unit>()
+    }
+
+    /** How often a running app looks for changed patches. */
+    private const val WATCH_MILLIS = 2000L
+
+    @Volatile
+    private var watchingLoaders = false
 
     private val pending = ArrayList<Pending>()
 
@@ -29,14 +47,49 @@ object PatchApplier {
 
     /** @param packageName the app the patches are looked up for; the system passes [Shared.SYSTEM] */
     fun apply(param: PackageParam, packageName: String = param.packageName) {
-        val json = runCatching { param.preferences(Shared.PREFS_NAME).getString(Shared.KEY_PATCHES, "") }
-            .onFailure { Log.e(Shared.TAG, "Could not read patches for $packageName", it) }
-            .getOrDefault("")
-
-        val patches = Patch.listFromJson(json).filter { it.enabled && it.packageName == packageName }
-        if (patches.isEmpty()) return
-
         val classLoader = param.hostClassLoader ?: return
+        val session = Session(param, packageName, classLoader)
+        load(session, read(session).orEmpty(), reloaded = false)
+
+        val watcher = Thread({
+            while (true) {
+                try {
+                    Thread.sleep(WATCH_MILLIS)
+                    // Null means the patches could not be read just now; keep what is installed.
+                    val fresh = read(session) ?: continue
+                    if (fresh != session.current) load(session, fresh, reloaded = true)
+                } catch (e: InterruptedException) {
+                    return@Thread
+                } catch (e: Throwable) {
+                    Log.e(Shared.TAG, "Could not reload patches for $packageName", e)
+                }
+            }
+        }, "FlexDroid-watch")
+        watcher.isDaemon = true
+        watcher.start()
+    }
+
+    /** The enabled patches of the session's package, or null when they cannot be read. */
+    private fun read(session: Session): List<Patch>? = runCatching {
+        val json = session.param.preferences(Shared.PREFS_NAME).getString(Shared.KEY_PATCHES, "")
+        Patch.listFromJson(json).filter { it.enabled && it.packageName == session.packageName }
+    }.onFailure { Log.e(Shared.TAG, "Could not read patches for ${session.packageName}", it) }.getOrNull()
+
+    /** Takes out whatever the session had installed and installs [patches] instead. */
+    @Synchronized
+    private fun load(session: Session, patches: List<Patch>, reloaded: Boolean) {
+        val param = session.param
+        val packageName = session.packageName
+        val classLoader = session.classLoader
+        session.removers.forEach { remove -> runCatching { remove() } }
+        session.removers.clear()
+        synchronized(pending) { pending.removeAll { it.session === session } }
+        session.current = patches
+        if (patches.isEmpty()) {
+            if (reloaded) Log.i(Shared.TAG, "$packageName (${param.processName}): patches changed, none active now")
+            return
+        }
+
         // The same method may be listed in more than one patch; the first one wins.
         val seen = HashSet<String>()
         var installed = 0
@@ -45,25 +98,29 @@ object PatchApplier {
             val engine = lazy { ScriptEngine(classLoader) }
             for (unit in patch.units) {
                 if (!unit.enabled || !unit.hasEffect || !seen.add(unit.signature)) continue
-                runCatching { install(param, classLoader, unit, engine) }
+                runCatching { install(session, classLoader, unit, engine) }
                     .onSuccess { installed++ }
                     .onFailure {
                         if (it is ClassNotFoundException) {
                             // Probably a plugin or a module the app loads later.
-                            synchronized(pending) { pending += Pending(patch.name, unit) }
+                            synchronized(pending) { pending += Pending(session, patch.name, unit) }
                         } else {
                             Log.e(Shared.TAG, "Patch \"${patch.name}\": could not hook ${unit.signature}", it)
                         }
                     }
             }
         }
-        val waiting = synchronized(pending) { pending.size }
+        val waiting = synchronized(pending) { pending.count { it.session === session } }
         Log.i(
             Shared.TAG,
-            "$packageName (${param.processName}): $installed unit(s) active" +
+            "$packageName (${param.processName}): " + (if (reloaded) "patches changed, " else "") +
+                "$installed unit(s) active" +
                 if (waiting > 0) ", $waiting waiting for their class to be loaded" else ""
         )
-        if (waiting > 0) watchClassLoaders(param)
+        if (waiting > 0 && !watchingLoaders) {
+            watchingLoaders = true
+            watchClassLoaders(param)
+        }
     }
 
     /** Tries the pending units again whenever the app creates a class loader for extra code. */
@@ -74,7 +131,7 @@ object PatchApplier {
                     constructor.hook {
                         after {
                             val loader = instanceOrNull as? ClassLoader ?: return@after
-                            retryPending(param, loader)
+                            retryPending(loader)
                         }
                     }
                 }
@@ -82,7 +139,7 @@ object PatchApplier {
         }.onFailure { Log.e(Shared.TAG, "Could not watch for classes loaded later", it) }
     }
 
-    private fun retryPending(param: PackageParam, loader: ClassLoader) {
+    private fun retryPending(loader: ClassLoader) {
         if (retrying.get() == true) return
         retrying.set(true)
         try {
@@ -95,7 +152,7 @@ object PatchApplier {
                 if (runCatching { Class.forName(unit.className, false, loader) }.isFailure) continue
                 // Another thread may have taken it in the meantime.
                 if (!synchronized(pending) { pending.remove(candidate) }) continue
-                runCatching { install(param, loader, unit, engine) }
+                runCatching { install(candidate.session, loader, unit, engine) }
                     .onSuccess { Log.i(Shared.TAG, "Late class found, unit active: ${unit.signature}") }
                     .onFailure {
                         Log.e(Shared.TAG, "Patch \"${candidate.patchName}\": could not hook ${unit.signature}", it)
@@ -107,7 +164,7 @@ object PatchApplier {
     }
 
     private fun install(
-        param: PackageParam,
+        session: Session,
         classLoader: ClassLoader,
         unit: PatchUnit,
         engine: Lazy<ScriptEngine>
@@ -141,8 +198,8 @@ object PatchApplier {
         val label = unit.signature
 
         // hook() is declared inside PackageParam as an extension of Member.
-        with(param) {
-            member.hook {
+        with(session.param) {
+            val handle = member.hook {
                 before {
                     val self = instanceOrNull
                     if (onlyClass != null && !onlyClass.isInstance(self)) return@before
@@ -170,6 +227,7 @@ object PatchApplier {
                     if (resultProducer != null) result = resultProducer.get(self, args)
                 }
             }
+            synchronized(session.removers) { session.removers += { handle.remove() } }
         }
     }
 

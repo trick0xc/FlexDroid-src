@@ -1,6 +1,5 @@
 package app.flexdroid.ui
 
-import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
@@ -69,18 +68,32 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, text, Toast.LENGTH_LONG).show()
     }
 
-    /** Reads a backup file back. A patch that is still here is replaced by the one in the file. */
-    private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    /**
+     * Reads a file chosen by the user. One patch is added as a new patch; a backup (a list
+     * of patches) is restored, replacing the patches that are still here.
+     */
+    private val openImport = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
-        val patches = runCatching {
-            Patch.listFromJson(contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) })
-        }.getOrDefault(emptyList())
-        if (patches.isEmpty()) {
-            Toast.makeText(this, R.string.backup_failed, Toast.LENGTH_LONG).show()
+        val text = runCatching {
+            contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+        }.getOrDefault("").trim().removePrefix("\uFEFF")
+        if (text.startsWith("[")) {
+            val patches = Patch.listFromJson(text)
+            if (patches.isEmpty()) {
+                Toast.makeText(this, R.string.import_failed, Toast.LENGTH_LONG).show()
+            } else {
+                patches.forEach { PatchStore.put(it) }
+                refresh()
+                Toast.makeText(this, getString(R.string.backup_imported, patches.size), Toast.LENGTH_LONG).show()
+            }
         } else {
-            patches.forEach { PatchStore.put(it) }
-            refresh()
-            Toast.makeText(this, getString(R.string.backup_imported, patches.size), Toast.LENGTH_LONG).show()
+            val patch = Patch.importFromJson(text, UUID.randomUUID().toString())
+            if (patch == null) {
+                Toast.makeText(this, R.string.import_failed, Toast.LENGTH_LONG).show()
+            } else {
+                PatchStore.put(patch)
+                openPatch(patch.id)
+            }
         }
     }
 
@@ -424,10 +437,6 @@ class MainActivity : AppCompatActivity() {
         exportAll.setText(R.string.backup_export)
         exportAll.setOnClickListener { saveBackup.launch("flexdroid-patches.json") }
         tools.addView(exportAll, matchWidth(8))
-        val restore = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
-        restore.setText(R.string.backup_import)
-        restore.setOnClickListener { openBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }
-        tools.addView(restore, matchWidth(4))
         note(tools, R.string.backup_help)
         val forget = MaterialButton(this)
         forget.setText(R.string.setting_forget)
@@ -581,39 +590,8 @@ class MainActivity : AppCompatActivity() {
         card.addView(reset, matchWidth(0))
     }
 
-    /** Asks for the text produced by "Compartilhar patch" and adds it as a new patch. */
-    private fun importPatch() {
-        val input = EditText(this).apply {
-            hint = getString(R.string.import_hint)
-            minLines = 4
-            maxLines = 8
-        }
-        // Offer what was just copied, when it looks like a patch.
-        val copied = runCatching {
-            getSystemService(ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
-        }.getOrNull().orEmpty().trim()
-        if (copied.startsWith("{") && copied.contains("\"units\"")) input.setText(copied)
-
-        val container = LinearLayout(this).apply {
-            val margin = dp(20)
-            setPadding(margin, margin / 2, margin, 0)
-            addView(input, matchWidth(0))
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.import_patch)
-            .setView(container)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.ok) { _, _ ->
-                val patch = Patch.importFromJson(input.text.toString(), UUID.randomUUID().toString())
-                if (patch == null) {
-                    Toast.makeText(this, R.string.import_failed, Toast.LENGTH_LONG).show()
-                } else {
-                    PatchStore.put(patch)
-                    openPatch(patch.id)
-                }
-            }
-            .show()
-    }
+    /** Opens the file picker; any file is offered because few apps label .json files properly. */
+    private fun importPatch() = openImport.launch(arrayOf("*/*"))
 
     /**
      * Looks at the published releases. [silent] is the check made when the app opens:

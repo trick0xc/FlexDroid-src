@@ -107,12 +107,11 @@
     <string name="search_all">Buscar classe ou método</string>
     <string name="no_results">Nenhuma classe ou método encontrado.</string>
     <string name="method_count_limited">Primeiros %1$d métodos com esse nome</string>
-    <string name="share_patch">Compartilhar patch</string>
+    <string name="share_patch">Compartilhar patch (.json)</string>
     <string name="duplicate_patch">Duplicar patch</string>
     <string name="copy_of">%1$s (cópia)</string>
-    <string name="import_patch">Importar patch</string>
-    <string name="import_hint">Cole aqui o texto do patch compartilhado</string>
-    <string name="import_failed">Esse texto não é um patch válido.</string>
+    <string name="import_patch">Importar patch de arquivo (.json)</string>
+    <string name="import_failed">Esse arquivo não é um patch válido.</string>
     <string name="restart_not_needed">O app alvo está fechado: o patch vale quando ele abrir.</string>
     <string name="native_method">nativo (JNI)</string>
     <string name="unit_missing">⚠ não existe nesta versão do app</string>
@@ -122,7 +121,7 @@
     <string name="log_waiting">Aguardando… Abra o app alvo com um patch ligado.</string>
     <string name="log_count">%1$d linha(s), ao vivo</string>
     <string name="setting_auto_restart">Reiniciar o app ao ligar ou desligar um patch</string>
-    <string name="setting_auto_restart_help">Usa root. Só reinicia se o app estiver aberto.</string>
+    <string name="setting_auto_restart_help">Normalmente não precisa: o app aberto recebe as mudanças em cerca de 2 segundos. Ligue se algum patch só funcionar reiniciando. Usa root.</string>
     <string name="setting_author">Seu nome de autor</string>
     <string name="setting_author_help">Vai nos patches novos e aparece para quem receber o patch.</string>
     <string name="setting_forget">Apagar apps processados</string>
@@ -193,7 +192,7 @@
     <string name="err_too_large">O patch é grande demais para a nuvem.</string>
     <string name="setting_language">Idioma</string>
     <string name="language_system">Padrão do sistema</string>
-    <string name="unit_saved">Unit salva. Reinicie o app alvo para aplicar.</string>
+    <string name="unit_saved">Unit salva. O app aberto recebe a mudança em instantes.</string>
     <string name="cloud_filter_installed">Instalados</string>
     <string name="cloud_filter_mine">Meus</string>
     <string name="cloud_sort_popular">Populares ⇅</string>
@@ -223,8 +222,7 @@
     <string name="account_name_choose">Ficar com este nome</string>
     <string name="account_name_label">Nome de autor: %1$s</string>
     <string name="backup_export">Exportar todos os patches</string>
-    <string name="backup_import">Restaurar backup</string>
-    <string name="backup_help">O backup é um arquivo com todos os patches. Ao restaurar, um patch que ainda existe aqui é substituído pelo do arquivo.</string>
+    <string name="backup_help">“Importar” aceita o arquivo de um patch ou um backup com todos. Ao restaurar um backup, um patch que ainda existe aqui é substituído pelo do arquivo.</string>
     <string name="backup_exported">%1$d patch(es) salvos no arquivo.</string>
     <string name="backup_imported">%1$d patch(es) restaurados.</string>
     <string name="backup_failed">Não foi possível ler ou gravar o arquivo de backup.</string>
@@ -242,4 +240,6 @@
     <string name="update_downloading">Baixando… %1$d%%</string>
     <string name="update_installing">Instalando… O app vai fechar; abra de novo em seguida.</string>
     <string name="update_install_failed">Não deu para instalar sozinho (sem root?). Abrindo a página para baixar o APK.</string>
+    <string name="save_file">Salvar em arquivo</string>
+    <string name="save_file_done">Patch salvo no arquivo.</string>
 </resources>
