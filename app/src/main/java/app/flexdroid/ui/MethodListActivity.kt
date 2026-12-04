@@ -18,30 +18,44 @@ class MethodListActivity : BaseListActivity() {
     private lateinit var patchId: String
     private lateinit var className: String
     private var methods: List<MethodInfo> = emptyList()
+    private lateinit var targetPackage: String
+
+    /** Shown as the first row when the app itself contains the superclass. */
+    private var superclass: String? = null
     private var loaded = false
 
     /** Signatures of the methods ticked on this screen. */
     private val selected = LinkedHashSet<String>()
 
-    private val adapter = RowAdapter(onClick = { row -> tap(row.payload as MethodInfo) })
+    private val adapter = RowAdapter(onClick = { row ->
+        val payload = row.payload
+        if (payload is MethodInfo) tap(payload) else if (payload is String) openClass(payload)
+    })
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         patchId = intent.getStringExtra(Extras.PATCH_ID).orEmpty()
         className = intent.getStringExtra(Extras.CLASS_NAME).orEmpty()
-        val targetPackage = intent.getStringExtra(Extras.PACKAGE).orEmpty()
+        targetPackage = intent.getStringExtra(Extras.PACKAGE).orEmpty()
         title = className.substringAfterLast('.')
         showHeader(className + "\n" + getString(R.string.select_methods))
         list.adapter = adapter
 
         progress.visibility = View.VISIBLE
         val appContext = applicationContext
-        Bg.run({ DexRepo.get(appContext, targetPackage).methodsOf(className) }) { result ->
+        Bg.run({
+            val index = DexRepo.get(appContext, targetPackage)
+            val info = index.classInfo(className)
+            // Inherited methods live in the superclass, so offer a way up when it is part of the app.
+            val parent = info?.superclass?.takeIf { index.classNames.binarySearch(it) >= 0 }
+            Pair(parent, info?.methods ?: emptyList())
+        }) { result ->
             if (isDestroyed) return@run
             progress.visibility = View.GONE
             loaded = true
             result.onSuccess {
-                methods = it
+                superclass = it.first
+                methods = it.second
                 render()
             }.onFailure {
                 showEmpty(getString(R.string.load_failed, it.message ?: it.javaClass.simpleName))
@@ -68,7 +82,10 @@ class MethodListActivity : BaseListActivity() {
     private fun render() {
         val existing = existing()
         selected.removeAll(existing)
-        adapter.submit(methods.map { method ->
+        val parentRow = superclass?.let {
+            Row(title = getString(R.string.superclass, it.substringAfterLast('.')), subtitle = it, payload = it)
+        }
+        adapter.submit(listOfNotNull(parentRow) + methods.map { method ->
             val signature = toUnit(method).signature
             Row(
                 title = Summary.signature(method.isStatic, method.returnType, method.name, method.paramTypes),
@@ -78,7 +95,7 @@ class MethodListActivity : BaseListActivity() {
                 payload = method
             )
         })
-        showEmpty(if (methods.isEmpty()) getString(R.string.no_methods) else null)
+        showEmpty(if (methods.isEmpty() && parentRow == null) getString(R.string.no_methods) else null)
 
         if (selected.isEmpty()) {
             hideAction()
@@ -86,6 +103,15 @@ class MethodListActivity : BaseListActivity() {
             showAction(R.string.add_selected) { addSelected() }
             action.text = getString(R.string.add_selected, selected.size)
         }
+    }
+
+    private fun openClass(name: String) {
+        startActivity(
+            Intent(this, MethodListActivity::class.java)
+                .putExtra(Extras.PATCH_ID, patchId)
+                .putExtra(Extras.PACKAGE, targetPackage)
+                .putExtra(Extras.CLASS_NAME, name)
+        )
     }
 
     private fun tap(method: MethodInfo) {

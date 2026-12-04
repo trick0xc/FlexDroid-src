@@ -21,6 +21,9 @@ data class MethodInfo(
     val isStatic: Boolean get() = AccessFlags.STATIC.isSet(accessFlags)
 }
 
+/** What is stored for one class. [superclass] is in Java form, null when unknown. */
+class ClassInfo(val superclass: String?, val methods: List<MethodInfo>)
+
 /**
  * Every class and method of an installed app, extracted once from its APK files
  * and kept on disk so that later visits open at once.
@@ -38,26 +41,35 @@ class DexIndex private constructor(
     private val methodsFile: File
 ) {
 
-    fun methodsOf(className: String): List<MethodInfo> {
+    fun methodsOf(className: String): List<MethodInfo> = classInfo(className)?.methods ?: emptyList()
+
+    /** The superclass and methods of a class, or null when the app has no such class. */
+    fun classInfo(className: String): ClassInfo? {
         val position = classNames.binarySearch(className)
-        if (position < 0) return emptyList()
+        if (position < 0) return null
         FileInputStream(methodsFile).use { stream ->
             stream.channel.position(offsets[position])
             val input = DataInputStream(BufferedInputStream(stream, 8192))
-            return List(input.readInt()) {
+            val superclass = input.readUTF()
+            val methods = List(input.readInt()) {
                 val name = input.readUTF()
                 val flags = input.readInt()
                 val returnType = input.readUTF()
                 val params = List(input.readUnsignedShort()) { input.readUTF() }
                 MethodInfo(name, params, returnType, flags)
             }
+            return ClassInfo(superclass.ifEmpty { null }, methods)
         }
     }
 
     companion object {
+        /** `Lcom/foo/Bar;` -> `com.foo.Bar`; empty for a missing type. */
+        private fun javaName(type: String?): String =
+            if (type == null || type.length < 3) "" else type.substring(1, type.length - 1).replace('/', '.')
+
         private const val CLASSES = "classes.idx"
         private const val METHODS = "methods.bin"
-        private const val FORMAT = 1
+        private const val FORMAT = 2
 
         /** Opens an index saved earlier, or returns null when there is none for this [key]. */
         fun open(dir: File, key: String): DexIndex? = runCatching {
@@ -113,6 +125,7 @@ class DexIndex private constructor(
                                     .filter { it.name != "<clinit>" && !AccessFlags.ABSTRACT.isSet(it.accessFlags) }
                                     .sortedWith(compareBy({ it.name }, { it.parameterTypes.size }))
                                 val before = out.size()
+                                out.writeUTF(javaName(classDef.superclass))
                                 out.writeInt(methods.size)
                                 for (method in methods) {
                                     out.writeUTF(method.name)
