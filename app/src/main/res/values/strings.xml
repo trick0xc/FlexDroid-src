@@ -197,6 +197,7 @@
     <string name="cloud_filter_mine">Mine</string>
     <string name="cloud_sort_popular">Popular ⇅</string>
     <string name="cloud_sort_recent">Recent ⇅</string>
+    <string name="cloud_sort_title">Title ⇅</string>
     <string name="cloud_all_apps">‹ All apps</string>
     <string name="cloud_app_summary">%1$d patch(es) · %2$d download(s)</string>
     <string name="cloud_update_available">Update available</string>

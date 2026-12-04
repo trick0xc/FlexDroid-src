@@ -44,7 +44,8 @@ class CloudPanel(
     private var app: String? = null
     private var installedOnly = false
     private var mineOnly = false
-    private var recentFirst = false
+    /** 0 = most downloaded, 1 = newest, 2 = by title. */
+    private var sort = 0
 
     private val installedChip = chip(filters, R.string.cloud_filter_installed) {
         installedOnly = !installedOnly
@@ -55,7 +56,7 @@ class CloudPanel(
         render()
     }
     private val sortChip = chip(filters, R.string.cloud_sort_popular) {
-        recentFirst = !recentFirst
+        sort = (sort + 1) % 3
         render()
     }
 
@@ -100,7 +101,13 @@ class CloudPanel(
         installedChip.setTextColor(if (installedOnly) on else off)
         mineChip.setTextColor(if (mineOnly) on else off)
         sortChip.setTextColor(on)
-        sortChip.setText(if (recentFirst) R.string.cloud_sort_recent else R.string.cloud_sort_popular)
+        sortChip.setText(
+            when (sort) {
+                1 -> R.string.cloud_sort_recent
+                2 -> R.string.cloud_sort_title
+                else -> R.string.cloud_sort_popular
+            }
+        )
     }
 
     /** Loads the list the first time the tab is opened, and again after something in it changed. */
@@ -154,8 +161,11 @@ class CloudPanel(
                     entry.author.contains(query, true) ||
                     Apps.label(activity, entry.packageName).contains(query, true))
         }
-        val order = if (recentFirst) compareByDescending<Cloud.Entry> { it.updatedAt }
-        else compareByDescending<Cloud.Entry> { it.downloads }.thenByDescending { it.updatedAt }
+        val order = when (sort) {
+            1 -> compareByDescending<Cloud.Entry> { it.updatedAt }
+            2 -> compareBy<Cloud.Entry> { it.name.lowercase() }
+            else -> compareByDescending<Cloud.Entry> { it.downloads }.thenByDescending { it.updatedAt }
+        }
 
         val rows = ArrayList<Row>()
         val byApp = query.isEmpty() && !mineOnly && app == null
@@ -163,9 +173,13 @@ class CloudPanel(
             // New versions of patches already downloaded come first.
             visible.filter { hasUpdate(it) }.sortedWith(order).forEach { rows += patchRow(it, withApp = true) }
             val groups = visible.groupBy { it.packageName }.entries.sortedWith(
-                if (recentFirst) compareByDescending<Map.Entry<String, List<Cloud.Entry>>> { group ->
-                    group.value.maxOf { it.updatedAt }
-                } else compareByDescending { group -> group.value.sumOf { it.downloads } }
+                when (sort) {
+                    1 -> compareByDescending<Map.Entry<String, List<Cloud.Entry>>> { group ->
+                        group.value.maxOf { it.updatedAt }
+                    }
+                    2 -> compareBy { group -> Apps.label(activity, group.key).lowercase() }
+                    else -> compareByDescending { group -> group.value.sumOf { it.downloads } }
+                }
             )
             for ((packageName, patches) in groups) {
                 rows += Row(
