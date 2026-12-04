@@ -33,7 +33,10 @@ class PatchActivity : BaseListActivity() {
     private var missing: Set<String> = emptySet()
 
     private val adapter = RowAdapter(
-        onClick = { row -> editUnit(row.payload as PatchUnit) },
+        onClick = { row ->
+            val unit = row.payload as PatchUnit
+            if (unit.signature in missing) offerRepair(unit) else editUnit(unit)
+        },
         onToggle = { row, isChecked -> setUnitEnabled(row.payload as PatchUnit, isChecked) }
     )
 
@@ -128,11 +131,26 @@ class PatchActivity : BaseListActivity() {
         ) return
         Bg.run({
             val index = DexRepo.get(appContext, patch.packageName)
-            patch.units.filter { unit ->
-                index.methodsOf(unit.className).none {
+            val gone = HashSet<String>()
+            // Units made before the texts were recorded get them now, while the method still exists.
+            val hints = HashMap<String, List<String>>()
+            for (unit in patch.units) {
+                val method = index.methodsOf(unit.className).firstOrNull {
                     it.name == unit.methodName && it.paramTypes == unit.paramTypes && it.returnType == unit.returnType
                 }
-            }.map { it.signature }.toSet()
+                if (method == null) gone += unit.signature
+                else if (unit.hints.isEmpty() && method.strings.isNotEmpty()) {
+                    hints[unit.signature] = method.strings.take(PatchUnit.MAX_HINTS)
+                }
+            }
+            if (hints.isNotEmpty()) {
+                PatchStore.get(patch.id)?.let { now ->
+                    PatchStore.put(now.copy(units = now.units.map { unit ->
+                        hints[unit.signature]?.takeIf { unit.hints.isEmpty() }?.let { unit.copy(hints = it) } ?: unit
+                    }))
+                }
+            }
+            gone as Set<String>
         }) { result ->
             if (isDestroyed) return@run
             val found = result.getOrDefault(emptySet())
@@ -141,6 +159,61 @@ class PatchActivity : BaseListActivity() {
                 refresh()
             }
         }
+    }
+
+    /**
+     * For a unit whose method is not in the installed version: looks for the method that
+     * took its place and lets the user choose. Nothing is replaced without a choice.
+     */
+    private fun offerRepair(unit: PatchUnit) {
+        val patch = PatchStore.get(patchId) ?: return
+        val appContext = applicationContext
+        toast(getString(R.string.repair_searching))
+        Bg.run({
+            DexRepo.get(appContext, patch.packageName).findSimilar(
+                unit.paramTypes, unit.returnType, unit.isStatic, unit.isConstructor, unit.hints, 6
+            )
+        }) { result ->
+            if (isDestroyed) return@run
+            val found = result.getOrDefault(emptyList())
+            val dialog = MaterialAlertDialogBuilder(this).setTitle(R.string.repair_title)
+            if (found.isEmpty()) {
+                dialog.setMessage(
+                    if (unit.hints.isEmpty()) R.string.repair_no_hints else R.string.repair_none
+                )
+            } else {
+                val labels = found.map { candidate ->
+                    val percent = (candidate.score * 100).toInt()
+                    "${candidate.className.substringAfterLast('.')}.${candidate.method.name}  ·  $percent%\n" +
+                        candidate.method.strings.take(2).joinToString("  ") { "“$it”" }
+                }.toTypedArray()
+                dialog.setItems(labels) { _, which -> repair(unit, found[which]) }
+            }
+            dialog.setNegativeButton(R.string.cancel, null)
+                .setNeutralButton(R.string.edit_unit) { _, _ -> editUnit(unit) }
+                .show()
+        }
+    }
+
+    /** Points the unit at the chosen method; what it changes stays as it was. */
+    private fun repair(unit: PatchUnit, target: app.flexdroid.dex.DexIndex.Similar) {
+        val patch = PatchStore.get(patchId) ?: return
+        val moved = unit.copy(
+            className = target.className,
+            methodName = target.method.name,
+            paramTypes = target.method.paramTypes,
+            returnType = target.method.returnType,
+            onlyClass = if (unit.onlyClass == unit.className) target.className else unit.onlyClass,
+            hints = target.method.strings.take(PatchUnit.MAX_HINTS)
+        )
+        if (patch.units.any { it.signature == moved.signature }) {
+            toast(getString(R.string.already_added))
+            return
+        }
+        PatchStore.put(patch.copy(units = patch.units.map { if (it.signature == unit.signature) moved else it }))
+        toast(getString(R.string.repair_done))
+        refresh()
+        checkUnits()
     }
 
     private fun editUnit(unit: PatchUnit) {

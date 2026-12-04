@@ -57,7 +57,12 @@ data class PatchUnit(
     /** Writes every call (object class and arguments) to the log. */
     val logCalls: Boolean = false,
     /** A unit can be switched off without being removed from the patch. */
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    /**
+     * Texts the method's code used when the unit was made. They do not change what the unit
+     * does; they are how the method is found again after an update renamed it.
+     */
+    val hints: List<String> = emptyList()
 ) {
     val isConstructor: Boolean get() = methodName == "<init>"
 
@@ -86,9 +91,13 @@ data class PatchUnit(
             .put("onlyClass", onlyClass)
             .put("log", logCalls)
             .put("enabled", enabled)
+            .put("hints", JSONArray(hints))
     }
 
     companion object {
+        /** How many texts are kept to find the method again. */
+        const val MAX_HINTS = 8
+
         fun fromJson(json: JSONObject): PatchUnit {
             val params = json.optJSONArray("params") ?: JSONArray()
             val args = json.optJSONObject("argOverrides") ?: JSONObject()
@@ -108,7 +117,10 @@ data class PatchUnit(
                 script = json.optString("script"),
                 onlyClass = json.optString("onlyClass"),
                 logCalls = json.optBoolean("log"),
-                enabled = json.optBoolean("enabled", true)
+                enabled = json.optBoolean("enabled", true),
+                hints = (json.optJSONArray("hints") ?: JSONArray()).let { array ->
+                    List(array.length()) { array.optString(it) }
+                }
             )
         }
     }

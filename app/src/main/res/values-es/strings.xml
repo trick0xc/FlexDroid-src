@@ -104,7 +104,7 @@
     <string name="advanced_closed">Avanzado: código Java  ▸</string>
     <string name="advanced_open">Avanzado: código Java  ▾</string>
     <string name="method_count">%1$d método(s) con ese nombre</string>
-    <string name="search_all">Buscar clase o método</string>
+    <string name="search_all">Buscar clase, método o texto del código</string>
     <string name="no_results">No se encontró ninguna clase ni método.</string>
     <string name="method_count_limited">Primeros %1$d métodos con ese nombre</string>
     <string name="share_patch">Compartir parche (.json)</string>
@@ -114,7 +114,7 @@
     <string name="import_failed">Ese archivo no es un parche válido.</string>
     <string name="restart_not_needed">La app objetivo está cerrada: el parche vale cuando se abra.</string>
     <string name="native_method">nativo (JNI)</string>
-    <string name="unit_missing">⚠ no existe en esta versión de la app</string>
+    <string name="unit_missing">⚠ no existe en esta versión de la app · toca para buscarlo</string>
     <string name="tab_log">Registro</string>
     <string name="tab_settings">Ajustes</string>
     <string name="log_clear">Limpiar</string>
@@ -242,4 +242,10 @@
     <string name="update_install_failed">No se pudo instalar automáticamente (¿sin root?). Abriendo la página para descargar el APK.</string>
     <string name="save_file">Guardar en archivo</string>
     <string name="save_file_done">Parche guardado en el archivo.</string>
+    <string name="text_match">usa el texto “%1$s”</string>
+    <string name="repair_title">Método no encontrado en esta versión</string>
+    <string name="repair_searching">Buscando el método en la versión instalada…</string>
+    <string name="repair_none">No se encontró ningún método parecido. Puede haber sido eliminado o muy cambiado.</string>
+    <string name="repair_no_hints">Esta unit no tiene pistas para la búsqueda: el método no usaba ningún texto, o la unit se creó con una versión antigua de FlexDroid.</string>
+    <string name="repair_done">La unit ahora apunta al método nuevo. Comprueba que es el correcto.</string>
 </resources>

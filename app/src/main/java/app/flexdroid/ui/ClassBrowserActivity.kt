@@ -140,6 +140,8 @@ class ClassBrowserActivity : BaseListActivity() {
                     Row(
                         title = Summary.styled(method.isStatic, method.returnType, method.name, method.paramTypes),
                         subtitle = hit.className,
+                        // Found by a text its code uses, not by its name.
+                        extra = hit.matched?.let { getString(R.string.text_match, it) },
                         code = true,
                         chevron = true,
                         payload = hit.className

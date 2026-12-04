@@ -89,7 +89,8 @@ class MethodListActivity : BaseListActivity() {
         returnType = method.returnType,
         isStatic = method.isStatic,
         // Coming from a subclass, the unit starts limited to it so other subclasses are untouched.
-        onlyClass = if (method.isStatic) "" else originClass.orEmpty()
+        onlyClass = if (method.isStatic) "" else originClass.orEmpty(),
+        hints = method.strings.take(PatchUnit.MAX_HINTS)
     )
 
     private fun existing(): Set<String> =
@@ -105,6 +106,8 @@ class MethodListActivity : BaseListActivity() {
             val signature = toUnit(method).signature
             Row(
                 title = Summary.styled(method.isStatic, method.returnType, method.name, method.paramTypes),
+                // The texts say what an obfuscated method is about when its name does not.
+                subtitle = method.strings.take(3).joinToString("  ") { "“$it”" }.ifEmpty { null },
                 extra = listOfNotNull(
                     if (method.isNative) getString(R.string.native_method) else null,
                     if (signature in existing) getString(R.string.already_added) else null
