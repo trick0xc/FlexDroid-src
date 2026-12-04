@@ -24,6 +24,7 @@ object CloudText {
             code == Cloud.NO_NAME -> R.string.err_no_name
             code == Cloud.NAME_TAKEN -> R.string.err_name_taken
             code == Cloud.BAD_NAME -> R.string.err_bad_name
+            code == Cloud.GONE -> R.string.err_gone
             code == Cloud.DAILY_LIMIT -> R.string.err_daily_limit
             code == Cloud.ALREADY_REPORTED -> R.string.err_already_reported
             code == "PERMISSION_DENIED" -> R.string.err_denied

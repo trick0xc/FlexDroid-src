@@ -282,4 +282,5 @@
     <string name="comment_points">▲ %1$d punto(s)</string>
     <string name="comment_point_given">Ya diste un punto a este comentario.</string>
     <string name="unit_added">Unit añadida al parche.</string>
+    <string name="err_gone">Este parche ya no está en la nube. La lista se actualizó.</string>
 </resources>

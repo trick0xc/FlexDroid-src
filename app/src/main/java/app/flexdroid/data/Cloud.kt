@@ -46,6 +46,8 @@ object Cloud {
         val fails: Long,
         /** The newest first votes, newest first: '1' for works, '0' for does not. Ten at most. */
         val recent: String,
+        /** Entries published before the units moved to their own document still carry them here. */
+        val legacyJson: String,
         /** When it was first published and last changed, in milliseconds. */
         val createdAt: Long,
         val updatedAt: Long
@@ -69,6 +71,9 @@ object Cloud {
 
     /** The account already used its downloads for today. */
     const val DAILY_LIMIT = "DAILY_LIMIT"
+
+    /** The patch was removed from the library after the list was loaded. */
+    const val GONE = "GONE"
 
     /** New patches an account can download per day. The rules enforce it; this is for the texts. */
     const val DOWNLOADS_PER_DAY = 5
@@ -235,6 +240,7 @@ object Cloud {
                 works = number(fields, "works"),
                 fails = number(fields, "fails"),
                 recent = text(fields, "recent"),
+                legacyJson = text(fields, "json"),
                 createdAt = time(fields, "createdAt"),
                 // Entries published before the field existed only have the first date.
                 updatedAt = time(fields, "updatedAt").takeIf { it > 0 } ?: time(fields, "createdAt")
@@ -317,6 +323,9 @@ object Cloud {
         val (token, uid) = verifiedSession(context)
         val id = checked(entry.id)
         var left: Int? = null
+        // The list on screen may be older than a removal.
+        val there = runCatching { http("GET", "$FIRESTORE/$COLLECTION/$id", null, JSON, null) }
+        if (there.exceptionOrNull()?.message == "NOT_FOUND") throw CloudException(GONE)
         val granted = entry.ownerUid == uid ||
             runCatching { http("GET", "$FIRESTORE/grants/${uid}_$id", null, JSON, token) }.isSuccess
         if (!granted) {
@@ -354,8 +363,16 @@ object Cloud {
             )
             left = DOWNLOADS_PER_DAY - 1 - slot
         }
-        val document = JSONObject(http("GET", "$FIRESTORE/contents/$id", null, JSON, token))
-        return Download(text(document.optJSONObject("fields") ?: JSONObject(), "json"), left)
+        val contents = runCatching { http("GET", "$FIRESTORE/contents/$id", null, JSON, token) }
+        if (contents.isSuccess) {
+            val document = JSONObject(contents.getOrThrow())
+            return Download(text(document.optJSONObject("fields") ?: JSONObject(), "json"), left)
+        }
+        // An entry in the old format has no contents document: its units are in the entry itself.
+        if (entry.legacyJson.isNotBlank()) return Download(entry.legacyJson, left)
+        val reason = contents.exceptionOrNull()?.message
+        throw if (reason == "NOT_FOUND" || reason == "PERMISSION_DENIED") CloudException(GONE)
+        else contents.exceptionOrNull()!!
     }
 
     /**

@@ -282,4 +282,5 @@
     <string name="comment_points">▲ %1$d point(s)</string>
     <string name="comment_point_given">You have already given this comment a point.</string>
     <string name="unit_added">Unit added to the patch.</string>
+    <string name="err_gone">This patch is no longer in the cloud. The list was refreshed.</string>
 </resources>

@@ -170,7 +170,9 @@ class CloudPatchActivity : AppCompatActivity() {
             text(entry.description.ifBlank { getString(R.string.cloud_no_description) }, 15f),
             spaced(0)
         )
-        body.addView(text(getString(R.string.unit_count, entry.units), 14f, getColor(R.color.hint_text)), spaced(16))
+        if (entry.units > 0) {
+            body.addView(text(getString(R.string.unit_count, entry.units), 14f, getColor(R.color.hint_text)), spaced(16))
+        }
         versionNote().takeIf { it.isNotEmpty() }?.let {
             body.addView(text(it, 14f, getColor(R.color.hint_text)), spaced(6))
         }
@@ -408,6 +410,11 @@ class CloudPatchActivity : AppCompatActivity() {
             val patch = download?.let { Patch.importFromJson(it.json, UUID.randomUUID().toString()) }
             if (download == null || patch == null) {
                 toast(if (result.isFailure) CloudText.of(this, result.exceptionOrNull()) else getString(R.string.import_failed))
+                if (result.exceptionOrNull()?.message == Cloud.GONE) {
+                    // Removed while this screen was open: go back to a fresh list.
+                    CloudPanel.stale = true
+                    finish()
+                }
                 return@run
             }
             if (local != null) {
@@ -422,7 +429,12 @@ class CloudPatchActivity : AppCompatActivity() {
                 paintButton()
             } else {
                 // A downloaded patch arrives switched off; the user turns it on after looking at it.
-                val saved = patch.copy(enabled = false, sourceId = entry.id, sourceStamp = entry.updatedAt)
+                // One's own patch coming back stays tied to its entry, so publishing updates it.
+                val mine = entry.ownerUid.isNotEmpty() && entry.ownerUid == Cloud.uid(this)
+                val saved = patch.copy(
+                    enabled = false, sourceId = entry.id, sourceStamp = entry.updatedAt,
+                    cloudId = if (mine) entry.id else ""
+                )
                 PatchStore.put(saved)
                 CloudPanel.stale = true
                 val left = download.leftToday
