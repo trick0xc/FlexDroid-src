@@ -97,6 +97,10 @@ object PatchApplier {
         session.removers.clear()
         synchronized(pending) { pending.removeAll { it.session === session } }
         session.current = patches
+        // Functions of native libraries go to the native side; the rest is hooked from here.
+        runCatching {
+            NativeBridge.apply(patches.flatMap { it.units }.filter { it.isNative && it.enabled && it.hasEffect }.distinctBy { it.signature })
+        }.onFailure { Log.e(Shared.TAG, "native: could not apply the native units", it) }
         if (patches.isEmpty()) {
             if (reloaded) Log.i(Shared.TAG, "$packageName (${param.processName}): patches changed, none active now")
             return
@@ -109,7 +113,7 @@ object PatchApplier {
             // Created on first use and shared by the script units of the patch.
             val engine = lazy { ScriptEngine(classLoader) }
             for (unit in patch.units) {
-                if (!unit.enabled || !unit.hasEffect || !seen.add(unit.signature)) continue
+                if (unit.isNative || !unit.enabled || !unit.hasEffect || !seen.add(unit.signature)) continue
                 runCatching { install(session, classLoader, unit, engine) }
                     .onSuccess { installed++ }
                     .onFailure {

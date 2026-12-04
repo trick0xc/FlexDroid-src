@@ -26,6 +26,8 @@ class NativeLibsActivity : BaseListActivity() {
                     .putExtra(Extras.PATCH_ID, patchId)
                     .putExtra(Extras.PACKAGE, targetPackage)
             )
+            // Any other function: the unit makes it return a number.
+            is String -> opened?.let { library -> NativeUnitDialog.add(this, patchId, library.name, chosen) { } }
         }
     })
     private var patchId = ""
@@ -123,7 +125,7 @@ class NativeLibsActivity : BaseListActivity() {
                         chevron = patchId.isNotEmpty(),
                         payload = if (patchId.isNotEmpty()) Pair(owner, method) else null
                     )
-                } + plain.map { Row(title = it, code = true, dim = true) }
+                } + plain.map { Row(title = it, code = true, payload = if (patchId.isNotEmpty()) it else null) }
             )
             showEmpty(if (functions.isEmpty()) getString(R.string.native_no_functions) else null)
         }

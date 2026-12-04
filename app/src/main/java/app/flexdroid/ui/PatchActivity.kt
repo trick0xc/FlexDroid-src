@@ -35,7 +35,11 @@ class PatchActivity : BaseListActivity() {
     private val adapter = RowAdapter(
         onClick = { row ->
             when (val unit = row.payload) {
-                is PatchUnit -> if (unit.signature in missing) offerRepair(unit) else editUnit(unit)
+                is PatchUnit -> when {
+                    unit.isNative -> NativeUnitDialog.edit(this, patchId, unit) { refresh() }
+                    unit.signature in missing -> offerRepair(unit)
+                    else -> editUnit(unit)
+                }
                 else -> addUnits()
             }
         },
@@ -114,8 +118,16 @@ class PatchActivity : BaseListActivity() {
         val add = Row(title = getString(R.string.add_units_row), chevron = true)
         adapter.submit(listOf(add) + patch.units.map { unit ->
             Row(
-                title = if (unit.name.isNotBlank()) unit.name else Summary.styled(unit),
-                subtitle = if (unit.name.isNotBlank()) Summary.title(unit) else unit.className,
+                title = when {
+                    unit.name.isNotBlank() -> unit.name
+                    unit.isNative -> unit.methodName
+                    else -> Summary.styled(unit)
+                },
+                subtitle = when {
+                    unit.isNative -> unit.nativeLibrary
+                    unit.name.isNotBlank() -> Summary.title(unit)
+                    else -> unit.className
+                },
                 extra = if (unit.signature in missing) getString(R.string.unit_missing)
                 else Summary.changes(this, unit),
                 code = true,
@@ -143,6 +155,8 @@ class PatchActivity : BaseListActivity() {
             // Units made before the texts were recorded get them now, while the method still exists.
             val hints = HashMap<String, List<String>>()
             for (unit in patch.units) {
+                // A function of a native library is not among the classes.
+                if (unit.isNative) continue
                 val method = index.methodsOf(unit.className).firstOrNull {
                     it.name == unit.methodName && it.paramTypes == unit.paramTypes && it.returnType == unit.returnType
                 }

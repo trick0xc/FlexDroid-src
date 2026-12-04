@@ -379,9 +379,13 @@
     <string name="noroot_installed">Instalada. Abre la app: los patches activados se aplican.</string>
     <string name="noroot_install_failed">La instalación falló (%1$d).</string>
     <string name="native_jni">Método Java · se puede parchear</string>
-    <string name="native_view_only">Las funciones marcadas "Método Java" abren su clase para añadir la unit. Las demás son solo de consulta, por ahora.</string>
     <string name="noroot_owned">Apps reempaquetadas</string>
     <string name="noroot_current">Con esta versión de FlexDroid</string>
     <string name="noroot_outdated">Con un FlexDroid antiguo · toca para reempaquetar</string>
     <string name="noroot_repacked_over">Listo. Esta app ya estaba reempaquetada, así que ve directo al paso 3: se instala encima y conserva los datos.</string>
+    <string name="native_value_hint">0, 1, true, false, 0x10…</string>
+    <string name="native_value_help">Función de %1$s. Se llame como se llame, solo devolverá este número entero (true = 1, false = 0). Experimental: úsalo en funciones que devuelven un número o sí/no; en otras la app puede cerrarse. Reinicia la app después de cambiarlo.</string>
+    <string name="native_value_bad">Eso no es un número entero.</string>
+    <string name="native_unit_saved">Unit guardada en el patch</string>
+    <string name="native_view_only">Las funciones "Método Java" abren su clase. Toca cualquier otra para que devuelva un número (experimental).</string>
 </resources>

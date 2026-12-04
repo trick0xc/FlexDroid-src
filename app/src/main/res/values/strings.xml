@@ -379,9 +379,13 @@
     <string name="noroot_installed">Installed. Open the app: the patches that are on apply to it.</string>
     <string name="noroot_install_failed">The install failed (%1$d).</string>
     <string name="native_jni">Java method · can be patched</string>
-    <string name="native_view_only">Functions marked "Java method" open their class to add a unit. The others are only for looking, for now.</string>
     <string name="noroot_owned">Repackaged apps</string>
     <string name="noroot_current">Carries this version of FlexDroid</string>
     <string name="noroot_outdated">Carries an older FlexDroid · tap to repackage</string>
     <string name="noroot_repacked_over">Done. This app was repackaged before, so go straight to step 3: it installs over it and keeps the data.</string>
+    <string name="native_value_hint">0, 1, true, false, 0x10…</string>
+    <string name="native_value_help">Function of %1$s. Whatever it is called with, it will only return this whole number (true = 1, false = 0). Experimental: use it on functions that return a number or a yes/no; on others the app may crash. Restart the app after changing it.</string>
+    <string name="native_value_bad">That is not a whole number.</string>
+    <string name="native_unit_saved">Unit saved in the patch</string>
+    <string name="native_view_only">"Java method" functions open their class. Tap any other function to make it return a number (experimental).</string>
 </resources>

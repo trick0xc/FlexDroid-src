@@ -52,11 +52,13 @@ jobs:
         run: |
           apk=$(ls app/build/outputs/apk/debug/*.apk)
           ls -la "$apk"
-          for f in java_init.list module.prop scope.list; do
+          for f in java_init.list native_init.list module.prop scope.list; do
             echo "== META-INF/xposed/$f"
             unzip -p "$apk" "META-INF/xposed/$f"
           done
           unzip -p "$apk" META-INF/xposed/java_init.list | grep -q .
+          unzip -lv "$apk" | grep 'libflexnative.so'
+          unzip -l "$apk" | grep -q 'lib/arm64-v8a/libflexnative.so'
 
       # The pieces LSPatch puts into an app it repackages have to travel inside the APK.
       - name: Check LSPatch pieces

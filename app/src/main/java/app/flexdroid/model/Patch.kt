@@ -68,6 +68,26 @@ data class PatchUnit(
 ) {
     val isConstructor: Boolean get() = methodName == "<init>"
 
+    /**
+     * A unit can also point at a function of one of the app's native libraries. It is then kept
+     * as class `lib:<file name>`, method = the function's symbol, and a whole number to return.
+     */
+    val isNative: Boolean get() = className.startsWith(NATIVE_PREFIX)
+    val nativeLibrary: String get() = className.removePrefix(NATIVE_PREFIX)
+
+    /** The number a native unit returns: decimal, 0x hex, true or false. Null when it is none of these. */
+    val nativeValue: Long?
+        get() {
+            val text = returnOverride.value.trim().lowercase()
+            return when {
+                text == "true" -> 1L
+                text == "false" -> 0L
+                text.startsWith("0x") -> text.drop(2).toLongOrNull(16)
+                text.startsWith("-0x") -> text.drop(3).toLongOrNull(16)?.let { -it }
+                else -> text.toLongOrNull()
+            }
+        }
+
     /** Identity of the method this unit points to, ignoring the overrides. */
     val signature: String
         get() = className + "->" + methodName + paramTypes.joinToString("", "(", ")") + returnType
@@ -100,6 +120,12 @@ data class PatchUnit(
     companion object {
         /** How many texts are kept to find the method again. */
         const val MAX_HINTS = 8
+        const val NATIVE_PREFIX = "lib:"
+
+        fun native(library: String, symbol: String, value: String) = PatchUnit(
+            className = NATIVE_PREFIX + library, methodName = symbol, paramTypes = emptyList(),
+            returnType = "J", isStatic = true, returnOverride = Override(Mode.VALUE, value)
+        )
 
         fun fromJson(json: JSONObject): PatchUnit {
             val params = json.optJSONArray("params") ?: JSONArray()

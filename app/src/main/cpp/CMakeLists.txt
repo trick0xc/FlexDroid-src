@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.18)
+project(flexnative C)
+add_library(flexnative SHARED flexnative.c)
+target_link_libraries(flexnative log dl)
+target_compile_options(flexnative PRIVATE -Wall -O2 -fvisibility=hidden)
