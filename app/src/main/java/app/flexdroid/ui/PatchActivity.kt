@@ -106,8 +106,8 @@ class PatchActivity : BaseListActivity() {
         showSection(getString(R.string.units_section, patch.units.size))
         adapter.submit(patch.units.map { unit ->
             Row(
-                title = Summary.styled(unit),
-                subtitle = unit.className,
+                title = if (unit.name.isNotBlank()) unit.name else Summary.styled(unit),
+                subtitle = if (unit.name.isNotBlank()) Summary.title(unit) else unit.className,
                 extra = if (unit.signature in missing) getString(R.string.unit_missing)
                 else Summary.changes(this, unit),
                 code = true,

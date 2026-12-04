@@ -75,8 +75,8 @@
 
     <string name="edit_unit">Editar unit</string>
     <string name="remove_unit">Quitar unit</string>
-    <string name="slot_return">Retorno (%1$s)</string>
-    <string name="slot_arg">Argumento %1$d (%2$s)</string>
+    <string name="slot_return">Valor de retorno (%1$s)</string>
+    <string name="slot_arg">Argumento #%1$d (%2$s)</string>
     <string name="opt_keep">No cambiar</string>
     <string name="opt_value">Definir valor</string>
     <string name="opt_null">null</string>
@@ -315,4 +315,10 @@
     <string name="dash_updates_hint">Qué cambió en esta versión</string>
     <string name="dash_updates_new">Nueva</string>
     <string name="dash_updates_installed">Instalada</string>
+    <string name="section_unit_name">Nombre de la unit</string>
+    <string name="section_target_class">Clase objetivo</string>
+    <string name="section_target_method">Método objetivo</string>
+    <string name="unit_default_name">Unit para %1$s</string>
+    <string name="unit_title">Título de la unit</string>
+    <string name="unit_title_help">Elige un título para esta unit.</string>
 </resources>

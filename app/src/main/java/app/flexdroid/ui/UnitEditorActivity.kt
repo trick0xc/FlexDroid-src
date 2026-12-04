@@ -66,6 +66,8 @@ class UnitEditorActivity : AppCompatActivity() {
     /** Where the add* helpers put their views: the page itself or the open card. */
     private lateinit var target: LinearLayout
     private var onlyClassInput: EditText? = null
+    private var unitName = ""
+    private var nameView: TextView? = null
     private lateinit var logSwitch: MaterialSwitch
     private val slots = ArrayList<Slot>()
     private lateinit var scriptInput: EditText
@@ -116,11 +118,26 @@ class UnitEditorActivity : AppCompatActivity() {
         PatchStore.get(patchId)?.units?.firstOrNull { it.signature == signature }
 
     private fun build(unit: PatchUnit) {
-        addText(Summary.title(unit), large = true, mono = true)
-        addText(unit.className, large = false)
+        // The same order as Flex's Edit Unit: name, class, method, return value, one block per argument.
+        unitName = unit.name
+        addSection(getString(R.string.section_unit_name))
+        openCard()
+        val nameRow = addLink(shownName(unit)) { askName(unit) }
+        nameView = nameRow
+        closeCard()
+
+        addSection(getString(R.string.section_target_class))
+        openCard()
+        addText(unit.className, large = true, topMargin = 0)
+        closeCard()
+
+        addSection(getString(R.string.section_target_method))
+        openCard()
+        addText(Summary.title(unit), large = true, topMargin = 0, mono = true)
+        closeCard()
 
         if (!unit.isConstructor) {
-            addSection(getString(R.string.section_return))
+            addSection(getString(R.string.slot_return, Types.short(unit.returnType)))
             openCard()
             addSlot(
                 index = RETURN_INDEX,
@@ -131,18 +148,11 @@ class UnitEditorActivity : AppCompatActivity() {
             if (unit.returnType != "V") addText(getString(R.string.return_note), large = false, topMargin = 8)
             closeCard()
         }
-        if (unit.paramTypes.isNotEmpty()) {
-            addSection(getString(R.string.section_args))
+        unit.paramTypes.forEachIndexed { index, type ->
+            val label = getString(R.string.slot_arg, index + 1, Types.short(type))
+            addSection(label)
             openCard()
-            unit.paramTypes.forEachIndexed { index, type ->
-                addSlot(
-                    index = index,
-                    type = type,
-                    label = getString(R.string.slot_arg, index, Types.short(type)),
-                    current = unit.argOverrides[index] ?: Override.KEEP,
-                    topMargin = if (index == 0) 0 else 4
-                )
-            }
+            addSlot(index = index, type = type, label = label, current = unit.argOverrides[index] ?: Override.KEEP)
             closeCard()
         }
         if (!unit.isStatic) {
@@ -286,18 +296,11 @@ class UnitEditorActivity : AppCompatActivity() {
         row.gravity = android.view.Gravity.CENTER_VERTICAL
         row.minimumHeight = dp(44)
 
-        val name = TextView(this)
-        name.text = label
-        name.textSize = 16f
-        row.addView(name, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
         val valueView = TextView(this)
-        valueView.textSize = 15f
-        valueView.setTextColor(getColor(R.color.accent))
-        valueView.maxLines = 1
+        valueView.textSize = 16f
+        valueView.maxLines = 2
         valueView.ellipsize = android.text.TextUtils.TruncateAt.END
-        valueView.maxWidth = dp(190)
-        row.addView(valueView)
+        row.addView(valueView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         val arrow = TextView(this)
         arrow.setText(R.string.chevron)
@@ -311,6 +314,51 @@ class UnitEditorActivity : AppCompatActivity() {
         row.setOnClickListener { choose(slot) }
         target.addView(row, matchWidth(topMargin))
         slots += slot
+    }
+
+    /** A row that opens something: text and an arrow, as the rows of Flex's editor. */
+    private fun addLink(text: String, onClick: () -> Unit): TextView {
+        val row = LinearLayout(this)
+        row.gravity = android.view.Gravity.CENTER_VERTICAL
+        row.minimumHeight = dp(44)
+        val view = TextView(this)
+        view.text = text
+        view.textSize = 16f
+        row.addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val arrow = TextView(this)
+        arrow.setText(R.string.chevron)
+        arrow.textSize = 22f
+        arrow.setTextColor(getColor(R.color.hint_text))
+        arrow.setPadding(dp(10), 0, 0, 0)
+        row.addView(arrow)
+        row.setOnClickListener { onClick() }
+        target.addView(row, matchWidth(0))
+        return view
+    }
+
+    private fun shownName(unit: PatchUnit): String =
+        unitName.ifBlank { getString(R.string.unit_default_name, Summary.title(unit)) }
+
+    private fun askName(unit: PatchUnit) {
+        val input = field()
+        input.setSingleLine()
+        input.setText(shownName(unit))
+        input.selectAll()
+        val holder = android.widget.FrameLayout(this)
+        holder.setPadding(dp(20), dp(8), dp(20), 0)
+        holder.addView(input)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.unit_title)
+            .setMessage(R.string.unit_title_help)
+            .setView(holder)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                val written = input.text.toString().trim().take(120)
+                // The default text is not kept: it follows the method by itself.
+                unitName = if (written == getString(R.string.unit_default_name, Summary.title(unit))) "" else written
+                nameView?.text = shownName(unit)
+            }
+            .show()
     }
 
     private fun choose(slot: Slot) {
@@ -387,6 +435,7 @@ class UnitEditorActivity : AppCompatActivity() {
         val script = scriptInput.text.toString().trim()
         replaceUnit(
             unit.copy(
+                name = unitName,
                 returnOverride = returnOverride,
                 argOverrides = argOverrides,
                 script = script,

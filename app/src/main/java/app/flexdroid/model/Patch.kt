@@ -62,7 +62,9 @@ data class PatchUnit(
      * Texts the method's code used when the unit was made. They do not change what the unit
      * does; they are how the method is found again after an update renamed it.
      */
-    val hints: List<String> = emptyList()
+    val hints: List<String> = emptyList(),
+    /** A title the user gave the unit; empty shows the method instead. */
+    val name: String = ""
 ) {
     val isConstructor: Boolean get() = methodName == "<init>"
 
@@ -92,6 +94,7 @@ data class PatchUnit(
             .put("log", logCalls)
             .put("enabled", enabled)
             .put("hints", JSONArray(hints))
+            .put("name", name)
     }
 
     companion object {
@@ -120,7 +123,8 @@ data class PatchUnit(
                 enabled = json.optBoolean("enabled", true),
                 hints = (json.optJSONArray("hints") ?: JSONArray()).let { array ->
                     List(array.length()) { array.optString(it) }
-                }
+                },
+                name = json.optString("name").take(120)
             )
         }
     }
