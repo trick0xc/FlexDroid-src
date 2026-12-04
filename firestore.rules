@@ -134,7 +134,7 @@ service cloud.firestore {
       function valid(data) {
         return data.keys().hasOnly(['name', 'description', 'author', 'packageName', 'appVersion',
                  'units', 'hasCode', 'ownerUid', 'createdAt', 'updatedAt', 'downloads', 'reports',
-                 'works', 'fails', 'recent'])
+                 'works', 'fails', 'recent', 'trendDay', 'trend'])
           && data.name is string && data.name.size() > 0 && data.name.size() <= 60
           && data.description is string && data.description.size() <= 500
           && data.author is string && data.author.size() <= 40
@@ -185,14 +185,20 @@ service cloud.firestore {
         && resource.data.ownerUid == request.auth.uid
         && valid(request.resource.data)
         && signedBy(request.resource.data)
-        && !changed().hasAny(['ownerUid', 'createdAt', 'downloads', 'reports', 'works', 'fails', 'recent']);
+        && !changed().hasAny(['ownerUid', 'createdAt', 'downloads', 'reports', 'works', 'fails', 'recent',
+                              'trendDay', 'trend']);
 
       // A first download by an account adds exactly one to the counter, in the same write
       // that makes its grant.
       allow update: if verified()
-        && changed().hasOnly(['downloads'])
+        && changed().hasOnly(['downloads', 'trendDay', 'trend'])
         && now('downloads') == was('downloads') + 1
-        && !exists(grant()) && existsAfter(grant());
+        && !exists(grant()) && existsAfter(grant())
+        // The same write may count the download for today's "trending": the count starts
+        // again at one on a new day and goes up by one on the same day.
+        && (!changed().hasAny(['trendDay', 'trend'])
+            || (request.resource.data.trendDay == today()
+                && now('trend') == (resource.data.get('trendDay', '') == today() ? was('trend') + 1 : 1)));
 
       // A report adds exactly one to the report counter, in the same write that files the
       // report, so each account counts once per patch.

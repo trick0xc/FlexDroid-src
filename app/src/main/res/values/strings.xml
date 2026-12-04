@@ -330,4 +330,7 @@
     <string name="profile_password">Change password</string>
     <string name="profile_password_help">A link to choose a new password will be sent to %1$s.</string>
     <string name="profile_password_sent">E-mail sent. Check your inbox.</string>
+    <string name="cloud_order_date">🕒 Newest first</string>
+    <string name="cloud_order_downloads">🕒 Most downloaded first</string>
+    <string name="dash_social_whatsapp">FlexDroid channel on WhatsApp</string>
 </resources>

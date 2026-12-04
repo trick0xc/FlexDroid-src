@@ -46,6 +46,9 @@ object Cloud {
         val fails: Long,
         /** The newest first votes, newest first: '1' for works, '0' for does not. Ten at most. */
         val recent: String,
+        /** Downloads on [trendDay], a day in UTC written as the server writes it (2026-12-4). */
+        val trendDay: String = "",
+        val trend: Long = 0,
         /** Entries published before the units moved to their own document still carry them here. */
         val legacyJson: String,
         /** When it was first published and last changed, in milliseconds. */
@@ -240,6 +243,8 @@ object Cloud {
                 works = number(fields, "works"),
                 fails = number(fields, "fails"),
                 recent = text(fields, "recent"),
+                trendDay = text(fields, "trendDay"),
+                trend = number(fields, "trend"),
                 legacyJson = text(fields, "json"),
                 createdAt = time(fields, "createdAt"),
                 // Entries published before the field existed only have the first date.
@@ -326,6 +331,7 @@ object Cloud {
         // The list on screen may be older than a removal.
         val there = runCatching { http("GET", "$FIRESTORE/$COLLECTION/$id", null, JSON, null) }
         if (there.exceptionOrNull()?.message == "NOT_FOUND") throw CloudException(GONE)
+        val fresh = runCatching { JSONObject(there.getOrThrow()).optJSONObject("fields") }.getOrNull() ?: JSONObject()
         val granted = entry.ownerUid == uid ||
             runCatching { http("GET", "$FIRESTORE/grants/${uid}_$id", null, JSON, token) }.isSuccess
         if (!granted) {
@@ -347,20 +353,35 @@ object Cloud {
                     "updateTransforms",
                     JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
                 )
-            commit(
-                listOf(
-                    create(
-                        "tickets/$ticketId",
-                        JSONObject().put("uid", string(uid)).put("patchId", string(id)).put("slot", string(slot.toString()))
-                    ),
-                    create(
-                        "grants/${uid}_$id",
-                        JSONObject().put("uid", string(uid)).put("patchId", string(id)).put("ticket", string(ticketId))
-                    ),
-                    increment(id, "downloads", 1)
-                ),
-                token
+            val ticket = create(
+                "tickets/$ticketId",
+                JSONObject().put("uid", string(uid)).put("patchId", string(id)).put("slot", string(slot.toString()))
             )
+            val grant = create(
+                "grants/${uid}_$id",
+                JSONObject().put("uid", string(uid)).put("patchId", string(id)).put("ticket", string(ticketId))
+            )
+            // The download also counts for today's "trending".
+            val sameDay = text(fresh, "trendDay") == day
+            val counted = JSONObject()
+                .put(
+                    "update",
+                    JSONObject().put("name", "$DOCUMENTS/$COLLECTION/$id").put(
+                        "fields",
+                        JSONObject().put("trendDay", string(day))
+                            .put("trend", integer(if (sameDay) number(fresh, "trend").toInt() + 1 else 1))
+                    )
+                )
+                .put("updateMask", JSONObject().put("fieldPaths", JSONArray().put("trendDay").put("trend")))
+                .put("currentDocument", JSONObject().put("exists", true))
+                .put(
+                    "updateTransforms",
+                    JSONArray().put(JSONObject().put("fieldPath", "downloads").put("increment", integer(1)))
+                )
+            val withTrend = runCatching { commit(listOf(ticket, grant, counted), token) }
+            // Someone else downloading at the same moment makes the day's count stale: the
+            // download still goes through, counted only in the total.
+            if (withTrend.isFailure) commit(listOf(ticket, grant, increment(id, "downloads", 1)), token)
             left = DOWNLOADS_PER_DAY - 1 - slot
         }
         val contents = runCatching { http("GET", "$FIRESTORE/contents/$id", null, JSON, token) }
@@ -632,6 +653,9 @@ object Cloud {
             .put("currentDocument", JSONObject().put("exists", true))
         commit(listOf(write), session(context).first)
     }
+
+    /** Today in UTC, written as the server writes days (no leading zeros). Blocks: asks the server's clock. */
+    fun today(): String = serverDay()
 
     /** The name of the account that writes the app's update notes. */
     const val APP_OWNER = "dhg0x"

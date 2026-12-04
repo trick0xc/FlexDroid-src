@@ -40,6 +40,9 @@ class CloudPanel(
     /** What the "all apps" line at the top of an app's patches carries. */
     private object Back
 
+    /** The line that switches the order of an app's patches. */
+    private object Order
+
     private val adapter = RowAdapter(
         onClick = { row -> open(row.payload) },
         onAction = { row -> (row.payload as? Cloud.Entry)?.let { show(it, get = true) } }
@@ -52,6 +55,8 @@ class CloudPanel(
     /** The app whose patches are listed, or null on the list of apps. */
     private var app: String? = null
     private var mode = INSTALLED
+    /** Inside an app: newest first instead of most downloaded, like Flex's clock button. */
+    private var appByDate = false
     private val segments = ArrayList<TextView>()
     private val dates: DateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM)
     private val searchField = search
@@ -190,9 +195,16 @@ class CloudPanel(
             }
             mode == INSTALLED && current != null -> {
                 rows += backRow
+                rows += Row(
+                    title = activity.getString(if (appByDate) R.string.cloud_order_date else R.string.cloud_order_downloads),
+                    titleColor = activity.getColor(R.color.accent),
+                    payload = Order
+                )
                 list(
-                    visible.filter { it.packageName == current }
-                        .sortedWith(compareByDescending<Cloud.Entry> { it.downloads }.thenByDescending { it.updatedAt }),
+                    visible.filter { it.packageName == current }.sortedWith(
+                        if (appByDate) compareByDescending<Cloud.Entry> { it.updatedAt }
+                        else compareByDescending<Cloud.Entry> { it.downloads }.thenByDescending { it.updatedAt }
+                    ),
                     withApp = false
                 )
             }
@@ -234,10 +246,13 @@ class CloudPanel(
     }
 
     /**
-     * Downloads weighed by how new the patch is. The server keeps one total per patch,
-     * not one per day, so this stands in for "most downloaded today".
+     * Downloads of today (the server counts them per day, in UTC) come first; patches nobody
+     * downloaded today follow by downloads weighed by how new they are.
      */
     private fun trend(entry: Cloud.Entry): Double {
+        val now = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+        val day = "${now.year}-${now.monthValue}-${now.dayOfMonth}"
+        if (entry.trendDay == day && entry.trend > 0) return 1_000_000.0 + entry.trend
         val days = ((System.currentTimeMillis() - entry.updatedAt) / 86_400_000.0).coerceAtLeast(0.0)
         return (entry.downloads + 1) / Math.pow(days + 2, 1.5)
     }
@@ -275,6 +290,10 @@ class CloudPanel(
                 render()
             }
             Back -> back()
+            Order -> {
+                appByDate = !appByDate
+                render()
+            }
         }
     }
 

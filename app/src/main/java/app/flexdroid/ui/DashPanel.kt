@@ -123,6 +123,7 @@ class DashPanel(
             }
             social.addView(button, spaced(12))
         }
+        link(R.string.dash_social_whatsapp, "https://whatsapp.com/channel/0029VbDzzBr2UPBFEZ1Jc724")
         link(R.string.dash_social_releases, "https://github.com/dhg0x/FlexDroid/releases")
         val share = MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
         share.setText(R.string.dash_social_share)

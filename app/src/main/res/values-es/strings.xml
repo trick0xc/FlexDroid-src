@@ -330,4 +330,7 @@
     <string name="profile_password">Cambiar contraseña</string>
     <string name="profile_password_help">Se enviará a %1$s un enlace para elegir la contraseña nueva.</string>
     <string name="profile_password_sent">Correo enviado. Revisa tu bandeja.</string>
+    <string name="cloud_order_date">🕒 Más recientes primero</string>
+    <string name="cloud_order_downloads">🕒 Más descargados primero</string>
+    <string name="dash_social_whatsapp">Canal de FlexDroid en WhatsApp</string>
 </resources>
