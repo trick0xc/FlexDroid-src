@@ -188,8 +188,14 @@ class CloudPanel(
         val rows = ArrayList<Row>()
         var count = 0
         fun list(patches: List<Cloud.Entry>, withApp: Boolean = true) {
-            count = patches.size
-            patches.forEach { rows += patchRow(it, withApp, status = mode == MINE || moderator) }
+            // One line per patch: its versions for other versions of the app are chosen inside it.
+            // The account's own list shows every one of them.
+            val groups = if (mode == MINE) patches.map { listOf(it) }
+            else patches.groupBy { Cloud.variantKey(it) }.values.toList()
+            count = groups.size
+            groups.forEach { group ->
+                rows += patchRow(best(group), withApp, status = mode == MINE || moderator, versions = group.size)
+            }
         }
         val current = app
         when {
@@ -223,7 +229,8 @@ class CloudPanel(
                         rows += Row(
                             title = Apps.label(activity, packageName),
                             subtitle = activity.getString(
-                                R.string.cloud_app_summary, patches.size, patches.sumOf { it.downloads }
+                                R.string.cloud_app_summary,
+                                patches.distinctBy { Cloud.variantKey(it) }.size, patches.sumOf { it.downloads }
                             ),
                             iconPackage = packageName,
                             chevron = true,
@@ -261,7 +268,17 @@ class CloudPanel(
         return (entry.downloads + 1) / Math.pow(days + 2, 1.5)
     }
 
-    private fun patchRow(entry: Cloud.Entry, withApp: Boolean, status: Boolean = false): Row {
+    /** Of the versions of one patch, the one to show: the one already downloaded, else the one made for the installed app. */
+    private fun best(group: List<Cloud.Entry>): Cloud.Entry {
+        if (group.size == 1) return group[0]
+        group.firstOrNull { localCopy(it) != null }?.let { return it }
+        val installed = runCatching {
+            activity.packageManager.getPackageInfo(group[0].packageName, 0).versionName
+        }.getOrNull()
+        return group.firstOrNull { it.appVersion.isNotBlank() && it.appVersion == installed } ?: group[0]
+    }
+
+    private fun patchRow(entry: Cloud.Entry, withApp: Boolean, status: Boolean = false, versions: Int = 1): Row {
         val local = localCopy(entry)
         val update = local != null && entry.updatedAt > local.sourceStamp
         return Row(
@@ -269,7 +286,12 @@ class CloudPanel(
             title = entry.name,
             subtitle = listOfNotNull(
                 entry.author.ifBlank { null },
-                if (entry.updatedAt > 0) dates.format(Date(entry.updatedAt)) else null
+                if (entry.updatedAt > 0) dates.format(Date(entry.updatedAt)) else null,
+                when {
+                    versions > 1 -> activity.resources.getQuantityString(R.plurals.cloud_versions, versions, versions)
+                    mode == MINE && entry.appVersion.isNotBlank() -> "v" + entry.appVersion
+                    else -> null
+                }
             ).joinToString("  "),
             // On one's own patches, what the moderator decided, as in Flex's Submitted Patches.
             extra = when {
@@ -313,6 +335,7 @@ class CloudPanel(
 
     private fun show(entry: Cloud.Entry, get: Boolean = false) {
         CloudPatchActivity.shown = entry
+        CloudPatchActivity.library = entries
         CloudPatchActivity.autoGet = get
         activity.startActivity(Intent(activity, CloudPatchActivity::class.java))
     }

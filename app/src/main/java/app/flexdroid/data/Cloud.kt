@@ -62,6 +62,34 @@ object Cloud {
 
     class CloudException(message: String) : Exception(message)
 
+    /**
+     * The same patch published for other versions of the app: entries of the same account,
+     * for the same app, with the same name. Includes [entry] itself; newest app version first.
+     */
+    fun variants(all: List<Entry>, entry: Entry): List<Entry> {
+        if (entry.ownerUid.isEmpty()) return listOf(entry)
+        val key = variantKey(entry)
+        val same = all.filter { it.id == entry.id || (variantKey(it) == key && it.status != "rejected") }
+        return (if (same.any { it.id == entry.id }) same else same + entry)
+            .sortedWith { a, b -> compareVersions(b.appVersion, a.appVersion) }
+    }
+
+    /** What entries that are versions of one patch have in common. */
+    fun variantKey(entry: Entry): String =
+        if (entry.ownerUid.isEmpty()) entry.id
+        else entry.ownerUid + "|" + entry.packageName + "|" + entry.name.trim().lowercase()
+
+    /** Compares "2.24.10" with "2.24.9" by their numbers, not letter by letter. */
+    fun compareVersions(a: String, b: String): Int {
+        val left = Regex("\\d+").findAll(a).map { it.value.toBigInteger() }.toList()
+        val right = Regex("\\d+").findAll(b).map { it.value.toBigInteger() }.toList()
+        for (i in 0 until maxOf(left.size, right.size)) {
+            val order = (left.getOrNull(i) ?: java.math.BigInteger.ZERO).compareTo(right.getOrNull(i) ?: java.math.BigInteger.ZERO)
+            if (order != 0) return order
+        }
+        return a.compareTo(b)
+    }
+
     private const val IDENTITY = "https://identitytoolkit.googleapis.com/v1/accounts"
 
     /** Thrown by calls that need an account when nobody is signed in. */

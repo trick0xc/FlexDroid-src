@@ -357,24 +357,48 @@ class PatchActivity : BaseListActivity() {
             toast(getString(R.string.err_not_signed_in))
             return
         }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.cloud_publish)
-            .setMessage(
-                getString(
-                    if (patch.cloudId.isEmpty()) R.string.cloud_publish_message else R.string.cloud_update_message,
-                    patch.name
-                )
-            )
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.cloud_publish_ok) { _, _ -> publish(patch) }
-            .show()
+        val version = installedVersion(patch)
+        val uid = Cloud.uid(this)
+        val appContext = applicationContext
+        // What this account already has in the library for this patch decides what is asked.
+        Bg.run({ Cloud.list(appContext) }) { result ->
+            if (isDestroyed) return@run
+            val mine = result.getOrDefault(emptyList()).filter { entry ->
+                entry.ownerUid == uid && (entry.id == patch.cloudId ||
+                    (entry.packageName == patch.packageName && entry.name.trim().equals(patch.name.trim(), true)))
+            }
+            val sameVersion = mine.firstOrNull { it.appVersion == version }
+            val linked = mine.firstOrNull { it.id == patch.cloudId } ?: mine.maxByOrNull { it.updatedAt }
+            fun ask(message: String, target: String) = MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.cloud_publish)
+                .setMessage(message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.cloud_publish_ok) { _, _ -> publish(patch.copy(cloudId = target)) }
+            when {
+                // The list could not be read: the entry this patch came from is updated, as before.
+                result.isFailure || (mine.isEmpty() && patch.cloudId.isNotEmpty()) ->
+                    ask(getString(if (patch.cloudId.isEmpty()) R.string.cloud_publish_message else R.string.cloud_update_message, patch.name), patch.cloudId).show()
+                linked == null -> ask(getString(R.string.cloud_publish_message, patch.name), "").show()
+                sameVersion != null || version.isEmpty() || linked.appVersion.isBlank() ->
+                    ask(getString(R.string.cloud_update_message, patch.name), (sameVersion ?: linked).id).show()
+                // Published for another version of the app: add this one beside it, or put it in its place.
+                else -> ask(getString(R.string.cloud_new_version_message, patch.name, linked.appVersion, version), "")
+                    .setPositiveButton(getString(R.string.cloud_add_version, version)) { _, _ -> publish(patch.copy(cloudId = "")) }
+                    .setNeutralButton(getString(R.string.cloud_replace_version, linked.appVersion)) { _, _ ->
+                        publish(patch.copy(cloudId = linked.id))
+                    }
+                    .show()
+            }
+        }
     }
+
+    private fun installedVersion(patch: Patch): String = runCatching {
+        packageManager.getPackageInfo(patch.packageName, 0).versionName
+    }.getOrNull().orEmpty()
 
     private fun publish(patch: Patch) {
         val appContext = applicationContext
-        val version = runCatching {
-            packageManager.getPackageInfo(patch.packageName, 0).versionName
-        }.getOrNull().orEmpty()
+        val version = installedVersion(patch)
         toast(getString(R.string.cloud_publishing))
         Bg.run({ Cloud.publish(appContext, patch, version) }) { result ->
             result.onSuccess { cloudId ->

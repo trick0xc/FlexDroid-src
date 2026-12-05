@@ -45,6 +45,10 @@ class CloudPatchActivity : AppCompatActivity() {
 
     private val dates: DateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM)
 
+    /** This patch as published for each version of the app, this one included. */
+    private var variants: List<Cloud.Entry> = emptyList()
+    private var versionLine: TextView? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pending = shown
@@ -110,6 +114,12 @@ class CloudPatchActivity : AppCompatActivity() {
             by.setOnClickListener { ProfileActivity.open(this, entry.ownerUid, entry.author) }
             names.addView(by)
         }
+        // The version of the app this entry was made on; a touch chooses another one.
+        val version = text("", 13f, getColor(R.color.accent))
+        version.setPadding(0, dp(2), 0, dp(2))
+        version.setOnClickListener { chooseVersion() }
+        names.addView(version)
+        versionLine = version
         head.addView(names, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         // A small pill, like the "GET" of an app store.
         getButton = TextView(this)
@@ -159,6 +169,19 @@ class CloudPatchActivity : AppCompatActivity() {
         setContentView(root)
 
         render()
+        variants = Cloud.variants(library, entry)
+        paintVersion()
+        if (library.isEmpty()) {
+            // Opened from a link or a profile: the other versions are not known yet.
+            Bg.run({ Cloud.list(applicationContext) }) { result ->
+                if (isDestroyed) return@run
+                result.onSuccess {
+                    library = it
+                    variants = Cloud.variants(it, entry)
+                    paintVersion()
+                }
+            }
+        }
         if (Cloud.uid(this) != null) {
             val context = applicationContext
             Bg.run({ Cloud.myVote(context, entry.id) }) { result ->
@@ -185,6 +208,45 @@ class CloudPatchActivity : AppCompatActivity() {
         val wanted = autoGet
         autoGet = false
         if (wanted && savedInstanceState == null && !isFinishing) get()
+    }
+
+    private fun installedVersion(): String? =
+        runCatching { packageManager.getPackageInfo(entry.packageName, 0).versionName }.getOrNull()
+
+    private fun paintVersion() {
+        val line = versionLine ?: return
+        line.visibility = if (entry.appVersion.isBlank() && variants.size < 2) View.GONE else View.VISIBLE
+        val shownVersion = entry.appVersion.ifBlank { "?" }
+        line.text = if (variants.size > 1) getString(R.string.cloud_version_pick, shownVersion, variants.size)
+        else getString(R.string.cloud_version_only, shownVersion)
+        line.setTextColor(getColor(if (variants.size > 1) R.color.accent else R.color.hint_text))
+        line.isClickable = variants.size > 1
+    }
+
+    /** "Choose version": the same patch as its author published it for other versions of the app. */
+    private fun chooseVersion() {
+        if (variants.size < 2) return
+        val installed = installedVersion()
+        val labels = variants.map { variant ->
+            val name = variant.appVersion.ifBlank { "?" }
+            val marks = listOfNotNull(
+                if (variant.appVersion.isNotBlank() && variant.appVersion == installed) getString(R.string.cloud_version_installed) else null,
+                if (PatchStore.all().any { it.sourceId == variant.id }) getString(R.string.cloud_version_downloaded) else null
+            )
+            if (marks.isEmpty()) name else name + "  ·  " + marks.joinToString(", ")
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.cloud_choose_version)
+            .setSingleChoiceItems(labels.toTypedArray(), variants.indexOfFirst { it.id == entry.id }) { dialog, which ->
+                dialog.dismiss()
+                val chosen = variants[which]
+                if (chosen.id != entry.id) {
+                    shown = chosen
+                    recreate()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun localCopy(): Patch? = PatchStore.all().firstOrNull { it.sourceId == entry.id }
@@ -777,6 +839,10 @@ class CloudPatchActivity : AppCompatActivity() {
 
         /** The entry to show; set by the list just before the screen is opened. */
         var shown: Cloud.Entry? = null
+
+        /** The library as last loaded, to find the other versions of the patch shown. */
+        @Volatile
+        var library: List<Cloud.Entry> = emptyList()
 
         /** Set with [shown] when the screen should start the download by itself. */
         var autoGet = false

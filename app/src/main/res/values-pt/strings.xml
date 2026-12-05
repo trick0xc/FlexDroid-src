@@ -431,4 +431,16 @@
     <string name="cannot_override">Este parâmetro não pode ser substituído.</string>
     <string name="dismiss">Dispensar</string>
     <string name="search_by_return">Métodos que devolvem %1$s</string>
+    <string name="cloud_version_pick">Versão do app %1$s  ·  %2$d versões ▾</string>
+    <string name="cloud_version_only">Versão do app %1$s</string>
+    <string name="cloud_choose_version">Escolher versão</string>
+    <string name="cloud_version_installed">instalada</string>
+    <string name="cloud_version_downloaded">baixado</string>
+    <string name="cloud_new_version_message">“%1$s” está na nuvem para a versão %2$s do app. Você tem a versão %3$s. Enviar este como mais uma versão, para as pessoas escolherem, ou colocar no lugar do que está lá?</string>
+    <string name="cloud_add_version">Adicionar versão %1$s</string>
+    <string name="cloud_replace_version">Substituir a %1$s</string>
+    <plurals name="cloud_versions">
+        <item quantity="one">%d versão</item>
+        <item quantity="other">%d versões</item>
+    </plurals>
 </resources>

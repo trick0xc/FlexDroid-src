@@ -431,4 +431,16 @@
     <string name="cannot_override">This parameter cannot be overridden.</string>
     <string name="dismiss">Dismiss</string>
     <string name="search_by_return">Methods that return %1$s</string>
+    <string name="cloud_version_pick">App version %1$s  ·  %2$d versions ▾</string>
+    <string name="cloud_version_only">App version %1$s</string>
+    <string name="cloud_choose_version">Choose version</string>
+    <string name="cloud_version_installed">installed</string>
+    <string name="cloud_version_downloaded">downloaded</string>
+    <string name="cloud_new_version_message">“%1$s” is in the cloud for version %2$s of the app. You have version %3$s. Send this one as another version, so people can choose, or put it in place of the one there?</string>
+    <string name="cloud_add_version">Add version %1$s</string>
+    <string name="cloud_replace_version">Replace %1$s</string>
+    <plurals name="cloud_versions">
+        <item quantity="one">%d version</item>
+        <item quantity="other">%d versions</item>
+    </plurals>
 </resources>
