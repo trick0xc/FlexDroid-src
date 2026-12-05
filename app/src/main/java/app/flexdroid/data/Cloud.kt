@@ -83,7 +83,7 @@ object Cloud {
     const val GONE = "GONE"
 
     /** New patches an account can download per day. The rules enforce it; this is for the texts. */
-    const val DOWNLOADS_PER_DAY = 5
+    const val DOWNLOADS_PER_DAY = 10
 
     /** A patch reported by this many accounts is no longer listed. */
     const val REPORT_LIMIT = 5

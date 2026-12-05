@@ -279,7 +279,8 @@ class MainActivity : AppCompatActivity() {
             this, findViewById(R.id.dash_segments), findViewById(R.id.dash_body), pageSettings, pageLog, log,
             buildAccount = { card -> buildAccount(card) },
             checkUpdate = { checkUpdate(silent = false) },
-            processApps = { pickProcess.launch(Intent(this, AppPickerActivity::class.java)) }
+            processApps = { pickProcess.launch(Intent(this, AppPickerActivity::class.java)) },
+            processFrameworks = { pickFrameworks.launch(Intent(this, AppPickerActivity::class.java)) }
         )
         savedInstanceState?.getInt(STATE_DASH, DashPanel.UPDATES)?.let { dash.select(it) }
 
@@ -598,10 +599,17 @@ class MainActivity : AppCompatActivity() {
 
     /** Dash > Debug > Process apps: reads an app's classes again, as after an update of the app. */
     private val pickProcess = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        processPicked(result, withFrameworks = false)
+    }
+
+    /** Dash > Debug > Process app frameworks: also reads the shared libraries the app links against. */
+    private val pickFrameworks = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        processPicked(result, withFrameworks = true)
+    }
+
+    private fun processPicked(result: androidx.activity.result.ActivityResult, withFrameworks: Boolean) {
         val packageName = result.data?.getStringExtra(Extras.PACKAGE)
-        if (result.resultCode != RESULT_OK || packageName == null || packageName == Shared.SYSTEM) {
-            return@registerForActivityResult
-        }
+        if (result.resultCode != RESULT_OK || packageName == null || packageName == Shared.SYSTEM) return
         val appContext = applicationContext
         val progress = MaterialAlertDialogBuilder(this)
             .setTitle(Apps.label(this, packageName))
@@ -609,10 +617,9 @@ class MainActivity : AppCompatActivity() {
             .setCancelable(false)
             .show()
         Bg.run({
-            app.flexdroid.dex.DexRepo.forget(appContext, packageName)
-            app.flexdroid.dex.DexRepo.get(appContext, packageName) { done, total ->
+            app.flexdroid.dex.DexRepo.process(appContext, packageName, withFrameworks) { done, total ->
                 runOnUiThread { if (progress.isShowing) progress.setMessage(getString(R.string.dash_processing, done, total)) }
-            }.classNames.size
+            }
         }) { done ->
             if (isDestroyed) return@run
             progress.dismiss()

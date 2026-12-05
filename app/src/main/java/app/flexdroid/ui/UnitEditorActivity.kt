@@ -313,7 +313,7 @@ class UnitEditorActivity : AppCompatActivity() {
 
         val slot = Slot(index, type, label, options, selected, current.value, valueView)
         valueView.text = slot.summary()
-        row.setOnClickListener { choose(slot) }
+        row.setOnClickListener { editOverride(slot) }
         target.addView(row, matchWidth(topMargin))
         slots += slot
     }
@@ -363,17 +363,71 @@ class UnitEditorActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun choose(slot: Slot) {
+    /**
+     * Flex's "Edit Override" screen: the override's type and value shown together, each its own
+     * row that opens its own chooser. The rows refresh as the choices change.
+     */
+    private fun editOverride(slot: Slot) {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(8), dp(8), dp(8), 0)
+
+        fun typeLabel() = slot.options[slot.selected.coerceIn(0, slot.options.lastIndex)].label
+        fun needsInput() = slot.options[slot.selected.coerceIn(0, slot.options.lastIndex)].needsInput
+        fun valueLabel() =
+            if (needsInput()) slot.value.ifBlank { getString(R.string.override_value_tap) }
+            else getString(R.string.override_value_none)
+
+        lateinit var typeView: TextView
+        lateinit var valueView: TextView
+        val refresh = {
+            typeView.text = typeLabel()
+            valueView.text = valueLabel()
+            slot.valueView.text = slot.summary()
+        }
+
+        fun overrideRow(section: Int, value: () -> String, onClick: () -> Unit): TextView {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.VERTICAL
+            row.setPadding(dp(12), dp(10), dp(12), dp(10))
+            val head = TextView(this)
+            head.text = getString(section).uppercase()
+            head.textSize = 12f
+            head.letterSpacing = 0.08f
+            head.setTextColor(getColor(R.color.accent))
+            row.addView(head)
+            val shown = TextView(this)
+            shown.textSize = 16f
+            shown.text = value()
+            row.addView(shown, matchWidth(4))
+            row.setOnClickListener { onClick() }
+            container.addView(row, matchWidth(4))
+            return shown
+        }
+
+        typeView = overrideRow(R.string.override_type, ::typeLabel) { choose(slot, refresh) }
+        valueView = overrideRow(R.string.override_value, ::valueLabel) {
+            if (needsInput()) askValue(slot, slot.selected, refresh)
+        }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.edit_override)
+            .setView(container)
+            .setPositiveButton(R.string.done, null)
+            .show()
+    }
+
+    private fun choose(slot: Slot, onChanged: () -> Unit) {
         val labels = slot.options.map { it.label }.toTypedArray()
         MaterialAlertDialogBuilder(this)
             .setTitle(slot.label)
             .setSingleChoiceItems(labels, slot.selected) { dialog, which ->
                 dialog.dismiss()
                 if (slot.options[which].needsInput) {
-                    askValue(slot, which)
+                    askValue(slot, which, onChanged)
                 } else {
                     slot.selected = which
-                    slot.valueView.text = slot.summary()
+                    onChanged()
                 }
             }
             .setNegativeButton(R.string.cancel, null)
@@ -381,7 +435,7 @@ class UnitEditorActivity : AppCompatActivity() {
     }
 
     /** Asks for the text of a choice that needs one; the choice only counts when confirmed. */
-    private fun askValue(slot: Slot, which: Int) {
+    private fun askValue(slot: Slot, which: Int, onChanged: () -> Unit) {
         val type = slot.type
         val input = field().apply {
             setText(if (slot.selected == which) slot.value else "")
@@ -433,7 +487,7 @@ class UnitEditorActivity : AppCompatActivity() {
                 if (Types.isValid(type, candidate, slot.index == RETURN_INDEX)) {
                     slot.selected = which
                     slot.value = candidate.value
-                    slot.valueView.text = slot.summary()
+                    onChanged()
                 } else {
                     showMessage(getString(R.string.invalid_value, Types.readable(type)))
                 }

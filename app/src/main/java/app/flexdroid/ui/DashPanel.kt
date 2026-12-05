@@ -37,7 +37,8 @@ class DashPanel(
     private val log: LogPanel,
     private val buildAccount: (LinearLayout) -> Unit,
     private val checkUpdate: () -> Unit,
-    private val processApps: () -> Unit
+    private val processApps: () -> Unit,
+    private val processFrameworks: () -> Unit
 ) {
     private val density = activity.resources.displayMetrics.density
     private val segments = ArrayList<TextView>()
@@ -87,7 +88,7 @@ class DashPanel(
             bar.addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             segments += view
         }
-        // Flex's Debug page starts with "Process Apps"; the log follows it.
+        // Flex's Debug page starts with "Process Apps" and "Process App Frameworks"; the log follows.
         val process = MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
         process.setText(R.string.dash_process)
         process.setOnClickListener { processApps() }
@@ -95,6 +96,13 @@ class DashPanel(
         margins.marginStart = dp(20)
         margins.marginEnd = dp(20)
         (logPage as? LinearLayout)?.addView(process, 1, margins)
+        val frameworks = MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+        frameworks.setText(R.string.dash_process_frameworks)
+        frameworks.setOnClickListener { processFrameworks() }
+        val fwMargins = spaced(4)
+        fwMargins.marginStart = dp(20)
+        fwMargins.marginEnd = dp(20)
+        (logPage as? LinearLayout)?.addView(frameworks, 2, fwMargins)
         // Only builds made with the no-root part carry its screen.
         val noRootScreen = runCatching { Class.forName("app.flexdroid.ui.NoRootActivity") }.getOrNull()
         if (noRootScreen != null) {

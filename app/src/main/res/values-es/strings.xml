@@ -395,4 +395,11 @@
     <string name="theme_purple">Morado</string>
     <string name="theme_green">Verde</string>
     <string name="theme_red">Vino</string>
+    <string name="dash_process_frameworks">Procesar frameworks de la app</string>
+    <string name="edit_override">Editar sustitución</string>
+    <string name="override_type">Tipo de sustitución</string>
+    <string name="override_value">Valor de la sustitución</string>
+    <string name="override_value_none">(no usado)</string>
+    <string name="override_value_tap">Toca para definir</string>
+    <string name="done">Hecho</string>
 </resources>

@@ -395,4 +395,11 @@
     <string name="theme_purple">Purple</string>
     <string name="theme_green">Green</string>
     <string name="theme_red">Wine red</string>
+    <string name="dash_process_frameworks">Process App Frameworks</string>
+    <string name="edit_override">Edit Override</string>
+    <string name="override_type">Override Type</string>
+    <string name="override_value">Override Value</string>
+    <string name="override_value_none">(not used)</string>
+    <string name="override_value_tap">Tap to set</string>
+    <string name="done">Done</string>
 </resources>

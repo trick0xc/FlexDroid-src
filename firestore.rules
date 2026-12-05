@@ -67,7 +67,7 @@ service cloud.firestore {
       allow create: if verified()
         && request.resource.data.keys().hasOnly(['uid', 'patchId', 'slot', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.slot in ['0', '1', '2', '3', '4']
+        && request.resource.data.slot in ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
         && tid == request.auth.uid + '_' + today() + '_' + request.resource.data.slot
         && request.resource.data.patchId is string
         && request.resource.data.createdAt == request.time
