@@ -147,18 +147,22 @@ class ClassBrowserActivity : BaseListActivity() {
     private fun filter() {
         if (!loaded) return
         val request = ++generation
-        val needle = query.trim()
+        // "bool getUser": a type word first narrows the methods to those that return it.
+        val words = query.trim().split(Regex("\\s+"), 2)
+        val returns = if (words.size == 2) RETURN_WORDS[words[0].lowercase()] else null
+        val needle = if (returns != null) words[1].trim() else query.trim()
         val source = allClasses
         val methods = index
         val hide = hideLibraries
         val withMethods = methods != null && needle.length >= 2
         if (withMethods) progress.visibility = View.VISIBLE
         Bg.run({
-            val classes = source.filter { name ->
+            // With a return type asked for, only methods can match.
+            val classes = if (returns != null) emptyList() else source.filter { name ->
                 (!hide || !isLibrary(name)) && (needle.isEmpty() || name.contains(needle, true))
             }
             val hits = if (withMethods) {
-                methods!!.searchMethods(needle, MAX_METHOD_ROWS) { !hide || !isLibrary(it) }
+                methods!!.searchMethods(needle, MAX_METHOD_ROWS, returns) { !hide || !isLibrary(it) }
             } else emptyList()
             Triple(classes.size, classes.take(MAX_ROWS), hits)
         }) { result ->
@@ -197,7 +201,8 @@ class ClassBrowserActivity : BaseListActivity() {
                     (if (methodRows.isNotEmpty()) listOf(band(R.string.search_methods)) else emptyList()) +
                     methodRows
             )
-            val classText = if (total > shown.size) getString(R.string.class_count_limited, shown.size, total)
+            val classText = if (returns != null) getString(R.string.search_by_return, words[0].lowercase())
+            else if (total > shown.size) getString(R.string.class_count_limited, shown.size, total)
             else getString(R.string.class_count, total)
             showHeader(
                 if (!withMethods) classText
@@ -250,6 +255,31 @@ class ClassBrowserActivity : BaseListActivity() {
 
         /** Big apps have hundreds of thousands of classes; the search narrows them down. */
         const val MAX_ROWS = 2000
+
+        /** Words that, typed before the name, ask for methods returning that type. */
+        val RETURN_WORDS: Map<String, (String) -> Boolean> = run {
+            fun exactly(vararg types: String): (String) -> Boolean = { it in types }
+            val text = exactly("Ljava/lang/String;", "Ljava/lang/CharSequence;")
+            val yesNo = exactly("Z", "Ljava/lang/Boolean;")
+            val anyObject: (String) -> Boolean = { it.startsWith("L") }
+            mapOf(
+                "bool" to yesNo, "boolean" to yesNo,
+                "void" to exactly("V"),
+                "int" to exactly("I", "Ljava/lang/Integer;"),
+                "long" to exactly("J", "Ljava/lang/Long;"),
+                "float" to exactly("F", "Ljava/lang/Float;"),
+                "double" to exactly("D", "Ljava/lang/Double;"),
+                "byte" to exactly("B", "Ljava/lang/Byte;"),
+                "short" to exactly("S", "Ljava/lang/Short;"),
+                "char" to exactly("C", "Ljava/lang/Character;"),
+                "string" to text, "str" to text,
+                "object" to anyObject, "id" to anyObject,
+                "list" to exactly("Ljava/util/List;", "Ljava/util/ArrayList;", "Ljava/util/Collection;"),
+                "map" to exactly("Ljava/util/Map;", "Ljava/util/HashMap;"),
+                "set" to exactly("Ljava/util/Set;", "Ljava/util/HashSet;"),
+                "array" to { type: String -> type.startsWith("[") }
+            )
+        }
 
         val LIBRARY_PREFIXES = listOf(
             "android.", "androidx.", "kotlin.", "kotlinx.", "java.", "javax.",

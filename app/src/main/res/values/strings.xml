@@ -104,7 +104,7 @@
     <string name="advanced_closed">Advanced: Java code  ▸</string>
     <string name="advanced_open">Advanced: Java code  ▾</string>
     <string name="method_count">%1$d method(s) · tap to add, hold to see the class</string>
-    <string name="search_all">Search class, method or text in the code</string>
+    <string name="search_all">Search class, method or text · “bool getUser” filters by return type</string>
     <string name="no_results">No class or method found.</string>
     <string name="method_count_limited">First %1$d methods · tap to add, hold to see the class</string>
     <string name="share_patch">Share patch (.json)</string>
@@ -430,4 +430,5 @@
     <string name="alert">Alert</string>
     <string name="cannot_override">This parameter cannot be overridden.</string>
     <string name="dismiss">Dismiss</string>
+    <string name="search_by_return">Methods that return %1$s</string>
 </resources>

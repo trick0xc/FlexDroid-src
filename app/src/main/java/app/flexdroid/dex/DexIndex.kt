@@ -104,14 +104,19 @@ class DexIndex private constructor(
 
     /**
      * Looks for methods whose name contains [needle] or, from three letters on, whose code
-     * uses a text that contains it. Reads the whole method file once.
+     * uses a text that contains it. With [returns], only methods whose return type it accepts
+     * are kept ("bool getUser"). Reads the whole method file once.
      */
-    fun searchMethods(needle: String, limit: Int, accept: (String) -> Boolean): List<MethodHit> {
+    fun searchMethods(
+        needle: String, limit: Int, returns: ((String) -> Boolean)? = null, accept: (String) -> Boolean
+    ): List<MethodHit> {
         val byName = ArrayList<MethodHit>()
         val byText = ArrayList<MethodHit>()
         val texts = needle.length >= 3
         scan(accept) { className, method ->
-            if (method.name.contains(needle, ignoreCase = true)) {
+            if (returns != null && !returns(method.returnType)) {
+                // Not the kind of method asked for.
+            } else if (method.name.contains(needle, ignoreCase = true)) {
                 byName += MethodHit(className, method)
             } else if (texts && byText.size < limit) {
                 method.strings.firstOrNull { it.contains(needle, ignoreCase = true) }
