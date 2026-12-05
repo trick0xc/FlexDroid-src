@@ -810,6 +810,8 @@ class MainActivity : AppCompatActivity() {
                     cloud.showMine()
                     findViewById<BottomNavigationView>(R.id.tabs).selectedItemId = R.id.tab_cloud
                 }
+                val premiumLabel = if (Cloud.premiumCached(this)) R.string.premium_row_active else R.string.premium_row
+                row("⭐  " + getString(premiumLabel), false) { PremiumActivity.open(this) }
                 card.addView(state, matchWidth(6))
             }
             val out = MaterialButton(this, null, android.R.attr.borderlessButtonStyle)
