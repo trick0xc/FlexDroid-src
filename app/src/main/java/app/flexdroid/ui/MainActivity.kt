@@ -194,11 +194,7 @@ class MainActivity : AppCompatActivity() {
             androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN,
             androidx.recyclerview.widget.ItemTouchHelper.LEFT
         ) {
-            private val red = android.graphics.Paint().apply { color = 0xFFE53935.toInt() }
-            private val word = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFFFFFF.toInt()
-                textAlign = android.graphics.Paint.Align.RIGHT
-            }
+            private val band = DeleteBand()
 
             private fun patchAt(viewHolder: RecyclerView.ViewHolder): Patch? =
                 rowAdapter.current.getOrNull(viewHolder.bindingAdapterPosition)?.payload as? Patch
@@ -219,19 +215,8 @@ class MainActivity : AppCompatActivity() {
                 actionState: Int,
                 isCurrentlyActive: Boolean
             ) {
-                if (actionState == androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_SWIPE && dX < 0) {
-                    val row = viewHolder.itemView
-                    canvas.drawRect(row.right + dX, row.top.toFloat(), row.right.toFloat(), row.bottom.toFloat(), red)
-                    word.textSize = 15f * resources.displayMetrics.scaledDensity
-                    canvas.save()
-                    canvas.clipRect(row.right + dX, row.top.toFloat(), row.right.toFloat(), row.bottom.toFloat())
-                    canvas.drawText(
-                        getString(R.string.delete),
-                        row.right - 20f * resources.displayMetrics.density,
-                        (row.top + row.bottom) / 2f - (word.ascent() + word.descent()) / 2f,
-                        word
-                    )
-                    canvas.restore()
+                if (actionState == androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_SWIPE) {
+                    band.draw(canvas, viewHolder.itemView, dX)
                 }
                 super.onChildDraw(canvas, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
             }

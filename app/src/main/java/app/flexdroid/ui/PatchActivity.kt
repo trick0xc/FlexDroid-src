@@ -46,11 +46,32 @@ class PatchActivity : BaseListActivity() {
         onToggle = { row, isChecked -> (row.payload as? PatchUnit)?.let { setUnitEnabled(it, isChecked) } }
     )
 
-    /** Swipe a unit sideways to remove it; hold and drag to change the order. */
+    /** Swipe a unit to the left to remove it; hold and drag to change the order. */
     private val gestures = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
         ItemTouchHelper.UP or ItemTouchHelper.DOWN,
-        ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+        ItemTouchHelper.LEFT
     ) {
+        private val band = DeleteBand()
+
+        /** "Add units…" stays put; only units are pulled aside. */
+        override fun getSwipeDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int =
+            if (adapter.current.getOrNull(viewHolder.bindingAdapterPosition)?.payload is PatchUnit) {
+                super.getSwipeDirs(recyclerView, viewHolder)
+            } else 0
+
+        override fun onChildDraw(
+            canvas: android.graphics.Canvas,
+            recyclerView: RecyclerView,
+            viewHolder: RecyclerView.ViewHolder,
+            dX: Float,
+            dY: Float,
+            actionState: Int,
+            isCurrentlyActive: Boolean
+        ) {
+            if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE) band.draw(canvas, viewHolder.itemView, dX)
+            super.onChildDraw(canvas, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+        }
+
         override fun onMove(
             recyclerView: RecyclerView,
             viewHolder: RecyclerView.ViewHolder,
