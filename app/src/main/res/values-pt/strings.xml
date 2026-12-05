@@ -273,7 +273,7 @@
     <string name="info_created">Criado</string>
     <string name="info_made_on">Feito na versão do app</string>
     <string name="info_installed">Versão instalada aqui</string>
-    <string name="err_daily_limit">Você já baixou 10 patches novos hoje. O limite volta à meia-noite (UTC).</string>
+    <string name="err_daily_limit">Você já baixou 100 patches novos hoje. O limite volta à meia-noite (UTC).</string>
     <string name="err_not_signed_in_download">Entre na sua conta em Ajustes para baixar patches.</string>
     <string name="err_not_signed_in_vote">Entre na sua conta em Ajustes para votar.</string>
     <string name="err_vote_needs_download">Só quem baixou o patch pode votar nele.</string>
@@ -384,10 +384,10 @@
     <string name="noroot_outdated">Com um FlexDroid antigo · toque para reempacotar</string>
     <string name="noroot_repacked_over">Pronto. Este app já era reempacotado, então vá direto ao passo 3: instala por cima e mantém os dados.</string>
     <string name="native_value_hint">0, 1, true, false, 0x10…</string>
-    <string name="native_value_help">Função de %1$s. Seja qual for a chamada, ela só vai devolver este número inteiro (true = 1, false = 0). Experimental: use em funções que devolvem número ou sim/não; em outras o app pode fechar. Reinicie o app depois de mudar.</string>
+    <string name="native_value_help">Função de %1$s. Valor de retorno: um número inteiro faz a função devolvê-lo sem rodar; vazio deixa ela rodar e mantém o resultado dela. Argumentos: um número inteiro substitui aquele argumento; vazio deixa passar. Só números (true = 1, false = 0, 0x10…), não decimais nem texto. Experimental: uma escolha errada pode fechar o app. Reinicie o app depois de mudar.</string>
     <string name="native_value_bad">Isso não é um número inteiro.</string>
     <string name="native_unit_saved">Unit salva no patch</string>
-    <string name="native_view_only">Funções "Método Java" abrem a classe. Toque em qualquer outra para fazê-la devolver um número (experimental).</string>
+    <string name="native_view_only">Funções "Método Java" abrem a classe. Toque em qualquer outra para mudar o que ela devolve ou os argumentos que recebe (experimental).</string>
     <string name="setting_theme">Tema</string>
     <string name="theme_navy">Azul-marinho (padrão)</string>
     <string name="theme_black">Preto (AMOLED)</string>
@@ -402,4 +402,7 @@
     <string name="override_value_none">(não usado)</string>
     <string name="override_value_tap">Toque para definir</string>
     <string name="done">Concluir</string>
+    <string name="native_system">Biblioteca do sistema</string>
+    <string name="native_pass_hint">vazio = deixa passar</string>
+    <string name="native_nothing">Preencha o valor de retorno ou pelo menos um argumento.</string>
 </resources>

@@ -83,7 +83,7 @@ object Cloud {
     const val GONE = "GONE"
 
     /** New patches an account can download per day. The rules enforce it; this is for the texts. */
-    const val DOWNLOADS_PER_DAY = 10
+    const val DOWNLOADS_PER_DAY = 100
 
     /** A patch reported by this many accounts is no longer listed. */
     const val REPORT_LIMIT = 5
@@ -343,14 +343,22 @@ object Cloud {
             runCatching { http("GET", "$FIRESTORE/grants/${uid}_$id", null, JSON, token) }.isSuccess
         if (!granted) {
             val day = serverDay()
-            var slot = -1
-            for (candidate in 0 until DOWNLOADS_PER_DAY) {
-                val used = runCatching { http("GET", "$FIRESTORE/tickets/${uid}_${day}_$candidate", null, JSON, token) }
-                if (used.isSuccess) continue
-                if (used.exceptionOrNull()?.message != "NOT_FOUND") throw used.exceptionOrNull()!!
-                slot = candidate
-                break
+            // Tickets are taken in order, so the used ones are 0..n-1: look for n by halving.
+            fun used(candidate: Int): Boolean {
+                val found = runCatching { http("GET", "$FIRESTORE/tickets/${uid}_${day}_$candidate", null, JSON, token) }
+                if (found.isSuccess) return true
+                if (found.exceptionOrNull()?.message != "NOT_FOUND") throw found.exceptionOrNull()!!
+                return false
             }
+            var low = 0
+            var high = DOWNLOADS_PER_DAY
+            while (low < high) {
+                val middle = (low + high) / 2
+                if (used(middle)) low = middle + 1 else high = middle
+            }
+            // A gap can only come from another device downloading at the same moment: walk past it.
+            while (low < DOWNLOADS_PER_DAY && used(low)) low++
+            val slot = if (low < DOWNLOADS_PER_DAY) low else -1
             if (slot < 0) throw CloudException(DAILY_LIMIT)
             val ticketId = "${uid}_${day}_$slot"
             fun create(path: String, fields: JSONObject) = JSONObject()

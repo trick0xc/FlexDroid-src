@@ -6,7 +6,7 @@ import app.flexdroid.model.Shared
 
 /**
  * The units that point at a function of a native library, handed to libflexnative.so, which
- * replaces each function by one that only returns the unit's value.
+ * replaces each function by one that returns the unit's value, changes its arguments, or both.
  */
 object NativeBridge {
 
@@ -31,12 +31,19 @@ object NativeBridge {
             return
         }
         for (unit in units) {
-            val value = unit.nativeValue
+            val keepsResult = unit.returnOverride.mode == app.flexdroid.model.Mode.KEEP
+            val value = if (keepsResult) 0L else unit.nativeValue
             if (value == null) {
                 Log.e(Shared.TAG, "native: \"${unit.returnOverride.value}\" is not a whole number (${unit.methodName})")
                 continue
             }
-            when (set(unit.nativeLibrary, unit.methodName, value)) {
+            var mask = 0
+            val args = LongArray(PatchUnit.NATIVE_ARGS)
+            for ((index, number) in unit.nativeArgs) {
+                mask = mask or (1 shl index)
+                args[index] = number
+            }
+            when (set(unit.nativeLibrary, unit.methodName, !keepsResult, value, mask, args)) {
                 1 -> Log.i(Shared.TAG, "native: ${unit.methodName} waits for ${unit.nativeLibrary} to be loaded")
                 0 -> Log.e(Shared.TAG, "native: too many native units; ${unit.methodName} ignored")
                 -1 -> Log.e(Shared.TAG, "native: name too long: ${unit.methodName}")
@@ -46,5 +53,5 @@ object NativeBridge {
 
     @JvmStatic external fun ready(): Boolean
     @JvmStatic external fun clear()
-    @JvmStatic external fun set(library: String, symbol: String, value: Long): Int
+    @JvmStatic external fun set(library: String, symbol: String, hasValue: Boolean, value: Long, argMask: Int, args: LongArray): Int
 }

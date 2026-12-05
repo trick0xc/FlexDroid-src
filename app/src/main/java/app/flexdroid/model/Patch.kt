@@ -76,17 +76,12 @@ data class PatchUnit(
     val nativeLibrary: String get() = className.removePrefix(NATIVE_PREFIX)
 
     /** The number a native unit returns: decimal, 0x hex, true or false. Null when it is none of these. */
-    val nativeValue: Long?
-        get() {
-            val text = returnOverride.value.trim().lowercase()
-            return when {
-                text == "true" -> 1L
-                text == "false" -> 0L
-                text.startsWith("0x") -> text.drop(2).toLongOrNull(16)
-                text.startsWith("-0x") -> text.drop(3).toLongOrNull(16)?.let { -it }
-                else -> text.toLongOrNull()
-            }
-        }
+    val nativeValue: Long? get() = number(returnOverride.value)
+
+    /** The arguments a native unit replaces (position to number); texts that are no number are left out. */
+    val nativeArgs: Map<Int, Long>
+        get() = argOverrides.filter { it.key in 0 until NATIVE_ARGS && it.value.mode == Mode.VALUE }
+            .mapNotNull { (index, override) -> number(override.value)?.let { index to it } }.toMap()
 
     /** Identity of the method this unit points to, ignoring the overrides. */
     val signature: String
@@ -121,6 +116,21 @@ data class PatchUnit(
         /** How many texts are kept to find the method again. */
         const val MAX_HINTS = 8
         const val NATIVE_PREFIX = "lib:"
+
+        /** How many leading arguments of a native function can be replaced. */
+        const val NATIVE_ARGS = 8
+
+        /** A whole number as typed: decimal, 0x hex, true or false. Null when it is none of these. */
+        fun number(typed: String): Long? {
+            val text = typed.trim().lowercase()
+            return when {
+                text == "true" -> 1L
+                text == "false" -> 0L
+                text.startsWith("0x") -> text.drop(2).toLongOrNull(16)
+                text.startsWith("-0x") -> text.drop(3).toLongOrNull(16)?.let { -it }
+                else -> text.toLongOrNull()
+            }
+        }
 
         fun native(library: String, symbol: String, value: String) = PatchUnit(
             className = NATIVE_PREFIX + library, methodName = symbol, paramTypes = emptyList(),

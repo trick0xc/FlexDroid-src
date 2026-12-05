@@ -36,6 +36,20 @@ object NativeLibs {
     }
 
     /**
+     * The libraries of Android itself that every app has in memory (libc, libssl, …), by name.
+     * They are kept as plain files: [Library.apk] is empty and [Library.entry] is the path.
+     */
+    fun system(): List<Library> {
+        val wide = android.os.Process.is64Bit()
+        val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull { it.contains("64") == wide } ?: ""
+        val folder = java.io.File(if (wide) "/system/lib64" else "/system/lib")
+        return folder.listFiles().orEmpty()
+            .filter { it.name.endsWith(".so") && it.isFile && it.canRead() }
+            .map { Library(it.name, abi, "", it.path, it.length()) }
+            .sortedBy { it.name.lowercase() }
+    }
+
+    /**
      * The Java method a JNI function implements (class name to method name), or null when the
      * symbol is not one. Such a function is `Java_` + class + `_` + method, with `_1` for an
      * underscore, `_0xxxx` for another character, and `__` before the argument types of an overload.
@@ -70,7 +84,7 @@ object NativeLibs {
 
     /** The names of the functions the library exports, sorted. Reads the whole library into memory. */
     fun functions(library: Library): List<String> {
-        val bytes = ZipFile(library.apk).use { zip ->
+        val bytes = if (library.apk.isEmpty()) java.io.File(library.entry).readBytes() else ZipFile(library.apk).use { zip ->
             zip.getInputStream(zip.getEntry(library.entry)).use { input ->
                 val out = ByteArrayOutputStream()
                 input.copyTo(out)

@@ -273,7 +273,7 @@
     <string name="info_created">Created</string>
     <string name="info_made_on">Made on app version</string>
     <string name="info_installed">Version installed here</string>
-    <string name="err_daily_limit">You have already downloaded 10 new patches today. The limit resets at midnight (UTC).</string>
+    <string name="err_daily_limit">You have already downloaded 100 new patches today. The limit resets at midnight (UTC).</string>
     <string name="err_not_signed_in_download">Sign in to your account in Settings to download patches.</string>
     <string name="err_not_signed_in_vote">Sign in to your account in Settings to vote.</string>
     <string name="err_vote_needs_download">Only those who downloaded the patch can vote on it.</string>
@@ -384,10 +384,10 @@
     <string name="noroot_outdated">Carries an older FlexDroid · tap to repackage</string>
     <string name="noroot_repacked_over">Done. This app was repackaged before, so go straight to step 3: it installs over it and keeps the data.</string>
     <string name="native_value_hint">0, 1, true, false, 0x10…</string>
-    <string name="native_value_help">Function of %1$s. Whatever it is called with, it will only return this whole number (true = 1, false = 0). Experimental: use it on functions that return a number or a yes/no; on others the app may crash. Restart the app after changing it.</string>
+    <string name="native_value_help">Function of %1$s. Return value: a whole number makes the function return it without running; empty lets it run and keeps its own result. Arguments: a whole number replaces that argument; empty passes it through. Numbers only (true = 1, false = 0, 0x10…), not decimals or text. Experimental: a wrong choice can close the app. Restart the app after changing it.</string>
     <string name="native_value_bad">That is not a whole number.</string>
     <string name="native_unit_saved">Unit saved in the patch</string>
-    <string name="native_view_only">"Java method" functions open their class. Tap any other function to make it return a number (experimental).</string>
+    <string name="native_view_only">"Java method" functions open their class. Tap any other function to change what it returns or the arguments it gets (experimental).</string>
     <string name="setting_theme">Theme</string>
     <string name="theme_navy">Navy (default)</string>
     <string name="theme_black">Black (AMOLED)</string>
@@ -402,4 +402,7 @@
     <string name="override_value_none">(not used)</string>
     <string name="override_value_tap">Tap to set</string>
     <string name="done">Done</string>
+    <string name="native_system">System library</string>
+    <string name="native_pass_hint">empty = pass-through</string>
+    <string name="native_nothing">Fill in the return value or at least one argument.</string>
 </resources>
