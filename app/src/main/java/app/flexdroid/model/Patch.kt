@@ -254,6 +254,9 @@ object Shared {
     const val KEY_PATCHES = "patches"
     const val TAG = "FlexDroid"
 
+    /** FlexDroid's own package: patches for it are never applied nor listed. */
+    const val SELF = "app.flexdroid"
+
     /** Package name that stands for the Android system itself (system_server). */
     const val SYSTEM = "android"
 }

@@ -88,7 +88,13 @@ service cloud.firestore {
         && gid == request.auth.uid + '_' + request.resource.data.patchId
         && request.resource.data.createdAt == request.time
         && request.resource.data.ticket is string
+        && request.resource.data.patchId.matches('^[A-Za-z0-9-]{1,64}$')
         && exists(/databases/$(database)/documents/patches/$(request.resource.data.patchId))
+        // A rejected patch, or one against FlexDroid itself, is not handed out any more.
+        && get(/databases/$(database)/documents/patches/$(request.resource.data.patchId)).data.get('status', '') != 'rejected'
+        && get(/databases/$(database)/documents/patches/$(request.resource.data.patchId)).data.packageName != 'app.flexdroid'
+        // The ticket is one of today's hundred, and nothing else.
+        && request.resource.data.ticket.matches('^' + request.auth.uid + '_' + today() + '_([0-9]|[1-9][0-9])$')
         && !exists(/databases/$(database)/documents/tickets/$(request.resource.data.ticket))
         && getAfter(/databases/$(database)/documents/tickets/$(request.resource.data.ticket)).data.patchId
              == request.resource.data.patchId
@@ -104,7 +110,7 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.json is string && request.resource.data.json.size() <= 100000
         && getAfter(/databases/$(database)/documents/patches/$(id)).data.ownerUid == request.auth.uid;
-      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      allow delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || moderator());
     }
 
     // "Works" / "does not work": one vote per account and patch, which can change side.
@@ -148,6 +154,8 @@ service cloud.firestore {
           && data.description is string && data.description.size() <= 500
           && data.author is string && data.author.size() <= 40
           && data.packageName is string && data.packageName.matches('^[A-Za-z0-9._]{1,200}$')
+          // Patches against FlexDroid itself are not kept in the library.
+          && data.packageName != 'app.flexdroid'
           && data.appVersion is string && data.appVersion.size() <= 60
           && data.units is int && data.units > 0 && data.units <= 1000
           && data.hasCode is bool
@@ -257,8 +265,8 @@ service cloud.firestore {
             && now('fails') == was('fails') + 1 && now('works') == was('works') - 1)
         );
 
-      // Only the account that published a patch can remove it.
-      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      // The account that published a patch can remove it, and so can the moderator.
+      allow delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || moderator());
 
       // Comments on a patch. Anyone reads them; a confirmed account writes under its own
       // name; a comment is never edited, and its writer or the patch's owner can remove it.

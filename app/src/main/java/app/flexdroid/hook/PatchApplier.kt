@@ -47,6 +47,8 @@ object PatchApplier {
 
     /** @param packageName the app the patches are looked up for; the system passes [Shared.SYSTEM] */
     fun apply(param: PackageParam, packageName: String = param.packageName) {
+        // FlexDroid never patches itself: its limits are not for a patch to change.
+        if (packageName == Shared.SELF || param.packageName == Shared.SELF) return
         val classLoader = param.hostClassLoader ?: return
         val session = Session(param, packageName, classLoader)
         load(session, read(session).orEmpty(), reloaded = false)

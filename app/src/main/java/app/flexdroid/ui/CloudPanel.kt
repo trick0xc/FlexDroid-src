@@ -176,7 +176,7 @@ class CloudPanel(
         // Patches reported by several accounts leave the lists; their owner still sees them.
         val moderator = Cloud.isModerator(activity)
         // Rejected patches are seen by their owner and by the moderator only.
-        val visible = entries.filter {
+        val visible = entries.filter { it.packageName != app.flexdroid.model.Shared.SELF }.filter {
             mine(it) || moderator || (it.status != "rejected" && (it.status == "approved" || it.reports < Cloud.REPORT_LIMIT))
         }
         val backRow = Row(
