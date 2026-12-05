@@ -10,10 +10,9 @@ service cloud.firestore {
     }
 
     // The day of the request (UTC), as written in the ids of the download tickets.
-    // The account that looks after the library: the one holding the author name "dhg0x".
-    // The owner is pinned by account id (uid), which Firebase Auth signs into every
-    // request and nobody can forge: the app only shows owner buttons, the server decides.
-    // The author-name lookup stays as a fallback in case the account is ever remade.
+    // The account that looks after the library. It is pinned by account id (uid), which
+    // Firebase Auth signs into every request and nobody can forge; the author-name lookup
+    // stays as a fallback in case the account is ever remade.
     function moderator() {
       return request.auth != null
         && (request.auth.uid == '54B1fdwVfqbbqrwJ8JLbAL0JPlq1'
@@ -21,17 +20,6 @@ service cloud.firestore {
     }
     function today() {
       return string(request.time.year()) + '-' + string(request.time.month()) + '-' + string(request.time.day());
-    }
-
-    // A paying account. premium/{account} is written only by the owner (dhg0x); the
-    // account reads only its own. "active" true means premium; an "until" in the future
-    // keeps it, so the same document works for a lifetime pass or a timed one.
-    function premium() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/premium/$(request.auth.uid))
-        && get(/databases/$(database)/documents/premium/$(request.auth.uid)).data.get('active', false) == true
-        && (!('until' in get(/databases/$(database)/documents/premium/$(request.auth.uid)).data)
-            || get(/databases/$(database)/documents/premium/$(request.auth.uid)).data.until > request.time);
     }
 
     // Author names. Each one belongs to a single account, and each account has a single
@@ -105,15 +93,6 @@ service cloud.firestore {
              == request.resource.data.patchId
         && getAfter(/databases/$(database)/documents/tickets/$(request.resource.data.ticket)).data.uid
              == request.auth.uid;
-      // A premium account has no daily limit: it makes a grant with no ticket at all.
-      allow create: if verified() && premium()
-        && request.resource.data.keys().hasOnly(['uid', 'patchId', 'ticket', 'createdAt'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.patchId is string
-        && gid == request.auth.uid + '_' + request.resource.data.patchId
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.ticket == 'premium'
-        && exists(/databases/$(database)/documents/patches/$(request.resource.data.patchId));
     }
     match /contents/{id} {
       allow get: if request.auth != null
@@ -349,35 +328,6 @@ service cloud.firestore {
             && moved(0 - worth(resource.data));
         }
       }
-    }
-
-    // Who is premium. Only the owner (dhg0x) writes these; an account reads only its own.
-    // Set { active: true } for a lifetime pass, or add { until: <timestamp> } for a timed one.
-    match /premium/{uid} {
-      allow get: if request.auth != null && (uid == request.auth.uid || moderator());
-      allow write: if moderator();
-    }
-
-    // "I paid": an account leaves its id and name so the owner knows whom to make premium.
-    // The owner reads the collection in the console and deletes a request once it is handled.
-    match /premiumRequests/{uid} {
-      allow get: if request.auth != null && (uid == request.auth.uid || moderator());
-      // The owner lists them in the app to see who paid.
-      allow list: if moderator();
-      allow create, update: if verified()
-        && uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid', 'name', 'createdAt'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.name is string && request.resource.data.name.size() <= 40
-        && request.resource.data.createdAt == request.time;
-      allow delete: if moderator();
-    }
-
-    // Public settings the owner changes without a new build (the premium price, the Pix
-    // key, the contact for the payment proof). Anyone reads; only the owner writes.
-    match /config/{doc} {
-      allow read: if true;
-      allow write: if moderator();
     }
 
     // A small profile picture per account, kept as text.

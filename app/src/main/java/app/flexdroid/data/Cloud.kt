@@ -343,41 +343,53 @@ object Cloud {
             runCatching { http("GET", "$FIRESTORE/grants/${uid}_$id", null, JSON, token) }.isSuccess
         if (!granted) {
             val day = serverDay()
-            val counted = countedWrite(id, fresh, day)
-            if (premiumNow(context, uid, token)) {
-                // Premium: no daily limit, a grant with no ticket at all.
-                val grant = createDoc(
-                    "grants/${uid}_$id",
-                    JSONObject().put("uid", string(uid)).put("patchId", string(id)).put("ticket", string("premium"))
-                )
-                val withTrend = runCatching { commit(listOf(grant, counted), token) }
-                if (withTrend.isFailure) commit(listOf(grant, increment(id, "downloads", 1)), token)
-                left = null
-            } else {
-                var slot = -1
-                for (candidate in 0 until DOWNLOADS_PER_DAY) {
-                    val used = runCatching { http("GET", "$FIRESTORE/tickets/${uid}_${day}_$candidate", null, JSON, token) }
-                    if (used.isSuccess) continue
-                    if (used.exceptionOrNull()?.message != "NOT_FOUND") throw used.exceptionOrNull()!!
-                    slot = candidate
-                    break
-                }
-                if (slot < 0) throw CloudException(DAILY_LIMIT)
-                val ticketId = "${uid}_${day}_$slot"
-                val ticket = createDoc(
-                    "tickets/$ticketId",
-                    JSONObject().put("uid", string(uid)).put("patchId", string(id)).put("slot", string(slot.toString()))
-                )
-                val grant = createDoc(
-                    "grants/${uid}_$id",
-                    JSONObject().put("uid", string(uid)).put("patchId", string(id)).put("ticket", string(ticketId))
-                )
-                val withTrend = runCatching { commit(listOf(ticket, grant, counted), token) }
-                // Someone else downloading at the same moment makes the day's count stale: the
-                // download still goes through, counted only in the total.
-                if (withTrend.isFailure) commit(listOf(ticket, grant, increment(id, "downloads", 1)), token)
-                left = DOWNLOADS_PER_DAY - 1 - slot
+            var slot = -1
+            for (candidate in 0 until DOWNLOADS_PER_DAY) {
+                val used = runCatching { http("GET", "$FIRESTORE/tickets/${uid}_${day}_$candidate", null, JSON, token) }
+                if (used.isSuccess) continue
+                if (used.exceptionOrNull()?.message != "NOT_FOUND") throw used.exceptionOrNull()!!
+                slot = candidate
+                break
             }
+            if (slot < 0) throw CloudException(DAILY_LIMIT)
+            val ticketId = "${uid}_${day}_$slot"
+            fun create(path: String, fields: JSONObject) = JSONObject()
+                .put("update", JSONObject().put("name", "$DOCUMENTS/$path").put("fields", fields))
+                .put("currentDocument", JSONObject().put("exists", false))
+                .put(
+                    "updateTransforms",
+                    JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
+                )
+            val ticket = create(
+                "tickets/$ticketId",
+                JSONObject().put("uid", string(uid)).put("patchId", string(id)).put("slot", string(slot.toString()))
+            )
+            val grant = create(
+                "grants/${uid}_$id",
+                JSONObject().put("uid", string(uid)).put("patchId", string(id)).put("ticket", string(ticketId))
+            )
+            // The download also counts for today's "trending".
+            val sameDay = text(fresh, "trendDay") == day
+            val counted = JSONObject()
+                .put(
+                    "update",
+                    JSONObject().put("name", "$DOCUMENTS/$COLLECTION/$id").put(
+                        "fields",
+                        JSONObject().put("trendDay", string(day))
+                            .put("trend", integer(if (sameDay) number(fresh, "trend").toInt() + 1 else 1))
+                    )
+                )
+                .put("updateMask", JSONObject().put("fieldPaths", JSONArray().put("trendDay").put("trend")))
+                .put("currentDocument", JSONObject().put("exists", true))
+                .put(
+                    "updateTransforms",
+                    JSONArray().put(JSONObject().put("fieldPath", "downloads").put("increment", integer(1)))
+                )
+            val withTrend = runCatching { commit(listOf(ticket, grant, counted), token) }
+            // Someone else downloading at the same moment makes the day's count stale: the
+            // download still goes through, counted only in the total.
+            if (withTrend.isFailure) commit(listOf(ticket, grant, increment(id, "downloads", 1)), token)
+            left = DOWNLOADS_PER_DAY - 1 - slot
         }
         val contents = runCatching { http("GET", "$FIRESTORE/contents/$id", null, JSON, token) }
         if (contents.isSuccess) {
@@ -734,154 +746,6 @@ object Cloud {
         http("DELETE", "$FIRESTORE/$COLLECTION/${checked(id)}", null, JSON, token)
         // The units go too; a failure here leaves nothing anyone else can read.
         runCatching { http("DELETE", "$FIRESTORE/contents/$id", null, JSON, token) }
-    }
-
-    /** The premium price, the Pix key, the contact and the Cloud Functions base URL. */
-    class PremiumInfo(val price: String, val pix: String, val contact: String, val fn: String)
-
-    /** Reads config/premium. Needs no account; falls back to the built-in defaults. */
-    fun premiumInfo(): PremiumInfo {
-        val found = runCatching { http("GET", "$FIRESTORE/config/premium", null, JSON, null) }
-        val fields = found.getOrNull()?.let { JSONObject(it).optJSONObject("fields") } ?: JSONObject()
-        return PremiumInfo(
-            price = text(fields, "price").ifBlank { DEFAULT_PRICE },
-            pix = text(fields, "pix").ifBlank { DEFAULT_PIX },
-            contact = text(fields, "contact"),
-            fn = text(fields, "fn").ifBlank { DEFAULT_FN }
-        )
-    }
-
-    /** A Pix charge made by the server: the copia-e-cola code and a QR image (PNG, Base64). */
-    class PixCharge(val code: String, val qrBase64: String, val paymentId: String, val alreadyPremium: Boolean)
-
-    /**
-     * Asks the Cloud Function for a Pix charge for this account. Once it is paid, the
-     * Mercado Pago webhook makes the account premium on its own; the app only polls.
-     * @throws CloudException when the automatic payment is not set up or the call fails
-     */
-    fun createPix(context: Context, base: String): PixCharge {
-        val (token, _) = verifiedSession(context)
-        val answer = JSONObject(http("POST", "${base.trimEnd('/')}/createPix", "{}", JSON, token))
-        if (answer.optBoolean("premium")) {
-            prefs(context).edit().putBoolean("premium", true).apply()
-            return PixCharge("", "", "", true)
-        }
-        return PixCharge(
-            answer.optString("code"),
-            answer.optString("qrBase64"),
-            answer.optString("paymentId"),
-            false
-        )
-    }
-
-    /** The owner's account id. The rules pin it too, so this is only for showing owner tools. */
-    const val OWNER_UID = "54B1fdwVfqbbqrwJ8JLbAL0JPlq1"
-    private const val DEFAULT_PRICE = "R$ 19,90"
-    private const val DEFAULT_PIX = "12696264694"
-    private const val DEFAULT_FN = "https://us-central1-flexdroid.cloudfunctions.net"
-
-    /** Whether this is the owner's account. The server decides for real; this is for the UI. */
-    fun isOwner(context: Context): Boolean = uid(context) == OWNER_UID
-
-    /** Someone who tapped "I paid" and is waiting to be made premium. */
-    class PaidRequest(val uid: String, val name: String, val createdAt: Long)
-
-    /** Everyone waiting to be made premium, newest first. Only the owner may read this. */
-    fun premiumRequests(context: Context): List<PaidRequest> {
-        val (token, _) = session(context)
-        val answer = JSONObject(
-            http("GET", "$FIRESTORE/premiumRequests?pageSize=200", null, JSON, token).ifBlank { "{}" }
-        )
-        val documents = answer.optJSONArray("documents") ?: return emptyList()
-        val result = ArrayList<PaidRequest>()
-        for (i in 0 until documents.length()) {
-            val document = documents.getJSONObject(i)
-            val fields = document.optJSONObject("fields") ?: continue
-            result += PaidRequest(
-                document.getString("name").substringAfterLast('/'),
-                text(fields, "name"),
-                time(fields, "createdAt")
-            )
-        }
-        return result.sortedByDescending { it.createdAt }
-    }
-
-    /** Makes an account premium (or turns it off), and clears its "I paid" note. Owner only. */
-    fun setPremium(context: Context, targetUid: String, active: Boolean) {
-        val token = session(context).first
-        val set = JSONObject()
-            .put(
-                "update",
-                JSONObject().put("name", "$DOCUMENTS/premium/${checked(targetUid)}")
-                    .put("fields", JSONObject().put("active", JSONObject().put("booleanValue", active)))
-            )
-            .put("updateMask", JSONObject().put("fieldPaths", JSONArray().put("active")))
-        commit(listOf(set), token)
-        // The request is done with once the account is premium.
-        if (active) runCatching { http("DELETE", "$FIRESTORE/premiumRequests/$targetUid", null, JSON, token) }
-    }
-
-    /** The last answer the server gave about this account being premium. */
-    fun premiumCached(context: Context): Boolean = prefs(context).getBoolean("premium", false)
-
-    /** Asks the server whether the signed-in account is premium and remembers the answer. */
-    fun isPremium(context: Context): Boolean {
-        val (token, uid) = session(context)
-        return premiumNow(context, uid, token)
-    }
-
-    private fun premiumNow(context: Context, uid: String, token: String): Boolean {
-        val found = runCatching { http("GET", "$FIRESTORE/premium/$uid", null, JSON, token) }
-        val fields = found.getOrNull()?.let { JSONObject(it).optJSONObject("fields") }
-        val active = fields?.optJSONObject("active")?.optBoolean("booleanValue") == true
-        prefs(context).edit().putBoolean("premium", active).apply()
-        return active
-    }
-
-    /** Leaves a note for the owner that this account paid, so it can be made premium. */
-    fun requestPremium(context: Context) {
-        val (token, uid) = verifiedSession(context)
-        val who = name(context)
-        val write = JSONObject()
-            .put(
-                "update",
-                JSONObject().put("name", "$DOCUMENTS/premiumRequests/$uid")
-                    .put("fields", JSONObject().put("uid", string(uid)).put("name", string(who.take(40))))
-            )
-            .put(
-                "updateTransforms",
-                JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
-            )
-        commit(listOf(write), token)
-    }
-
-    /** A new document with a "createdAt" set to the server's clock, for tickets and grants. */
-    private fun createDoc(path: String, fields: JSONObject) = JSONObject()
-        .put("update", JSONObject().put("name", "$DOCUMENTS/$path").put("fields", fields))
-        .put("currentDocument", JSONObject().put("exists", false))
-        .put(
-            "updateTransforms",
-            JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME"))
-        )
-
-    /** The write that adds one to a patch's downloads and to today's trend. */
-    private fun countedWrite(id: String, fresh: JSONObject, day: String): JSONObject {
-        val sameDay = text(fresh, "trendDay") == day
-        return JSONObject()
-            .put(
-                "update",
-                JSONObject().put("name", "$DOCUMENTS/$COLLECTION/$id").put(
-                    "fields",
-                    JSONObject().put("trendDay", string(day))
-                        .put("trend", integer(if (sameDay) number(fresh, "trend").toInt() + 1 else 1))
-                )
-            )
-            .put("updateMask", JSONObject().put("fieldPaths", JSONArray().put("trendDay").put("trend")))
-            .put("currentDocument", JSONObject().put("exists", true))
-            .put(
-                "updateTransforms",
-                JSONArray().put(JSONObject().put("fieldPath", "downloads").put("increment", integer(1)))
-            )
     }
 
     private fun increment(id: String, field: String, by: Int) = JSONObject().put(
