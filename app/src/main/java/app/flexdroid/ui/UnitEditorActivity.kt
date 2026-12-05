@@ -50,13 +50,14 @@ class UnitEditorActivity : AppCompatActivity() {
             return when (option.mode) {
                 Mode.KEEP -> Override.KEEP
                 Mode.NULL, Mode.SELF, Mode.EMPTY -> Override(option.mode)
-                Mode.VALUE, Mode.ENUM, Mode.ARG -> Override(option.mode, option.fixedValue ?: value)
+                Mode.VALUE, Mode.ENUM, Mode.ARG, Mode.TYPED -> Override(option.mode, option.fixedValue ?: value)
             }
         }
 
         /** What the row shows on its right side. */
         fun summary(): String {
             val option = options[selected.coerceIn(0, options.lastIndex)]
+            if (option.mode == Mode.TYPED && value.isNotEmpty()) return Types.describeTyped(value)
             return if (option.needsInput && value.isNotEmpty()) value else option.label
         }
     }
@@ -262,7 +263,10 @@ class UnitEditorActivity : AppCompatActivity() {
                 options += Option("false", Mode.VALUE, "false")
             }
             Types.Kind.TEXT -> options += Option(getString(R.string.opt_value), Mode.VALUE)
-            Types.Kind.OBJECT -> Unit
+            // Flex's "Choose Type" for an `id`: a string, a number, a colour or a date.
+            Types.Kind.OBJECT -> if (Types.takesTyped(type) && type !in enumTypes) {
+                options += Option(getString(R.string.opt_value), Mode.TYPED)
+            }
         }
         if (Types.hasEmpty(type)) options += Option(getString(R.string.opt_empty), Mode.EMPTY)
         if (type in enumTypes) options += Option(getString(R.string.opt_enum), Mode.ENUM)
@@ -364,29 +368,33 @@ class UnitEditorActivity : AppCompatActivity() {
     }
 
     /**
-     * Flex's "Edit Override" screen: the override's type and value shown together, each its own
-     * row that opens its own chooser. The rows refresh as the choices change.
+     * Flex's "Edit Override" screen. "Override Type" is the slot's type; where the slot takes any
+     * object it opens "Choose Type" (a string, a number, a colour or a date). "Override Value"
+     * opens "Choose Value": the custom value of that type, the other choices, and pass-through last.
      */
     private fun editOverride(slot: Slot) {
         val container = LinearLayout(this)
         container.orientation = LinearLayout.VERTICAL
         container.setPadding(dp(8), dp(8), dp(8), 0)
 
-        fun typeLabel() = slot.options[slot.selected.coerceIn(0, slot.options.lastIndex)].label
-        fun needsInput() = slot.options[slot.selected.coerceIn(0, slot.options.lastIndex)].needsInput
-        fun valueLabel() =
-            if (needsInput()) slot.value.ifBlank { getString(R.string.override_value_tap) }
-            else getString(R.string.override_value_none)
+        val typedAt = slot.options.indexOfFirst { it.mode == Mode.TYPED }
+        fun chosen() = slot.options[slot.selected.coerceIn(0, slot.options.lastIndex)]
+        // The kind picked under "Override Type"; empty while the slot is left as any object.
+        var kind = if (chosen().mode == Mode.TYPED) slot.value.substringBefore(':', "") else ""
+        val kindNames = mapOf("string" to "String", "number" to "Number", "color" to "Color", "date" to "Date")
+        fun typeLabel() = kindNames[kind] ?: Types.short(slot.type)
+        fun valueLabel() = if (chosen().mode == Mode.KEEP) getString(R.string.pass_through) else slot.summary()
 
         lateinit var typeView: TextView
         lateinit var valueView: TextView
         val refresh = {
+            if (chosen().mode == Mode.TYPED) kind = slot.value.substringBefore(':', "")
             typeView.text = typeLabel()
             valueView.text = valueLabel()
             slot.valueView.text = slot.summary()
         }
 
-        fun overrideRow(section: Int, value: () -> String, onClick: () -> Unit): TextView {
+        fun overrideRow(section: Int, value: () -> String, arrow: Boolean, onClick: () -> Unit): TextView {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.VERTICAL
             row.setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -396,18 +404,80 @@ class UnitEditorActivity : AppCompatActivity() {
             head.letterSpacing = 0.08f
             head.setTextColor(getColor(R.color.accent))
             row.addView(head)
+            val line = LinearLayout(this)
+            line.gravity = android.view.Gravity.CENTER_VERTICAL
             val shown = TextView(this)
             shown.textSize = 16f
             shown.text = value()
-            row.addView(shown, matchWidth(4))
-            row.setOnClickListener { onClick() }
+            line.addView(shown, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            if (arrow) {
+                val mark = TextView(this)
+                mark.setText(R.string.chevron)
+                mark.textSize = 20f
+                mark.setTextColor(getColor(R.color.hint_text))
+                line.addView(mark)
+                row.setOnClickListener { onClick() }
+            }
+            row.addView(line, matchWidth(4))
             container.addView(row, matchWidth(4))
             return shown
         }
 
-        typeView = overrideRow(R.string.override_type, ::typeLabel) { choose(slot, refresh) }
-        valueView = overrideRow(R.string.override_value, ::valueLabel) {
-            if (needsInput()) askValue(slot, slot.selected, refresh)
+        typeView = overrideRow(R.string.override_type, ::typeLabel, typedAt >= 0) {
+            val kinds = listOf("") + Types.typedKinds
+            val names = kinds.map { kindNames[it] ?: Types.short(slot.type) }.toTypedArray()
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.choose_type)
+                .setItems(names) { _, picked ->
+                    if (kinds[picked] != kind) {
+                        kind = kinds[picked]
+                        // A value of the kind left behind no longer applies: back to pass-through.
+                        if (chosen().mode == Mode.TYPED) {
+                            slot.selected = 0
+                            slot.value = ""
+                        }
+                        refresh()
+                    }
+                }
+                .show()
+        }
+        valueView = overrideRow(R.string.override_value, ::valueLabel, true) {
+            // Flex's order: the custom value first, pass-through last.
+            val order = slot.options.indices
+                .filter { slot.options[it].mode != Mode.KEEP && (slot.options[it].mode != Mode.TYPED || kind.isNotEmpty()) } +
+                slot.options.indices.filter { slot.options[it].mode == Mode.KEEP }
+            val labels = order.map { at ->
+                val option = slot.options[at]
+                when {
+                    option.mode == Mode.KEEP -> getString(R.string.pass_through)
+                    option.mode == Mode.TYPED || (option.mode == Mode.VALUE && option.needsInput) -> getString(
+                        when {
+                            kind == "color" -> R.string.custom_color
+                            kind == "date" -> R.string.custom_date
+                            kind == "number" -> R.string.custom_number
+                            kind == "string" || slot.type == "Ljava/lang/String;" ||
+                                slot.type == "Ljava/lang/CharSequence;" -> R.string.custom_text
+                            else -> R.string.custom_number
+                        }
+                    )
+                    else -> option.label
+                }
+            }.toTypedArray()
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.choose_value)
+                .setItems(labels) { _, picked ->
+                    val at = order[picked]
+                    val option = slot.options[at]
+                    when {
+                        option.mode == Mode.TYPED -> askTyped(slot, at, kind, refresh)
+                        option.needsInput -> askValue(slot, at, refresh)
+                        else -> {
+                            slot.selected = at
+                            refresh()
+                        }
+                    }
+                }
+                .show()
         }
 
         MaterialAlertDialogBuilder(this)
@@ -423,7 +493,9 @@ class UnitEditorActivity : AppCompatActivity() {
             .setTitle(slot.label)
             .setSingleChoiceItems(labels, slot.selected) { dialog, which ->
                 dialog.dismiss()
-                if (slot.options[which].needsInput) {
+                if (slot.options[which].mode == Mode.TYPED) {
+                    askTyped(slot, which, slot.value.substringBefore(':', "").ifEmpty { "string" }, onChanged)
+                } else if (slot.options[which].needsInput) {
                     askValue(slot, which, onChanged)
                 } else {
                     slot.selected = which
@@ -432,6 +504,50 @@ class UnitEditorActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    /** Asks for the value of the chosen kind for an object slot; it only counts once confirmed. */
+    private fun askTyped(slot: Slot, which: Int, kind: String, onChanged: () -> Unit) {
+        val before = if (slot.selected == which) slot.value else ""
+        fun keep(text: String) {
+            if (!Types.isValid(slot.type, Override(Mode.TYPED, text), slot.index == RETURN_INDEX)) {
+                showMessage(getString(R.string.invalid_value, Types.readable(slot.type)))
+                return
+            }
+            slot.selected = which
+            slot.value = text
+            onChanged()
+        }
+        when (kind) {
+            "color" -> pickColor(runCatching { Types.typed(before) as? Int }.getOrNull()) { keep("color:#%08X".format(it)) }
+            "date" -> {
+                val now = java.util.Calendar.getInstance()
+                (runCatching { Types.typed(before) as? java.util.Date }.getOrNull())?.let { now.time = it }
+                android.app.DatePickerDialog(this, { _, year, month, day ->
+                    val chosen = java.util.Calendar.getInstance()
+                    chosen.clear()
+                    chosen.set(year, month, day)
+                    keep("date:" + chosen.timeInMillis)
+                }, now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH), now.get(java.util.Calendar.DAY_OF_MONTH)).show()
+            }
+            else -> {
+                val input = field().apply {
+                    setText(if (before.startsWith("$kind:")) before.substringAfter(':') else "")
+                    setHint(R.string.value_hint)
+                    setSingleLine()
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                }
+                val holder = LinearLayout(this)
+                holder.setPadding(dp(20), dp(10), dp(20), 0)
+                holder.addView(input, matchWidth(0))
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(slot.label)
+                    .setView(holder)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.ok) { _, _ -> keep("$kind:" + input.text.toString()) }
+                    .show()
+            }
+        }
     }
 
     /** Asks for the text of a choice that needs one; the choice only counts when confirmed. */

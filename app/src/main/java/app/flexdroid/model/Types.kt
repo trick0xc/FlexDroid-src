@@ -107,6 +107,56 @@ object Types {
         }
     }
 
+    /** The kinds of value an object slot can be given, as Flex's "Choose Type" offers them. */
+    val typedKinds = listOf("string", "number", "color", "date")
+
+    /** Whether a value of a chosen kind can be offered for the slot: any object that is no array. */
+    fun takesTyped(descriptor: String): Boolean =
+        kind(descriptor) == Kind.OBJECT && !isArray(descriptor)
+
+    /**
+     * Makes the value a [Mode.TYPED] override stands for. The text is `kind:rest`:
+     * `string:hello`, `number:42` (whole, decimal, true or false), `color:#FF1E9BF0` (or the
+     * colour's int) and `date:1700000000000` (milliseconds).
+     * @throws IllegalArgumentException when the text is none of these
+     */
+    fun typed(text: String): Any {
+        val kind = text.substringBefore(':', "")
+        val rest = text.substringAfter(':', "")
+        val trimmed = rest.trim()
+        val value: Any? = when (kind) {
+            "string" -> rest
+            "number" -> when (trimmed.lowercase()) {
+                "true" -> true
+                "false" -> false
+                else -> trimmed.toIntOrNull() ?: trimmed.toLongOrNull() ?: trimmed.toDoubleOrNull()
+            }
+            "color" -> if (trimmed.startsWith("#")) {
+                val hex = trimmed.drop(1)
+                when (hex.length) {
+                    6 -> hex.toLongOrNull(16)?.let { (it or 0xFF000000L).toInt() }
+                    8 -> hex.toLongOrNull(16)?.toInt()
+                    else -> null
+                }
+            } else trimmed.toIntOrNull()
+            "date" -> trimmed.toLongOrNull()?.let { java.util.Date(it) }
+            else -> null
+        }
+        return value ?: throw IllegalArgumentException("\"$text\" is not a valid value")
+    }
+
+    /** A typed value as the lists show it: `String · hello`, `Color · #FF1E9BF0`, `Date · 5 Dec 2026`. */
+    fun describeTyped(text: String): String {
+        val value = runCatching { typed(text) }.getOrNull() ?: return text
+        return when (text.substringBefore(':')) {
+            "string" -> "String · \"$value\""
+            "number" -> "Number · $value"
+            "color" -> "Color · #%08X".format(value as Int)
+            "date" -> "Date · " + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(value as java.util.Date)
+            else -> text
+        }
+    }
+
     /** True when [override] can be applied to a slot of this type. */
     fun isValid(descriptor: String, override: Override, isReturn: Boolean): Boolean = when (override.mode) {
         Mode.KEEP -> true
@@ -115,6 +165,7 @@ object Types {
         Mode.ARG -> (override.value.toIntOrNull() ?: -1) >= 0
         Mode.SELF -> !isPrimitive(descriptor)
         Mode.EMPTY -> hasEmpty(descriptor)
+        Mode.TYPED -> takesTyped(descriptor) && runCatching { typed(override.value) }.isSuccess
         Mode.ENUM -> !isPrimitive(descriptor) && !isArray(descriptor) && override.value.isNotBlank()
     }
 

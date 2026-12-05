@@ -278,11 +278,30 @@ object PatchApplier {
             } else {
                 Producer { _, _ -> Types.newEmpty(type) }
             }
+            Mode.TYPED -> {
+                val value = fit(Types.typed(override.value), toClass(classLoader, type))
+                Producer { _, _ -> value }
+            }
             Mode.ENUM -> {
                 val constant = enumConstant(toClass(classLoader, type), override.value.trim())
                 Producer { _, _ -> constant }
             }
         }
+    }
+
+    /**
+     * A value of a chosen kind as the slot's own type takes it: as it is when it fits, a colour
+     * as android.graphics.Color and a date as a Calendar where those are asked for.
+     * @throws IllegalArgumentException when it cannot go there, so the app never gets a wrong object
+     */
+    private fun fit(value: Any, wanted: Class<*>): Any = when {
+        wanted.isInstance(value) -> value
+        value is Int && wanted == android.graphics.Color::class.java -> android.graphics.Color.valueOf(value)
+        value is java.util.Date && java.util.Calendar::class.java.isAssignableFrom(wanted) &&
+            wanted.isAssignableFrom(java.util.GregorianCalendar::class.java) ->
+            java.util.GregorianCalendar().apply { time = value }
+        value is Number && wanted == java.math.BigDecimal::class.java -> java.math.BigDecimal(value.toString())
+        else -> throw IllegalArgumentException("a ${value.javaClass.simpleName} cannot go where ${wanted.name} is expected")
     }
 
     /** Finds an enum constant by its name or, when [text] is a number, by its position. */

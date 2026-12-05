@@ -420,4 +420,11 @@
     <string name="search_methods">Métodos</string>
     <string name="search_class_line">Clase: %1$s</string>
     <string name="search_method_line">método:</string>
+    <string name="choose_type">Elegir tipo</string>
+    <string name="choose_value">Elegir valor</string>
+    <string name="pass_through">pass-through (mantener)</string>
+    <string name="custom_text">Texto personalizado</string>
+    <string name="custom_number">Número</string>
+    <string name="custom_color">Color personalizado</string>
+    <string name="custom_date">Fecha personalizada</string>
 </resources>

@@ -10,8 +10,10 @@ import org.json.JSONObject
  * - [SELF]: the object the method was called on
  * - [EMPTY]: a new empty list, set, map or array
  * - [ENUM]: an enum constant, given by name or by position
+ * - [TYPED]: for a slot that takes any object, a value of a chosen kind, kept as `kind:text`
+ *   (see [Types.typed]): a string, a number, a colour or a date
  */
-enum class Mode { KEEP, VALUE, NULL, ARG, SELF, EMPTY, ENUM }
+enum class Mode { KEEP, VALUE, NULL, ARG, SELF, EMPTY, ENUM, TYPED }
 
 /**
  * An override for one slot (the return value or one argument).

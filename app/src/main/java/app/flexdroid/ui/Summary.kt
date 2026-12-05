@@ -92,6 +92,7 @@ object Summary {
         Mode.ARG -> context.getString(R.string.value_arg, override.value.toIntOrNull() ?: 0)
         Mode.SELF -> context.getString(R.string.value_self)
         Mode.EMPTY -> context.getString(R.string.value_empty)
+        Mode.TYPED -> app.flexdroid.model.Types.describeTyped(override.value)
         Mode.KEEP, Mode.VALUE, Mode.ENUM -> override.value
     }
 }
