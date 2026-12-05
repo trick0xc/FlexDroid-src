@@ -405,4 +405,13 @@
     <string name="native_system">Biblioteca del sistema</string>
     <string name="native_pass_hint">vacío = dejar pasar</string>
     <string name="native_nothing">Rellena el valor de retorno o al menos un argumento.</string>
+    <plurals name="auto_repair_moved">
+        <item quantity="one">%1$d unit ajustada a la versión instalada de la app</item>
+        <item quantity="other">%1$d units ajustadas a la versión instalada de la app</item>
+    </plurals>
+    <plurals name="auto_repair_left">
+        <item quantity="one">%1$d unit no se encontró en la versión instalada. Abre el parche y tócala para elegir.</item>
+        <item quantity="other">%1$d units no se encontraron en la versión instalada. Abre el parche y tócalas para elegir.</item>
+    </plurals>
+    <string name="auto_repair_some">%1$d ajustadas a la versión instalada, %2$d no encontradas. Abre el parche y toca las marcadas para elegir.</string>
 </resources>

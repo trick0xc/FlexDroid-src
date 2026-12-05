@@ -143,6 +143,8 @@ class PatchActivity : BaseListActivity() {
      * Looks each unit up in the processed app. After an update of an obfuscated app the
      * names change, and this shows which units no longer point to anything.
      */
+    @Volatile private var autoMoved = 0
+
     private fun checkUnits() {
         val patch = PatchStore.get(patchId) ?: return
         val appContext = applicationContext
@@ -150,6 +152,10 @@ class PatchActivity : BaseListActivity() {
             !DexRepo.isExtracted(appContext, patch.packageName)
         ) return
         Bg.run({
+            // Units whose method was renamed in the installed version move to it on their own.
+            val fixed = runCatching { app.flexdroid.dex.AutoRepair.run(appContext, patch.id) }.getOrNull()
+            autoMoved = fixed?.moved ?: 0
+            val patch = PatchStore.get(patch.id) ?: patch
             val index = DexRepo.get(appContext, patch.packageName)
             val gone = HashSet<String>()
             // Units made before the texts were recorded get them now, while the method still exists.
@@ -176,7 +182,12 @@ class PatchActivity : BaseListActivity() {
         }) { result ->
             if (isDestroyed) return@run
             val found = result.getOrDefault(emptySet())
-            if (found != missing) {
+            if (autoMoved > 0) {
+                toast(resources.getQuantityString(R.plurals.auto_repair_moved, autoMoved, autoMoved))
+                autoMoved = 0
+                missing = found
+                refresh()
+            } else if (found != missing) {
                 missing = found
                 refresh()
             }

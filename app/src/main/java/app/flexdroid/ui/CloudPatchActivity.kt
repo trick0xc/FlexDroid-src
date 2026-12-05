@@ -643,6 +643,7 @@ class CloudPatchActivity : AppCompatActivity() {
                 )
                 toast(getString(R.string.cloud_updated))
                 paintButton()
+                autoRepair(local.id)
             } else {
                 // A downloaded patch arrives switched off; the user turns it on after looking at it.
                 // One's own patch coming back stays tied to its entry, so publishing updates it.
@@ -652,6 +653,7 @@ class CloudPatchActivity : AppCompatActivity() {
                     cloudId = if (mine) entry.id else ""
                 )
                 PatchStore.put(saved)
+                autoRepair(saved.id)
                 CloudPanel.stale = true
                 val left = download.leftToday
                 toast(
@@ -660,6 +662,21 @@ class CloudPatchActivity : AppCompatActivity() {
                 )
                 openPatch(saved.id)
             }
+        }
+    }
+
+    /** A patch made on another version of the app: its units are pointed at the installed one. */
+    private fun autoRepair(patchId: String) {
+        val context = applicationContext
+        Bg.run({ app.flexdroid.dex.AutoRepair.run(context, patchId) }) { result ->
+            val outcome = result.getOrNull() ?: return@run
+            val text = when {
+                outcome.moved > 0 && outcome.left > 0 -> context.getString(R.string.auto_repair_some, outcome.moved, outcome.left)
+                outcome.moved > 0 -> context.resources.getQuantityString(R.plurals.auto_repair_moved, outcome.moved, outcome.moved)
+                outcome.left > 0 -> context.resources.getQuantityString(R.plurals.auto_repair_left, outcome.left, outcome.left)
+                else -> return@run
+            }
+            android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
         }
     }
 

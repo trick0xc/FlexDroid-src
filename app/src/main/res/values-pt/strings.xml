@@ -405,4 +405,13 @@
     <string name="native_system">Biblioteca do sistema</string>
     <string name="native_pass_hint">vazio = deixa passar</string>
     <string name="native_nothing">Preencha o valor de retorno ou pelo menos um argumento.</string>
+    <plurals name="auto_repair_moved">
+        <item quantity="one">%1$d unit ajustada para a versão instalada do app</item>
+        <item quantity="other">%1$d units ajustadas para a versão instalada do app</item>
+    </plurals>
+    <plurals name="auto_repair_left">
+        <item quantity="one">%1$d unit não foi encontrada na versão instalada. Abra o patch e toque nela para escolher.</item>
+        <item quantity="other">%1$d units não foram encontradas na versão instalada. Abra o patch e toque nelas para escolher.</item>
+    </plurals>
+    <string name="auto_repair_some">%1$d ajustadas para a versão instalada, %2$d não encontradas. Abra o patch e toque nas marcadas para escolher.</string>
 </resources>

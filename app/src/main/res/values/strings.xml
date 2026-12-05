@@ -405,4 +405,13 @@
     <string name="native_system">System library</string>
     <string name="native_pass_hint">empty = pass-through</string>
     <string name="native_nothing">Fill in the return value or at least one argument.</string>
+    <plurals name="auto_repair_moved">
+        <item quantity="one">%1$d unit adjusted to the installed version of the app</item>
+        <item quantity="other">%1$d units adjusted to the installed version of the app</item>
+    </plurals>
+    <plurals name="auto_repair_left">
+        <item quantity="one">%1$d unit was not found in the installed version. Open the patch and tap it to choose.</item>
+        <item quantity="other">%1$d units were not found in the installed version. Open the patch and tap them to choose.</item>
+    </plurals>
+    <string name="auto_repair_some">%1$d adjusted to the installed version, %2$d not found. Open the patch and tap the ones in red to choose.</string>
 </resources>
