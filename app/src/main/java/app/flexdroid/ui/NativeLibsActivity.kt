@@ -95,30 +95,31 @@ class NativeLibsActivity : BaseListActivity() {
         val library = opened
         if (library == null) {
             showHeader(getString(if (patchId.isEmpty()) R.string.native_help else R.string.image_help))
-            showSection(getString(R.string.native_libraries, libraries.size))
+            showSection(null)
             val shown = libraries.filter { query.isEmpty() || it.name.contains(query, true) }
-            // Reached from "Add units…": the app's own code comes first, as the executable does in Flex.
+            val system = systemLibraries.filter { query.isEmpty() || it.name.contains(query, true) }
+            fun band(text: Int) = Row(title = getString(text), section = true)
+            fun rows(found: List<NativeLibs.Library>) = found.map {
+                Row(title = it.name, subtitle = "${it.abi} · ${it.size / 1024} KB", code = true, chevron = true, payload = it)
+            }
+            // Laid out as Flex's "Select Mach-O Image": Executable, Embedded Libraries, System Libraries.
+            // The executable (the app's own classes) is only offered when reached from "Add units…".
             val app = if (patchId.isEmpty() || query.isNotEmpty()) emptyList() else listOf(
+                band(R.string.image_executable),
                 Row(
                     title = Apps.label(this, targetPackage),
                     subtitle = getString(R.string.image_app_classes),
-                    overline = getString(R.string.image_executable),
                     iconPackage = targetPackage,
                     chevron = true,
                     payload = APP
                 )
             )
-            // Flex ends its list with "System Libraries": the ones Android gives every app.
-            val system = systemLibraries.filter { query.isEmpty() || it.name.contains(query, true) }
-            adapter.submit(app + shown.map {
-                Row(title = it.name, subtitle = "${it.abi} · ${it.size / 1024} KB", code = true, chevron = true, payload = it)
-            } + system.map {
-                Row(
-                    title = it.name, subtitle = "${it.abi} · ${it.size / 1024} KB",
-                    overline = getString(R.string.native_system), code = true, chevron = true, payload = it
-                )
-            })
-            showEmpty(if (libraries.isEmpty() && app.isEmpty()) getString(R.string.native_none) else null)
+            adapter.submit(
+                app +
+                    (if (shown.isEmpty()) emptyList() else listOf(band(R.string.image_embedded)) + rows(shown)) +
+                    (if (system.isEmpty()) emptyList() else listOf(band(R.string.image_system)) + rows(system))
+            )
+            showEmpty(if (libraries.isEmpty() && systemLibraries.isEmpty() && app.isEmpty()) getString(R.string.native_none) else null)
         } else {
             showHeader(getString(R.string.native_view_only))
             showSection(getString(R.string.native_functions, library.name, functions.size))

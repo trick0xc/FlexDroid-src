@@ -165,25 +165,37 @@ class ClassBrowserActivity : BaseListActivity() {
             if (isDestroyed || request != generation) return@run
             progress.visibility = View.GONE
             val (total, shown, hits) = result.getOrDefault(Triple(0, emptyList(), emptyList()))
+            // A search is laid out as Flex's: a "Classes" band, then a "Methods" band whose rows
+            // say the class first and the method under it.
+            val searching = needle.isNotEmpty()
+            val classRows = shown.map { name ->
+                Row(
+                    title = name.substringAfterLast('.'),
+                    subtitle = name.substringBeforeLast('.', ""),
+                    chevron = true,
+                    payload = name
+                )
+            }
+            val methodRows = hits.map { hit ->
+                val method = hit.method
+                val words = android.text.SpannableStringBuilder()
+                    .append(getString(R.string.search_class_line, hit.className)).append("\n")
+                    .append(getString(R.string.search_method_line)).append(" ")
+                    .append(Summary.styled(method.isStatic, method.returnType, method.name, method.paramTypes))
+                Row(
+                    title = words,
+                    // Found by a text its code uses, not by its name.
+                    extra = hit.matched?.let { getString(R.string.text_match, it) },
+                    code = true,
+                    payload = hit
+                )
+            }
+            fun band(text: Int) = Row(title = getString(text), section = true)
             adapter.submit(
-                shown.map { name ->
-                    Row(
-                        title = name.substringAfterLast('.'),
-                        subtitle = name.substringBeforeLast('.', ""),
-                        chevron = true,
-                        payload = name
-                    )
-                } + hits.map { hit ->
-                    val method = hit.method
-                    Row(
-                        title = Summary.styled(method.isStatic, method.returnType, method.name, method.paramTypes),
-                        subtitle = hit.className,
-                        // Found by a text its code uses, not by its name.
-                        extra = hit.matched?.let { getString(R.string.text_match, it) },
-                        code = true,
-                        payload = hit
-                    )
-                }
+                (if (searching && classRows.isNotEmpty()) listOf(band(R.string.search_classes)) else emptyList()) +
+                    classRows +
+                    (if (methodRows.isNotEmpty()) listOf(band(R.string.search_methods)) else emptyList()) +
+                    methodRows
             )
             val classText = if (total > shown.size) getString(R.string.class_count_limited, shown.size, total)
             else getString(R.string.class_count, total)

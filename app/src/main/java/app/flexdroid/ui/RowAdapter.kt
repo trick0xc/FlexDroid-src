@@ -39,6 +39,8 @@ class Row(
     val overline: CharSequence? = null,
     /** Draws the row on a lighter band, as Flex does with patches that are on. */
     val highlight: Boolean = false,
+    /** A heading band between groups of rows, as in Flex's lists; only the title is shown. */
+    val section: Boolean = false,
     val payload: Any? = null
 )
 
@@ -83,6 +85,9 @@ class RowAdapter(
         val chevron: TextView = view.findViewById(R.id.chevron)
         val action: TextView = view.findViewById(R.id.action)
         val overline: TextView = view.findViewById(R.id.overline)
+        val normalBackground: Drawable? = view.background
+        val normalTop: Int = view.paddingTop
+        val normalBottom: Int = view.paddingBottom
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
@@ -92,6 +97,30 @@ class RowAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val row = rows[position]
+        val view = holder.itemView
+        val tight = (4 * view.resources.displayMetrics.density).toInt()
+        view.setPadding(
+            view.paddingLeft, if (row.section) tight else holder.normalTop,
+            view.paddingRight, if (row.section) tight else holder.normalBottom
+        )
+        if (row.section) {
+            // The band takes the accent colour, a little see-through, over the list's own colour.
+            val band = (view.context.getColor(R.color.accent) and 0x00FFFFFF) or 0x59000000
+            view.background = android.graphics.drawable.ColorDrawable(band)
+            view.foreground = null
+            view.alpha = 1f
+            holder.title.text = row.title
+            holder.title.setTextColor(android.graphics.Color.WHITE)
+            holder.title.typeface = Typeface.DEFAULT_BOLD
+            listOf(holder.icon, holder.subtitle, holder.extra, holder.toggle, holder.check, holder.chevron,
+                holder.action, holder.overline).forEach { it.visibility = View.GONE }
+            holder.toggle.setOnCheckedChangeListener(null)
+            view.setOnClickListener(null)
+            view.setOnLongClickListener(null)
+            view.isClickable = false
+            return
+        }
+        view.background = holder.normalBackground
         holder.title.text = row.title
         holder.title.setTextColor(row.titleColor ?: holder.normalTitleColor)
         holder.itemView.alpha = if (row.dim) 0.45f else 1f

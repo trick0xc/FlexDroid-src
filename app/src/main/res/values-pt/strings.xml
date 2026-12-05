@@ -414,4 +414,10 @@
         <item quantity="other">%1$d units não foram encontradas na versão instalada. Abra o patch e toque nelas para escolher.</item>
     </plurals>
     <string name="auto_repair_some">%1$d ajustadas para a versão instalada, %2$d não encontradas. Abra o patch e toque nas marcadas para escolher.</string>
+    <string name="image_embedded">Bibliotecas embutidas</string>
+    <string name="image_system">Bibliotecas do sistema</string>
+    <string name="search_classes">Classes</string>
+    <string name="search_methods">Métodos</string>
+    <string name="search_class_line">Classe: %1$s</string>
+    <string name="search_method_line">método:</string>
 </resources>
