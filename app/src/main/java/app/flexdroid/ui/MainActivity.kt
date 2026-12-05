@@ -371,6 +371,9 @@ class MainActivity : AppCompatActivity() {
             cardAdapter.submit(visible, withCreateCard = query.isEmpty())
             homeEmpty.visibility = View.GONE
         } else {
+            // A row caught half swiped when the list is redrawn would stay pushed aside.
+            patchDrag.attachToRecyclerView(null)
+            patchDrag.attachToRecyclerView(list)
             rowAdapter.submit(visible.map { patch ->
                 Row(
                     overline = Apps.label(this, patch.packageName),

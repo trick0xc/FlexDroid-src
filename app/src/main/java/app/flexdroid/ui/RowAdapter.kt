@@ -98,6 +98,9 @@ class RowAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val row = rows[position]
         val view = holder.itemView
+        // A row that was being swiped or dragged goes back to its place.
+        view.translationX = 0f
+        view.translationY = 0f
         val tight = (4 * view.resources.displayMetrics.density).toInt()
         view.setPadding(
             view.paddingLeft, if (row.section) tight else holder.normalTop,

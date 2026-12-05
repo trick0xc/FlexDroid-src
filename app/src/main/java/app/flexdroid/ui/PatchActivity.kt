@@ -116,6 +116,9 @@ class PatchActivity : BaseListActivity() {
         showInfo(patch, scope)
         showSection(getString(R.string.units_section, patch.units.size))
         val add = Row(title = getString(R.string.add_units_row), chevron = true)
+        // A row caught half swiped when the list is redrawn would stay pushed aside: let go of it.
+        gestures.attachToRecyclerView(null)
+        gestures.attachToRecyclerView(list)
         adapter.submit(listOf(add) + patch.units.map { unit ->
             Row(
                 title = when {
