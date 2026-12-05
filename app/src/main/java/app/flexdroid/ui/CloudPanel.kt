@@ -21,6 +21,7 @@ import app.flexdroid.R
 import app.flexdroid.data.Cloud
 import app.flexdroid.data.PatchStore
 import app.flexdroid.model.Patch
+import app.flexdroid.model.Shared
 import java.text.DateFormat
 import java.util.Date
 import java.util.UUID
@@ -176,7 +177,7 @@ class CloudPanel(
         // Patches reported by several accounts leave the lists; their owner still sees them.
         val moderator = Cloud.isModerator(activity)
         // Rejected patches are seen by their owner and by the moderator only.
-        val visible = entries.filter { it.packageName != app.flexdroid.model.Shared.SELF }.filter {
+        val visible = entries.filter { it.packageName != Shared.SELF }.filter {
             mine(it) || moderator || (it.status != "rejected" && (it.status == "approved" || it.reports < Cloud.REPORT_LIMIT))
         }
         val backRow = Row(
