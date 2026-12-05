@@ -296,6 +296,13 @@
     <string name="premium_admin_count">%1$d aguardando ativação</string>
     <string name="premium_admin_activate">Ativar Premium</string>
     <string name="premium_admin_done">Premium ativado</string>
+    <string name="premium_pay">Pagar com Pix</string>
+    <string name="premium_making">Gerando sua cobrança Pix…</string>
+    <string name="premium_auto_off">Pagamento automático indisponível. Use a chave Pix abaixo.</string>
+    <string name="premium_copy_code">Copiar código Pix</string>
+    <string name="premium_pix_auto_help">Abra seu banco, escolha Pix “Copia e cola”, cole o código (ou leia o QR) e pague. O Premium ativa sozinho poucos segundos após o pagamento.</string>
+    <string name="premium_waiting">Aguardando o pagamento… esta tela atualiza sozinha.</string>
+    <string name="premium_how_auto">Pague por Pix e o Premium é ativado automaticamente. Deixe o app aberto um instante após pagar.</string>
     <string name="err_not_signed_in_download">Entre na sua conta em Ajustes para baixar patches.</string>
     <string name="err_not_signed_in_vote">Entre na sua conta em Ajustes para votar.</string>
     <string name="err_vote_needs_download">Só quem baixou o patch pode votar nele.</string>

@@ -296,6 +296,13 @@
     <string name="premium_admin_count">%1$d waiting to be activated</string>
     <string name="premium_admin_activate">Activate Premium</string>
     <string name="premium_admin_done">Premium activated</string>
+    <string name="premium_pay">Pay with Pix</string>
+    <string name="premium_making">Creating your Pix charge…</string>
+    <string name="premium_auto_off">Automatic payment is not ready. Use the Pix key below.</string>
+    <string name="premium_copy_code">Copy Pix code</string>
+    <string name="premium_pix_auto_help">Open your bank, choose Pix “Copia e cola”, paste the code (or scan the QR) and pay. Premium turns on by itself a few seconds after the payment.</string>
+    <string name="premium_waiting">Waiting for the payment… this screen updates on its own.</string>
+    <string name="premium_how_auto">Pay by Pix and Premium is activated automatically. Keep the app open for a moment after paying.</string>
     <string name="err_not_signed_in_download">Sign in to your account in Settings to download patches.</string>
     <string name="err_not_signed_in_vote">Sign in to your account in Settings to vote.</string>
     <string name="err_vote_needs_download">Only those who downloaded the patch can vote on it.</string>

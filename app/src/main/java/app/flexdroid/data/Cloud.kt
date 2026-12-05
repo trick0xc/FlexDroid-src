@@ -736,17 +736,41 @@ object Cloud {
         runCatching { http("DELETE", "$FIRESTORE/contents/$id", null, JSON, token) }
     }
 
-    /** The premium price, the Pix key and the contact, set by the owner in config/premium. */
-    class PremiumInfo(val price: String, val pix: String, val contact: String)
+    /** The premium price, the Pix key, the contact and the Cloud Functions base URL. */
+    class PremiumInfo(val price: String, val pix: String, val contact: String, val fn: String)
 
-    /** Reads config/premium. Needs no account; falls back to the default price. */
+    /** Reads config/premium. Needs no account; falls back to the built-in defaults. */
     fun premiumInfo(): PremiumInfo {
         val found = runCatching { http("GET", "$FIRESTORE/config/premium", null, JSON, null) }
         val fields = found.getOrNull()?.let { JSONObject(it).optJSONObject("fields") } ?: JSONObject()
         return PremiumInfo(
             price = text(fields, "price").ifBlank { DEFAULT_PRICE },
             pix = text(fields, "pix").ifBlank { DEFAULT_PIX },
-            contact = text(fields, "contact")
+            contact = text(fields, "contact"),
+            fn = text(fields, "fn").ifBlank { DEFAULT_FN }
+        )
+    }
+
+    /** A Pix charge made by the server: the copia-e-cola code and a QR image (PNG, Base64). */
+    class PixCharge(val code: String, val qrBase64: String, val paymentId: String, val alreadyPremium: Boolean)
+
+    /**
+     * Asks the Cloud Function for a Pix charge for this account. Once it is paid, the
+     * Mercado Pago webhook makes the account premium on its own; the app only polls.
+     * @throws CloudException when the automatic payment is not set up or the call fails
+     */
+    fun createPix(context: Context, base: String): PixCharge {
+        val (token, _) = verifiedSession(context)
+        val answer = JSONObject(http("POST", "${base.trimEnd('/')}/createPix", "{}", JSON, token))
+        if (answer.optBoolean("premium")) {
+            prefs(context).edit().putBoolean("premium", true).apply()
+            return PixCharge("", "", "", true)
+        }
+        return PixCharge(
+            answer.optString("code"),
+            answer.optString("qrBase64"),
+            answer.optString("paymentId"),
+            false
         )
     }
 
@@ -754,6 +778,7 @@ object Cloud {
     const val OWNER_UID = "54B1fdwVfqbbqrwJ8JLbAL0JPlq1"
     private const val DEFAULT_PRICE = "R$ 19,90"
     private const val DEFAULT_PIX = "12696264694"
+    private const val DEFAULT_FN = "https://us-central1-flexdroid.cloudfunctions.net"
 
     /** Whether this is the owner's account. The server decides for real; this is for the UI. */
     fun isOwner(context: Context): Boolean = uid(context) == OWNER_UID

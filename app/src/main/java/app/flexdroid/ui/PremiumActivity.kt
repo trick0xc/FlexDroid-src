@@ -30,6 +30,7 @@ class PremiumActivity : AppCompatActivity() {
 
     private lateinit var page: LinearLayout
     private var info: Cloud.PremiumInfo? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,9 +95,112 @@ class PremiumActivity : AppCompatActivity() {
         benefit.setLineSpacing(dp(4).toFloat(), 1f)
         page.addView(benefit, wide(24))
 
+        val pay = MaterialButton(this)
+        pay.setText(R.string.premium_pay)
+        pay.setOnClickListener { startAutoPix() }
+        page.addView(pay, wide(20))
+
+        val check = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+        check.setText(R.string.premium_check)
+        check.setOnClickListener { recheck() }
+        page.addView(check, wide(8))
+        page.addView(text(getString(R.string.premium_how_auto), 13f, getColor(R.color.hint_text)), wide(20))
+    }
+
+    /** Re-reads the premium status from the server and redraws. */
+    private fun recheck() {
+        draw(loading = true, premium = false)
+        val context = applicationContext
+        Bg.run({ Cloud.isPremium(context) }) { result ->
+            if (isDestroyed) return@run
+            val now = result.getOrDefault(false)
+            draw(loading = false, premium = now)
+            if (result.isSuccess && !now) Toast.makeText(this, R.string.premium_not_yet, Toast.LENGTH_LONG).show()
+            else if (result.isFailure) Toast.makeText(this, CloudText.of(this, result.exceptionOrNull()), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Asks the server for a Pix charge. Falls back to the manual key if it is not set up. */
+    private fun startAutoPix() {
+        val base = info?.fn.orEmpty()
+        page.removeAllViews()
+        page.addView(text(getString(R.string.premium_title), 24f).apply {
+            setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
+        }, wide(0))
+        page.addView(text(getString(R.string.premium_making), 15f, getColor(R.color.hint_text)).apply {
+            gravity = Gravity.CENTER
+        }, wide(14))
+        val context = applicationContext
+        Bg.run({ Cloud.createPix(context, base) }) { result ->
+            if (isDestroyed) return@run
+            val charge = result.getOrNull()
+            when {
+                charge == null -> {
+                    Toast.makeText(this, R.string.premium_auto_off, Toast.LENGTH_LONG).show()
+                    showManualPix()
+                }
+                charge.alreadyPremium -> draw(loading = false, premium = true)
+                charge.code.isBlank() -> showManualPix()
+                else -> renderCharge(charge)
+            }
+        }
+    }
+
+    /** Shows the Pix copia-e-cola code and QR, then watches for the payment to land. */
+    private fun renderCharge(charge: Cloud.PixCharge) {
+        page.removeAllViews()
+        page.addView(text(getString(R.string.premium_title), 24f).apply {
+            setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
+        }, wide(0))
+        page.addView(text(getString(R.string.premium_pix_label), 13f, getColor(R.color.accent)).apply {
+            gravity = Gravity.CENTER
+        }, wide(16))
+
+        val qr = runCatching {
+            val bytes = android.util.Base64.decode(charge.qrBase64, android.util.Base64.DEFAULT)
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }.getOrNull()
+        if (qr != null) {
+            val image = android.widget.ImageView(this)
+            image.setImageBitmap(qr)
+            page.addView(
+                image,
+                LinearLayout.LayoutParams(dp(220), dp(220)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(12) }
+            )
+        }
+
+        val code = text(charge.code, 13f)
+        code.setPadding(dp(14), dp(12), dp(14), dp(12))
+        code.setBackgroundResource(R.drawable.bg_field)
+        code.maxLines = 3
+        page.addView(code, wide(16))
+        val copy = MaterialButton(this)
+        copy.setText(R.string.premium_copy_code)
+        copy.setOnClickListener {
+            (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                .setPrimaryClip(ClipData.newPlainText("pix", charge.code))
+            Toast.makeText(this, R.string.premium_copied, Toast.LENGTH_SHORT).show()
+        }
+        page.addView(copy, wide(8))
+
+        page.addView(text(getString(R.string.premium_pix_auto_help), 13f, getColor(R.color.hint_text)).apply {
+            setLineSpacing(dp(4).toFloat(), 1f)
+        }, wide(16))
+        val waiting = text(getString(R.string.premium_waiting), 14f, getColor(R.color.hint_text))
+        waiting.gravity = Gravity.CENTER
+        page.addView(waiting, wide(12))
+        pollPremium(24)
+    }
+
+    /** The manual Pix key, used only when the automatic payment is not available. */
+    private fun showManualPix() {
+        page.removeAllViews()
+        page.addView(text(getString(R.string.premium_title), 24f).apply {
+            setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
+        }, wide(0))
         val pix = info?.pix.orEmpty()
         if (pix.isNotBlank()) {
-            page.addView(text(getString(R.string.premium_pix_label), 13f, getColor(R.color.accent)), wide(24))
+            page.addView(text(getString(R.string.premium_pix_label), 13f, getColor(R.color.accent)), wide(20))
             val key = text(pix, 16f)
             key.setPadding(dp(14), dp(12), dp(14), dp(12))
             key.setBackgroundResource(R.drawable.bg_field)
@@ -110,29 +214,36 @@ class PremiumActivity : AppCompatActivity() {
             }
             page.addView(copy, wide(8))
         } else {
-            page.addView(text(getString(R.string.premium_no_pix), 14f, getColor(R.color.hint_text)), wide(24))
+            page.addView(text(getString(R.string.premium_no_pix), 14f, getColor(R.color.hint_text)), wide(20))
         }
-
         val paid = MaterialButton(this)
         paid.setText(R.string.premium_paid)
         paid.setOnClickListener { declarePaid() }
         page.addView(paid, wide(16))
-
         val check = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
         check.setText(R.string.premium_check)
-        check.setOnClickListener {
-            draw(loading = true, premium = false)
-            val context = applicationContext
-            Bg.run({ Cloud.isPremium(context) }) { result ->
-                if (isDestroyed) return@run
-                val now = result.getOrDefault(false)
-                draw(loading = false, premium = now)
-                if (result.isSuccess && !now) Toast.makeText(this, R.string.premium_not_yet, Toast.LENGTH_LONG).show()
-                else if (result.isFailure) Toast.makeText(this, CloudText.of(this, result.exceptionOrNull()), Toast.LENGTH_LONG).show()
-            }
-        }
+        check.setOnClickListener { recheck() }
         page.addView(check, wide(8))
-        page.addView(text(getString(R.string.premium_how), 13f, getColor(R.color.hint_text)), wide(20))
+        page.addView(text(getString(R.string.premium_how), 13f, getColor(R.color.hint_text)), wide(16))
+    }
+
+    /** After a charge is shown, checks every few seconds whether the payment landed. */
+    private fun pollPremium(tries: Int) {
+        if (tries <= 0 || isDestroyed) return
+        val context = applicationContext
+        handler.postDelayed({
+            if (isDestroyed) return@postDelayed
+            Bg.run({ runCatching { Cloud.isPremium(context) }.getOrDefault(false) }) { result ->
+                if (isDestroyed) return@run
+                if (result.getOrDefault(false)) draw(loading = false, premium = true)
+                else pollPremium(tries - 1)
+            }
+        }, 5000)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     /** The owner's panel: who paid, and one tap to make each premium. */
