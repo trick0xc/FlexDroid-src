@@ -427,4 +427,7 @@
     <string name="custom_number">Number</string>
     <string name="custom_color">Custom Color</string>
     <string name="custom_date">Custom Date</string>
+    <string name="alert">Alert</string>
+    <string name="cannot_override">This parameter cannot be overridden.</string>
+    <string name="dismiss">Dismiss</string>
 </resources>

@@ -427,4 +427,7 @@
     <string name="custom_number">Número</string>
     <string name="custom_color">Color personalizado</string>
     <string name="custom_date">Fecha personalizada</string>
+    <string name="alert">Alerta</string>
+    <string name="cannot_override">Este parámetro no se puede sustituir.</string>
+    <string name="dismiss">Descartar</string>
 </resources>

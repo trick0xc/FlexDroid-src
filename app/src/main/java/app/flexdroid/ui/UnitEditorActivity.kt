@@ -373,6 +373,15 @@ class UnitEditorActivity : AppCompatActivity() {
      * opens "Choose Value": the custom value of that type, the other choices, and pass-through last.
      */
     private fun editOverride(slot: Slot) {
+        // Nothing but pass-through to offer: Flex says so instead of opening an empty screen.
+        if (slot.options.size <= 1) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.alert)
+                .setMessage(R.string.cannot_override)
+                .setPositiveButton(R.string.dismiss, null)
+                .show()
+            return
+        }
         val container = LinearLayout(this)
         container.orientation = LinearLayout.VERTICAL
         container.setPadding(dp(8), dp(8), dp(8), 0)
