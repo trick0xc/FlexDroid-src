@@ -77,21 +77,56 @@ class MainActivity : AppCompatActivity() {
      * patches. A single patch is added at once; with more, the user picks which to import.
      */
     private val openImport = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@registerForActivityResult
+        importFiles(uris, fromOutside = false)
+    }
+
+    /**
+     * A .json opened with FlexDroid from another app ("Open with" in a chat or a file manager).
+     * What comes in this way starts switched off: the user looks at it before it runs.
+     */
+    private fun importFromIntent(intent: Intent?) {
+        if (intent == null) return
+        val uris = when (intent.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> listOfNotNull(
+                @Suppress("DEPRECATION") intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
+            )
+            else -> emptyList()
+        }
+        // Handled once: turning the screen must not import it again.
+        intent.action = Intent.ACTION_MAIN
+        intent.data = null
+        if (uris.isNotEmpty()) importFiles(uris, fromOutside = true)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        importFromIntent(intent)
+    }
+
+    private fun importFiles(uris: List<android.net.Uri>, fromOutside: Boolean) {
+        if (uris.isEmpty()) return
         val single = ArrayList<Patch>()
         val listed = ArrayList<Patch>()
         for (uri in uris) {
             val text = runCatching {
-                contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+                contentResolver.openInputStream(uri)!!.use { input ->
+                    // A patch file is small; anything huge is some other file.
+                    val bytes = input.readNBytes(MAX_IMPORT_BYTES + 1)
+                    if (bytes.size > MAX_IMPORT_BYTES) "" else bytes.toString(Charsets.UTF_8)
+                }
             }.getOrDefault("").trim().removePrefix("\uFEFF")
-            if (text.startsWith("[")) {
-                listed += Patch.listFromJson(text)
-            } else {
-                // A patch shared on its own gets a new id, so it never replaces another one.
-                Patch.importFromJson(text, UUID.randomUUID().toString())?.let { single += it }
+            runCatching {
+                if (text.startsWith("[")) {
+                    listed += Patch.listFromJson(text)
+                } else {
+                    // A patch shared on its own gets a new id, so it never replaces another one.
+                    Patch.importFromJson(text, UUID.randomUUID().toString())?.let { single += it }
+                }
             }
         }
-        val found = single + listed
+        val off: (Patch) -> Patch = { if (fromOutside) it.copy(enabled = false) else it }
+        val found = single.map(off) + listed.map(off)
         when {
             found.isEmpty() -> Toast.makeText(this, R.string.import_failed, Toast.LENGTH_LONG).show()
             found.size == 1 && listed.isEmpty() -> {
@@ -234,6 +269,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        // Opened from a .json file in another app: import it once the screen is up.
+        if (savedInstanceState == null) window.decorView.post { if (!isDestroyed) importFromIntent(intent) }
         // News from followed accounts: looked for now and a few times a day in the background.
         app.flexdroid.data.Follows.schedule(this)
         applicationContext.let { context -> Bg.run({ app.flexdroid.data.Follows.check(context) }) { } }
@@ -994,5 +1031,6 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val STATE_TAB = "tab"
         const val STATE_DASH = "dash"
+        const val MAX_IMPORT_BYTES = 4 * 1024 * 1024
     }
 }
