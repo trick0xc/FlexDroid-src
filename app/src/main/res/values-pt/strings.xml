@@ -291,6 +291,11 @@
     <string name="premium_not_yet">Ainda não ativo. É liberado manualmente depois que o pagamento é confirmado.</string>
     <string name="premium_how">Pague o Pix, toque em “Já paguei” e envie o comprovante. O Premium é liberado manualmente, normalmente em até um dia.</string>
     <string name="premium_need_account">Entre na conta e confirme seu e-mail primeiro.</string>
+    <string name="premium_admin_title">Pagamentos — ativar Premium</string>
+    <string name="premium_admin_none">Ninguém aguardando no momento.</string>
+    <string name="premium_admin_count">%1$d aguardando ativação</string>
+    <string name="premium_admin_activate">Ativar Premium</string>
+    <string name="premium_admin_done">Premium ativado</string>
     <string name="err_not_signed_in_download">Entre na sua conta em Ajustes para baixar patches.</string>
     <string name="err_not_signed_in_vote">Entre na sua conta em Ajustes para votar.</string>
     <string name="err_vote_needs_download">Só quem baixou o patch pode votar nele.</string>

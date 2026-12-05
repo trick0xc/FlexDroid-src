@@ -291,6 +291,11 @@
     <string name="premium_not_yet">Not active yet. It is turned on by hand after the payment is confirmed.</string>
     <string name="premium_how">Pay the Pix, tap “I paid”, then send the proof. Premium is turned on by hand, usually within a day.</string>
     <string name="premium_need_account">Sign in and confirm your e-mail first.</string>
+    <string name="premium_admin_title">Payments — activate Premium</string>
+    <string name="premium_admin_none">Nobody is waiting right now.</string>
+    <string name="premium_admin_count">%1$d waiting to be activated</string>
+    <string name="premium_admin_activate">Activate Premium</string>
+    <string name="premium_admin_done">Premium activated</string>
     <string name="err_not_signed_in_download">Sign in to your account in Settings to download patches.</string>
     <string name="err_not_signed_in_vote">Sign in to your account in Settings to vote.</string>
     <string name="err_vote_needs_download">Only those who downloaded the patch can vote on it.</string>

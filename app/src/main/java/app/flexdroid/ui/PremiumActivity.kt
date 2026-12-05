@@ -80,6 +80,10 @@ class PremiumActivity : AppCompatActivity() {
             page.addView(text(getString(R.string.premium_need_account), 14f, getColor(R.color.hint_text)), wide(20))
             return
         }
+        if (Cloud.isOwner(this)) {
+            buildAdmin()
+            return
+        }
         if (premium) {
             page.addView(text(getString(R.string.premium_thanks), 15f, getColor(R.color.hint_text)), wide(20))
             return
@@ -129,6 +133,55 @@ class PremiumActivity : AppCompatActivity() {
         }
         page.addView(check, wide(8))
         page.addView(text(getString(R.string.premium_how), 13f, getColor(R.color.hint_text)), wide(20))
+    }
+
+    /** The owner's panel: who paid, and one tap to make each premium. */
+    private fun buildAdmin() {
+        page.addView(text(getString(R.string.premium_admin_title), 13f, getColor(R.color.accent)), wide(24))
+        val state = text(getString(R.string.cloud_loading), 14f, getColor(R.color.hint_text))
+        page.addView(state, wide(8))
+        val list = LinearLayout(this)
+        list.orientation = LinearLayout.VERTICAL
+        page.addView(list, wide(8))
+
+        val context = applicationContext
+        Bg.run({ Cloud.premiumRequests(context) }) { result ->
+            if (isDestroyed) return@run
+            val requests = result.getOrNull()
+            if (requests == null) {
+                state.text = CloudText.of(this, result.exceptionOrNull())
+                return@run
+            }
+            state.text = if (requests.isEmpty()) getString(R.string.premium_admin_none)
+            else getString(R.string.premium_admin_count, requests.size)
+            requests.forEach { request ->
+                val row = LinearLayout(this)
+                row.orientation = LinearLayout.VERTICAL
+                row.setPadding(0, dp(12), 0, dp(12))
+                row.addView(text(request.name.ifBlank { "?" }, 16f))
+                row.addView(text(request.uid, 12f, getColor(R.color.hint_text)))
+                val activate = MaterialButton(this)
+                activate.setText(R.string.premium_admin_activate)
+                activate.setOnClickListener {
+                    activate.isEnabled = false
+                    Bg.run({ Cloud.setPremium(context, request.uid, true) }) { done ->
+                        if (isDestroyed) return@run
+                        if (done.isSuccess) {
+                            Toast.makeText(this, R.string.premium_admin_done, Toast.LENGTH_SHORT).show()
+                            recreate()
+                        } else {
+                            activate.isEnabled = true
+                            Toast.makeText(this, CloudText.of(this, done.exceptionOrNull()), Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+                row.addView(activate, wide(6))
+                val line = View(this)
+                line.setBackgroundColor(getColor(R.color.outline))
+                row.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
+                list.addView(row)
+            }
+        }
     }
 
     private fun declarePaid() {

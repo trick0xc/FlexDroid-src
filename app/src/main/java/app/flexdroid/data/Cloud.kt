@@ -744,10 +744,56 @@ object Cloud {
         val found = runCatching { http("GET", "$FIRESTORE/config/premium", null, JSON, null) }
         val fields = found.getOrNull()?.let { JSONObject(it).optJSONObject("fields") } ?: JSONObject()
         return PremiumInfo(
-            price = text(fields, "price").ifBlank { "R$ 19,90" },
-            pix = text(fields, "pix"),
+            price = text(fields, "price").ifBlank { DEFAULT_PRICE },
+            pix = text(fields, "pix").ifBlank { DEFAULT_PIX },
             contact = text(fields, "contact")
         )
+    }
+
+    /** The owner's account id. The rules pin it too, so this is only for showing owner tools. */
+    const val OWNER_UID = "54B1fdwVfqbbqrwJ8JLbAL0JPlq1"
+    private const val DEFAULT_PRICE = "R$ 19,90"
+    private const val DEFAULT_PIX = "12696264694"
+
+    /** Whether this is the owner's account. The server decides for real; this is for the UI. */
+    fun isOwner(context: Context): Boolean = uid(context) == OWNER_UID
+
+    /** Someone who tapped "I paid" and is waiting to be made premium. */
+    class PaidRequest(val uid: String, val name: String, val createdAt: Long)
+
+    /** Everyone waiting to be made premium, newest first. Only the owner may read this. */
+    fun premiumRequests(context: Context): List<PaidRequest> {
+        val (token, _) = session(context)
+        val answer = JSONObject(
+            http("GET", "$FIRESTORE/premiumRequests?pageSize=200", null, JSON, token).ifBlank { "{}" }
+        )
+        val documents = answer.optJSONArray("documents") ?: return emptyList()
+        val result = ArrayList<PaidRequest>()
+        for (i in 0 until documents.length()) {
+            val document = documents.getJSONObject(i)
+            val fields = document.optJSONObject("fields") ?: continue
+            result += PaidRequest(
+                document.getString("name").substringAfterLast('/'),
+                text(fields, "name"),
+                time(fields, "createdAt")
+            )
+        }
+        return result.sortedByDescending { it.createdAt }
+    }
+
+    /** Makes an account premium (or turns it off), and clears its "I paid" note. Owner only. */
+    fun setPremium(context: Context, targetUid: String, active: Boolean) {
+        val token = session(context).first
+        val set = JSONObject()
+            .put(
+                "update",
+                JSONObject().put("name", "$DOCUMENTS/premium/${checked(targetUid)}")
+                    .put("fields", JSONObject().put("active", JSONObject().put("booleanValue", active)))
+            )
+            .put("updateMask", JSONObject().put("fieldPaths", JSONArray().put("active")))
+        commit(listOf(set), token)
+        // The request is done with once the account is premium.
+        if (active) runCatching { http("DELETE", "$FIRESTORE/premiumRequests/$targetUid", null, JSON, token) }
     }
 
     /** The last answer the server gave about this account being premium. */

@@ -291,6 +291,11 @@
     <string name="premium_not_yet">Aún no está activo. Se activa a mano cuando se confirma el pago.</string>
     <string name="premium_how">Paga el Pix, toca “Ya pagué” y envía el comprobante. Premium se activa a mano, normalmente en un día.</string>
     <string name="premium_need_account">Inicia sesión y confirma tu correo primero.</string>
+    <string name="premium_admin_title">Pagos — activar Premium</string>
+    <string name="premium_admin_none">Nadie en espera por ahora.</string>
+    <string name="premium_admin_count">%1$d esperando activación</string>
+    <string name="premium_admin_activate">Activar Premium</string>
+    <string name="premium_admin_done">Premium activado</string>
     <string name="err_not_signed_in_download">Entra en tu cuenta en Ajustes para descargar parches.</string>
     <string name="err_not_signed_in_vote">Entra en tu cuenta en Ajustes para votar.</string>
     <string name="err_vote_needs_download">Solo quien descargó el parche puede votarlo.</string>

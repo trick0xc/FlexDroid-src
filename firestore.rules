@@ -11,9 +11,13 @@ service cloud.firestore {
 
     // The day of the request (UTC), as written in the ids of the download tickets.
     // The account that looks after the library: the one holding the author name "dhg0x".
+    // The owner is pinned by account id (uid), which Firebase Auth signs into every
+    // request and nobody can forge: the app only shows owner buttons, the server decides.
+    // The author-name lookup stays as a fallback in case the account is ever remade.
     function moderator() {
       return request.auth != null
-        && get(/databases/$(database)/documents/authors/dhg0x).data.uid == request.auth.uid;
+        && (request.auth.uid == '54B1fdwVfqbbqrwJ8JLbAL0JPlq1'
+            || get(/databases/$(database)/documents/authors/dhg0x).data.uid == request.auth.uid);
     }
     function today() {
       return string(request.time.year()) + '-' + string(request.time.month()) + '-' + string(request.time.day());
@@ -358,6 +362,8 @@ service cloud.firestore {
     // The owner reads the collection in the console and deletes a request once it is handled.
     match /premiumRequests/{uid} {
       allow get: if request.auth != null && (uid == request.auth.uid || moderator());
+      // The owner lists them in the app to see who paid.
+      allow list: if moderator();
       allow create, update: if verified()
         && uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'name', 'createdAt'])
@@ -393,7 +399,8 @@ service cloud.firestore {
     match /updates/{version} {
       function appOwner() {
         return request.auth != null
-          && get(/databases/$(database)/documents/authors/dhg0x).data.uid == request.auth.uid;
+          && (request.auth.uid == '54B1fdwVfqbbqrwJ8JLbAL0JPlq1'
+              || get(/databases/$(database)/documents/authors/dhg0x).data.uid == request.auth.uid);
       }
       allow read: if true;
       function described() {
