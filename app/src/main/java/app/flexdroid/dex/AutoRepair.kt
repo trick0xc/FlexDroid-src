@@ -30,7 +30,7 @@ object AutoRepair {
         val index = DexRepo.get(context, patch.packageName)
         fun exists(unit: PatchUnit) = index.methodsOf(unit.className).any {
             it.name == unit.methodName && it.paramTypes == unit.paramTypes && it.returnType == unit.returnType
-        }
+        } || Platform.has(unit)
 
         val taken = patch.units.filter { it.isNative || exists(it) }.map { it.signature }.toHashSet()
         var moved = 0

@@ -166,7 +166,8 @@ class PatchActivity : BaseListActivity() {
                 val method = index.methodsOf(unit.className).firstOrNull {
                     it.name == unit.methodName && it.paramTypes == unit.paramTypes && it.returnType == unit.returnType
                 }
-                if (method == null) gone += unit.signature
+                // A class of Android itself is not in the app's files and is still there.
+                if (method == null) { if (!app.flexdroid.dex.Platform.has(unit)) gone += unit.signature }
                 else if (unit.hints.isEmpty() && method.strings.isNotEmpty()) {
                     hints[unit.signature] = method.strings.take(PatchUnit.MAX_HINTS)
                 }
