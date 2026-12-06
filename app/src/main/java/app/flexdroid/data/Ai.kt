@@ -8,30 +8,47 @@ import java.net.URL
 
 /**
  * Talks to chat models through the "chat completions" interface that most providers offer.
- * The user connects the providers they have a key for; a key never leaves this device except
- * in the requests to its own provider.
+ * The user pastes one key; which platform it is from is found out here.
  */
 object Ai {
     /**
-     * Only providers with a free tier are offered, so nobody is charged for using the assistant.
-     * OpenRouter also sells paid models: there, only the free ones can be chosen.
+     * A platform a key can be from. [prefixes] are how its keys start when that tells it apart
+     * from every other; a platform without them is found by asking it whether it takes the key.
      */
-    fun isFree(providerId: String, model: String): Boolean =
-        providerId != "openrouter" || model.endsWith(":free") || model == "openrouter/free"
-
-    /** A provider that can be connected: where its interface is, a model to start with, where keys are made. */
-    class Provider(val id: String, val name: String, val url: String, val model: String, val keyPage: String)
+    class Provider(val id: String, val name: String, val url: String, val model: String, val prefixes: List<String> = emptyList())
 
     val PROVIDERS = listOf(
-        Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "openrouter/free", "openrouter.ai/keys"),
-        Provider("groq", "Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "console.groq.com/keys"),
-        Provider(
-            "google", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.0-flash",
-            "aistudio.google.com/apikey"
-        ),
-        Provider("cerebras", "Cerebras", "https://api.cerebras.ai/v1", "llama-3.3-70b", "cloud.cerebras.ai"),
-        Provider("nvidia", "NVIDIA", "https://integrate.api.nvidia.com/v1", "meta/llama-3.3-70b-instruct", "build.nvidia.com"),
-        Provider("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-small-latest", "console.mistral.ai/api-keys")
+        Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "openrouter/free", listOf("sk-or-")),
+        Provider("anthropic", "Anthropic", "https://api.anthropic.com/v1", "", listOf("sk-ant-")),
+        Provider("openai", "OpenAI", "https://api.openai.com/v1", "gpt-4o-mini", listOf("sk-proj-", "sk-svcacct-")),
+        Provider("groq", "Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", listOf("gsk_")),
+        Provider("google", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.0-flash", listOf("AIza")),
+        Provider("cerebras", "Cerebras", "https://api.cerebras.ai/v1", "llama-3.3-70b", listOf("csk-")),
+        Provider("nvidia", "NVIDIA", "https://integrate.api.nvidia.com/v1", "meta/llama-3.3-70b-instruct", listOf("nvapi-")),
+        Provider("xai", "xAI", "https://api.x.ai/v1", "", listOf("xai-")),
+        Provider("huggingface", "Hugging Face", "https://router.huggingface.co/v1", "", listOf("hf_")),
+        Provider("fireworks", "Fireworks", "https://api.fireworks.ai/inference/v1", "", listOf("fw_")),
+        Provider("perplexity", "Perplexity", "https://api.perplexity.ai", "sonar", listOf("pplx-")),
+        Provider("github", "GitHub Models", "https://models.github.ai/inference", "openai/gpt-4o-mini", listOf("github_pat_", "ghp_")),
+        Provider("chutes", "Chutes", "https://llm.chutes.ai/v1", "", listOf("cpk_")),
+        Provider("together", "Together", "https://api.together.xyz/v1", "", listOf("tgp_")),
+        // From here on the key does not say whose it is: each of these is asked.
+        Provider("openai", "OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+        Provider("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
+        Provider("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-small-latest"),
+        Provider("together", "Together", "https://api.together.xyz/v1", ""),
+        Provider("moonshot", "Moonshot", "https://api.moonshot.ai/v1", ""),
+        Provider("zai", "Z.AI", "https://api.z.ai/api/paas/v4", ""),
+        Provider("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", ""),
+        Provider("cohere", "Cohere", "https://api.cohere.ai/compatibility/v1", ""),
+        Provider("sambanova", "SambaNova", "https://api.sambanova.ai/v1", ""),
+        Provider("deepinfra", "DeepInfra", "https://api.deepinfra.com/v1/openai", ""),
+        Provider("nebius", "Nebius", "https://api.studio.nebius.com/v1", ""),
+        Provider("hyperbolic", "Hyperbolic", "https://api.hyperbolic.xyz/v1", ""),
+        Provider("novita", "Novita", "https://api.novita.ai/v3/openai", ""),
+        Provider("siliconflow", "SiliconFlow", "https://api.siliconflow.com/v1", ""),
+        Provider("alibaba", "Alibaba Model Studio", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", ""),
+        Provider("venice", "Venice", "https://api.venice.ai/api/v1", "")
     )
 
     /** A model a provider offers; [free] when the provider says it costs nothing. */
@@ -44,27 +61,99 @@ object Ai {
 
     private fun prefs(context: Context) = context.getSharedPreferences("ai", Context.MODE_PRIVATE)
 
-    fun provider(id: String): Provider = PROVIDERS.firstOrNull { it.id == id } ?: PROVIDERS[0]
+    /** One key at a time is kept, with the platform it turned out to be from. */
+    private fun kept(context: Context): android.content.SharedPreferences {
+        val prefs = prefs(context)
+        // Versions with one key per provider: the one in use becomes the key.
+        if (!prefs.contains("key")) {
+            val old = PROVIDERS.firstOrNull { it.id == prefs.getString("active", "openrouter") }
+            val key = old?.let { prefs.getString("key_" + it.id, "") }.orEmpty()
+            val edit = prefs.edit().putString("key", key)
+            if (old != null && key.isNotEmpty()) {
+                edit.putString("id", old.id).putString("name", old.name).putString("url", old.url)
+                    .putString("model", prefs.getString("model_" + old.id, old.model))
+            }
+            edit.apply()
+        }
+        return prefs
+    }
 
-    /** The provider the conversations use now. */
-    fun active(context: Context): Provider = provider(prefs(context).getString("active", PROVIDERS[0].id).orEmpty())
+    fun key(context: Context): String = kept(context).getString("key", "").orEmpty()
 
-    fun setActive(context: Context, id: String) = prefs(context).edit().putString("active", id).apply()
+    /** The name of the platform the key is from, empty when there is no key. */
+    fun name(context: Context): String = if (key(context).isEmpty()) "" else kept(context).getString("name", "").orEmpty()
 
-    fun key(context: Context, id: String = active(context).id): String =
-        prefs(context).getString("key_$id", "").orEmpty()
+    private fun id(context: Context): String = kept(context).getString("id", "").orEmpty()
 
-    fun url(context: Context, id: String = active(context).id): String =
-        provider(id).url
+    private fun url(context: Context): String = kept(context).getString("url", "").orEmpty()
 
-    fun model(context: Context, id: String = active(context).id): String =
-        prefs(context).getString("model_$id", provider(id).model).orEmpty()
+    fun model(context: Context): String = kept(context).getString("model", "").orEmpty()
 
-    fun connected(context: Context, id: String): Boolean = key(context, id).isNotEmpty()
+    fun setModel(context: Context, model: String) = kept(context).edit().putString("model", model.trim()).apply()
 
-    /** Keeps a provider's key. An empty key disconnects it. */
-    fun connect(context: Context, id: String, key: String) =
-        prefs(context).edit().putString("key_$id", key.trim()).apply()
+    fun disconnect(context: Context) = kept(context).edit().putString("key", "").apply()
+
+    class Connection(val name: String, val models: List<ModelChoice>)
+
+    const val UNKNOWN_KEY = "UNKNOWN_KEY"
+
+    /**
+     * Finds out which platform [typed] is a key of and keeps it. Most keys say so by how they
+     * start; one that does not is offered to the platforms without a mark of their own, and
+     * the first to take it is the one. An address before the key ("https://… key") names any
+     * other platform that speaks the same interface.
+     */
+    fun connect(context: Context, typed: String): Connection {
+        val words = typed.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val address = words.firstOrNull { it.startsWith("https://") }?.trimEnd('/')
+            ?.removeSuffix("/chat/completions")?.removeSuffix("/models")
+        val key = words.lastOrNull { !it.startsWith("http") }?.removePrefix("Bearer")?.trim().orEmpty()
+        if (key.isEmpty()) throw AiException(NO_KEY)
+
+        var models: List<ModelChoice> = emptyList()
+        val provider: Provider = if (address != null) {
+            Provider("custom", URL(address).host, address, "")
+        } else {
+            val marked = PROVIDERS.filter { it.prefixes.any { prefix -> key.startsWith(prefix) } }
+                .maxByOrNull { it.prefixes.filter { prefix -> key.startsWith(prefix) }.maxOf { prefix -> prefix.length } }
+            marked ?: run {
+                val asked = PROVIDERS.filter { it.prefixes.isEmpty() }
+                val pool = java.util.concurrent.Executors.newFixedThreadPool(asked.size)
+                try {
+                    val answers = asked.map { candidate -> pool.submit<List<ModelChoice>?> { taken(candidate, key) } }
+                    val at = answers.indexOfFirst { runCatching { it.get() }.getOrNull() != null }
+                    if (at < 0) throw AiException(UNKNOWN_KEY)
+                    models = answers[at].get().orEmpty()
+                    asked[at]
+                } finally {
+                    pool.shutdownNow()
+                }
+            }
+        }
+        if (models.isEmpty()) models = runCatching { parseModels(call(provider.url, key, provider.id, "GET", "/models", null, 20_000)) }.getOrDefault(emptyList())
+        val model = when {
+            provider.model.isNotEmpty() && (models.isEmpty() || models.any { it.id == provider.model }) -> provider.model
+            else -> models.firstOrNull()?.id.orEmpty()
+        }
+        kept(context).edit().putString("key", key).putString("id", provider.id).putString("name", provider.name)
+            .putString("url", provider.url).putString("model", model).apply()
+        return Connection(provider.name, models)
+    }
+
+    private val refusedKey = Regex("api.?key|unauthori|authenticat|credential|token|forbidden|permission", RegexOption.IGNORE_CASE)
+
+    /** The platform's models when it takes the key, null when it does not. */
+    private fun taken(provider: Provider, key: String): List<ModelChoice>? {
+        val models = runCatching { parseModels(call(provider.url, key, provider.id, "GET", "/models", null, 8_000)) }.getOrNull() ?: return null
+        // Some platforms show their models to anyone: a question only a real key may ask settles it.
+        val probe = JSONObject().put("model", "flexdroid-key-check").put("max_tokens", 1)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "hi")))
+        val refusal = runCatching { call(provider.url, key, provider.id, "POST", "/chat/completions", probe.toString(), 8_000) }
+            .exceptionOrNull()?.message ?: return models
+        val wrongKey = refusal.startsWith("HTTP 401") || refusal.startsWith("HTTP 403") || !refusal.startsWith("HTTP") ||
+            refusedKey.containsMatchIn(refusal)
+        return if (wrongKey) null else models
+    }
 
     /** How the user wants the assistant to be: a name and a way of answering. Both may be empty. */
     fun profileName(context: Context): String = prefs(context).getString("profile_name", "").orEmpty()
@@ -82,14 +171,12 @@ object Ai {
             (if (text.isEmpty()) "" else "\nThe user asked you to be like this, as long as it does not get in the way of the work: $text")
     }
 
-    fun setModel(context: Context, id: String, model: String) =
-        prefs(context).edit().putString("model_$id", model.trim()).apply()
+    /** The models the platform lists for the key, the free ones first. */
+    fun models(context: Context): List<ModelChoice> = parseModels(request(context, "GET", "/models", null))
 
-    /** The models the provider lists for this key, the free ones first. Also proves the key works. */
-    fun models(context: Context, id: String): List<ModelChoice> {
-        val answer = request(context, id, "GET", "/models", null)
-        val json = JSONObject(answer)
-        val list = json.optJSONArray("data") ?: json.optJSONArray("models") ?: JSONArray()
+    private fun parseModels(answer: String): List<ModelChoice> {
+        val trimmed = answer.trimStart()
+        val list = if (trimmed.startsWith("[")) JSONArray(trimmed) else JSONObject(trimmed).let { it.optJSONArray("data") ?: it.optJSONArray("models") ?: JSONArray() }
         val found = ArrayList<ModelChoice>()
         for (i in 0 until list.length()) {
             val item = list.optJSONObject(i) ?: continue
@@ -100,7 +187,6 @@ object Ai {
                 (pricing != null && pricing.optString("prompt") == "0" && pricing.optString("completion") == "0")
             found += ModelChoice(name, free)
         }
-        if (id == "openrouter") found.retainAll { it.free }
         return found.sortedWith(compareByDescending<ModelChoice> { it.free }.thenBy { it.id })
     }
 
@@ -110,20 +196,19 @@ object Ai {
      * cannot use tools is asked without them, and [onNotice] is told so.
      */
     fun chat(context: Context, messages: JSONArray, tools: JSONArray, onNotice: (String) -> Unit = {}): JSONObject {
-        val id = active(context).id
-        val model = model(context, id)
-        if (key(context, id).isEmpty()) throw AiException(NO_KEY)
+        val id = id(context)
+        val model = model(context)
+        if (key(context).isEmpty()) throw AiException(NO_KEY)
         if (model.isEmpty()) throw AiException(NO_MODEL)
         fun body(withTools: Boolean, useModel: String) = JSONObject().put("model", useModel).put("messages", messages)
             .also { if (withTools && tools.length() > 0) it.put("tools", tools) }
 
         var withTools = true
-        // A paid model kept from an older version is not used: the free router answers instead.
-        var useModel = if (isFree(id, model)) model else "openrouter/free"
+        var useModel = model
         var lastError: AiException? = null
         for (attempt in 0 until 4) {
             try {
-                val answer = request(context, id, "POST", "/chat/completions", body(withTools, useModel).toString())
+                val answer = request(context, "POST", "/chat/completions", body(withTools, useModel).toString())
                 val message = runCatching {
                     JSONObject(answer).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
                 }.getOrNull() ?: throw AiException(errorText(answer, 200))
@@ -186,16 +271,23 @@ object Ai {
         return message
     }
 
-    private fun request(context: Context, id: String, method: String, path: String, body: String?): String {
-        val key = key(context, id)
+    private fun request(context: Context, method: String, path: String, body: String?): String {
+        val key = key(context)
         if (key.isEmpty()) throw AiException(NO_KEY)
-        val base = url(context, id)
+        return call(url(context), key, id(context), method, path, body, 180_000)
+    }
+
+    private fun call(base: String, key: String, id: String, method: String, path: String, body: String?, patience: Int): String {
         if (!base.startsWith("https://")) throw AiException("The address must start with https://")
         val connection = URL(base + path).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
-            connection.connectTimeout = 20_000
-            connection.readTimeout = 180_000
+            connection.connectTimeout = minOf(patience, 20_000)
+            connection.readTimeout = patience
+            if (id == "anthropic") {
+                connection.setRequestProperty("x-api-key", key)
+                connection.setRequestProperty("anthropic-version", "2023-06-01")
+            }
             connection.setRequestProperty("Authorization", "Bearer $key")
             connection.setRequestProperty("X-Title", "FlexDroid")
             if (body != null) {

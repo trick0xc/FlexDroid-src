@@ -541,4 +541,12 @@
     <string name="ai_try_2">Find the methods that show ads</string>
     <string name="ai_try_3">Explain what this patch does now</string>
     <string name="ai_try_4">Find root or tampering checks</string>
+    <string name="ai_menu_key">Key: %1$s</string>
+    <string name="ai_key_title">AI key</string>
+    <string name="ai_key_hint">Paste your key here</string>
+    <string name="ai_detecting">Finding out whose key this is…</string>
+    <string name="ai_connected_to">Connected: %1$s</string>
+    <string name="ai_model_now">In use: %1$s</string>
+    <string name="ai_key_help">Any platform: OpenRouter, Groq, Gemini, OpenAI, Anthropic, xAI, Mistral, DeepSeek, Cerebras, NVIDIA, Hugging Face, Together and others. The key tells which one, and its models are listed next.\n\nA key with no recognisable mark is offered to the supported platforms until one accepts it. For a platform not on the list, paste its address before the key: https://… key</string>
+    <string name="ai_key_unknown">No platform accepted this key. Check it, or paste the address of the API before it (https://… key).</string>
 </resources>

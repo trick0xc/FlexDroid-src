@@ -353,9 +353,8 @@ class AiChatActivity : AppCompatActivity() {
     }
 
     private fun showMenu() {
-        val active = Ai.active(this)
         val items = arrayOf(
-            getString(R.string.ai_menu_provider, active.name),
+            getString(R.string.ai_menu_key, Ai.name(this).ifEmpty { "—" }),
             getString(R.string.ai_menu_model, Ai.model(this).ifEmpty { "—" }),
             getString(R.string.ai_menu_profile),
             getString(R.string.ai_menu_history),
@@ -368,8 +367,8 @@ class AiChatActivity : AppCompatActivity() {
             .setTitle(R.string.ai_title)
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> chooseProvider()
-                    1 -> chooseModel(active.id)
+                    0 -> askKey()
+                    1 -> chooseModel()
                     2 -> askProfile()
                     3 -> showHistory()
                     4 -> if (!busy) newConversation()
@@ -387,120 +386,115 @@ class AiChatActivity : AppCompatActivity() {
             .show()
     }
 
-    /** "Connect": the providers, the connected ones marked; touching one asks for its key. */
-    private fun chooseProvider() {
-        val labels = Ai.PROVIDERS.map { provider ->
-            (if (Ai.connected(this, provider.id)) "✓ " else "") + provider.name +
-                if (provider.id == Ai.active(this).id && Ai.connected(this, provider.id)) "  ·  " + getString(R.string.ai_in_use) else ""
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.ai_connect_title)
-            .setItems(labels.toTypedArray()) { _, which -> askKey(Ai.PROVIDERS[which]) }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun askKey(provider: Ai.Provider) {
+    /** The one place a key goes: whichever platform it is from is found out from the key itself. */
+    private fun askKey() {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(20), dp(8), dp(20), 0)
-        fun field(label: Int, value: String, secret: Boolean): EditText {
-            box.addView(text(getString(label), 12f, getColor(R.color.hint_text)), spaced(8))
-            val view = EditText(this)
-            view.setText(value)
-            view.setSingleLine()
-            view.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
-                if (secret) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_VARIATION_URI
-            box.addView(view)
-            return view
-        }
-        val key = field(R.string.ai_field_key, Ai.key(this, provider.id), secret = true)
-        if (provider.keyPage.isNotEmpty()) {
-            box.addView(text(getString(R.string.ai_key_where, provider.keyPage), 12f, getColor(R.color.hint_text)), spaced(4))
-        }
-        box.addView(text(getString(R.string.ai_privacy), 12f, getColor(R.color.hint_text)), spaced(10))
+        val connectedTo = Ai.name(this)
+        if (connectedTo.isNotEmpty()) box.addView(text(getString(R.string.ai_connected_to, connectedTo), 13f, getColor(R.color.accent)), spaced(4))
+        val key = EditText(this)
+        key.setSingleLine()
+        key.setHint(R.string.ai_key_hint)
+        key.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        box.addView(key, spaced(8))
+        box.addView(text(getString(R.string.ai_key_help), 12f, getColor(R.color.hint_text)), spaced(8))
         val builder = MaterialAlertDialogBuilder(this)
-            .setTitle(provider.name)
+            .setTitle(R.string.ai_key_title)
             .setView(box)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.ai_connect) { _, _ ->
                 val typed = key.text.toString().trim()
-                if (typed.isEmpty()) return@setPositiveButton
-                Ai.connect(this, provider.id, typed)
-                Ai.setActive(this, provider.id)
-                // Listing the models is also how the key is checked.
-                chooseModel(provider.id)
+                if (typed.isNotEmpty()) connect(typed)
             }
-        if (Ai.connected(this, provider.id)) {
+        if (connectedTo.isNotEmpty()) {
             builder.setNeutralButton(R.string.ai_disconnect) { _, _ ->
-                Ai.connect(this, provider.id, "")
+                Ai.disconnect(this)
                 Toast.makeText(this, R.string.ai_disconnected, Toast.LENGTH_SHORT).show()
             }
         }
         builder.show()
     }
 
-    /** The models the provider lists for the key, free ones first; one can also be typed. */
-    private fun chooseModel(providerId: String) {
-        if (!Ai.connected(this, providerId)) {
-            chooseProvider()
+    private fun connect(typed: String) {
+        val waiting = note(getString(R.string.ai_detecting))
+        val context = applicationContext
+        Bg.run({ Ai.connect(context, typed) }) { result ->
+            if (isDestroyed) return@run
+            log.removeView(waiting)
+            result.onSuccess { connection ->
+                note(getString(R.string.ai_connected_to, connection.name))
+                showModels(connection.models)
+            }.onFailure {
+                note(if (it.message == Ai.UNKNOWN_KEY) getString(R.string.ai_key_unknown) else getString(R.string.ai_key_failed, it.message.orEmpty()))
+            }
+        }
+    }
+
+    /** The models the key gives access to, free ones first; one can also be typed. */
+    private fun chooseModel() {
+        if (Ai.key(this).isEmpty()) {
+            askKey()
             return
         }
         val waiting = note(getString(R.string.ai_loading_models))
         val context = applicationContext
-        Bg.run({ Ai.models(context, providerId) }) { result ->
+        Bg.run({ Ai.models(context) }) { result ->
             if (isDestroyed) return@run
             log.removeView(waiting)
-            val found = result.getOrDefault(emptyList())
             if (result.isFailure) note(getString(R.string.ai_key_failed, result.exceptionOrNull()?.message.orEmpty()))
-            val box = LinearLayout(this)
-            box.orientation = LinearLayout.VERTICAL
-            box.setPadding(dp(20), dp(8), dp(20), 0)
-            val typed = EditText(this)
-            typed.setSingleLine()
-            typed.setHint(R.string.ai_model_hint)
-            typed.setText(Ai.model(this, providerId))
-            typed.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            box.addView(typed)
-            val list = LinearLayout(this)
-            list.orientation = LinearLayout.VERTICAL
-            val scroller = ScrollView(this)
-            scroller.addView(list)
-            box.addView(scroller, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(320)))
-            val dialog = MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.ai_field_model)
-                .setView(box)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.ok) { _, _ ->
-                    val wanted = typed.text.toString().trim()
-                    if (Ai.isFree(providerId, wanted)) {
-                        Ai.setModel(this, providerId, wanted)
-                        Toast.makeText(this, R.string.ai_saved, Toast.LENGTH_SHORT).show()
-                    } else Toast.makeText(this, R.string.ai_only_free, Toast.LENGTH_LONG).show()
-                }
-                .create()
-            fun fill(filter: String) {
-                list.removeAllViews()
-                found.asSequence().filter { filter.isEmpty() || it.id.contains(filter, true) }.take(200).forEach { choice ->
-                    val row = text(choice.id + if (choice.free) "  ·  " + getString(R.string.ai_free) else "", 14f)
-                    row.setPadding(0, dp(9), 0, dp(9))
-                    row.setOnClickListener {
-                        Ai.setModel(this, providerId, choice.id)
-                        Toast.makeText(this, R.string.ai_saved, Toast.LENGTH_SHORT).show()
-                        dialog.dismiss()
-                    }
-                    list.addView(row)
+            showModels(result.getOrDefault(emptyList()))
+        }
+    }
+
+    private fun showModels(found: List<Ai.ModelChoice>) {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        val typed = EditText(this)
+        typed.setSingleLine()
+        typed.setHint(R.string.ai_model_hint)
+        typed.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        box.addView(typed)
+        box.addView(text(getString(R.string.ai_model_now, Ai.model(this).ifEmpty { "—" }), 12f, getColor(R.color.hint_text)), spaced(4))
+        val list = LinearLayout(this)
+        list.orientation = LinearLayout.VERTICAL
+        val scroller = ScrollView(this)
+        scroller.addView(list)
+        box.addView(scroller, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(320)))
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.ai_field_model) + "  ·  " + Ai.name(this))
+            .setView(box)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                val wanted = typed.text.toString().trim()
+                if (wanted.isNotEmpty()) {
+                    Ai.setModel(this, wanted)
+                    Toast.makeText(this, R.string.ai_saved, Toast.LENGTH_SHORT).show()
                 }
             }
-            // Typing narrows the list; what is typed can also be kept as it is.
-            typed.addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-                override fun afterTextChanged(s: android.text.Editable?) = fill(s?.toString().orEmpty().trim())
-            })
-            fill("")
-            dialog.show()
+            .create()
+        fun fill(filter: String) {
+            list.removeAllViews()
+            found.asSequence().filter { filter.isEmpty() || it.id.contains(filter, true) }.take(200).forEach { choice ->
+                val row = text(choice.id + if (choice.free) "  ·  " + getString(R.string.ai_free) else "", 14f)
+                row.setPadding(0, dp(9), 0, dp(9))
+                row.setOnClickListener {
+                    Ai.setModel(this, choice.id)
+                    Toast.makeText(this, R.string.ai_saved, Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                }
+                list.addView(row)
+            }
         }
+        // Typing narrows the list; what is typed can also be kept as it is.
+        typed.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) = fill(s?.toString().orEmpty().trim())
+        })
+        fill("")
+        dialog.show()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -582,14 +576,14 @@ class AiChatActivity : AppCompatActivity() {
         // The last conversation about this patch comes back; the others are under Menu > History.
         conversation = conversations().firstOrNull()?.name?.removeSuffix(".json") ?: System.currentTimeMillis().toString()
         restore()
-        if (Ai.key(this).isEmpty()) chooseProvider()
+        if (Ai.key(this).isEmpty()) askKey()
     }
 
     private fun sendTyped() {
         val typed = input.text.toString().trim()
         if ((typed.isEmpty() && attached.isEmpty()) || busy) return
         if (Ai.key(this).isEmpty()) {
-            chooseProvider()
+            askKey()
             return
         }
         input.setText("")

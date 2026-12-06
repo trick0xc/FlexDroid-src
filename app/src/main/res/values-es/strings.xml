@@ -541,4 +541,12 @@
     <string name="ai_try_2">Busca los métodos que muestran anuncios</string>
     <string name="ai_try_3">Explica qué hace este parche ahora</string>
     <string name="ai_try_4">Busca comprobaciones de root o de manipulación</string>
+    <string name="ai_menu_key">Clave: %1$s</string>
+    <string name="ai_key_title">Clave de la IA</string>
+    <string name="ai_key_hint">Pega tu clave aquí</string>
+    <string name="ai_detecting">Averiguando de dónde es la clave…</string>
+    <string name="ai_connected_to">Conectado: %1$s</string>
+    <string name="ai_model_now">En uso: %1$s</string>
+    <string name="ai_key_help">Cualquier plataforma: OpenRouter, Groq, Gemini, OpenAI, Anthropic, xAI, Mistral, DeepSeek, Cerebras, NVIDIA, Hugging Face, Together y otras. La propia clave dice de cuál es, y sus modelos aparecen a continuación.\n\nUna clave sin marca reconocible se ofrece a las plataformas compatibles hasta que una la acepte. Para una plataforma fuera de la lista, pega su dirección antes de la clave: https://… clave</string>
+    <string name="ai_key_unknown">Ninguna plataforma aceptó esta clave. Revísala, o pega la dirección de la API antes de ella (https://… clave).</string>
 </resources>

@@ -541,4 +541,12 @@
     <string name="ai_try_2">Ache os métodos que mostram anúncios</string>
     <string name="ai_try_3">Explique o que este patch faz agora</string>
     <string name="ai_try_4">Ache verificações de root ou de adulteração</string>
+    <string name="ai_menu_key">Chave: %1$s</string>
+    <string name="ai_key_title">Chave da IA</string>
+    <string name="ai_key_hint">Cole sua chave aqui</string>
+    <string name="ai_detecting">Descobrindo de onde é a chave…</string>
+    <string name="ai_connected_to">Conectado: %1$s</string>
+    <string name="ai_model_now">Em uso: %1$s</string>
+    <string name="ai_key_help">Qualquer plataforma: OpenRouter, Groq, Gemini, OpenAI, Anthropic, xAI, Mistral, DeepSeek, Cerebras, NVIDIA, Hugging Face, Together e outras. A própria chave diz de qual é, e os modelos dela aparecem em seguida.\n\nUma chave sem marca reconhecível é oferecida às plataformas suportadas até uma aceitar. Para uma plataforma fora da lista, cole o endereço antes da chave: https://… chave</string>
+    <string name="ai_key_unknown">Nenhuma plataforma aceitou esta chave. Confira a chave, ou cole o endereço da API antes dela (https://… chave).</string>
 </resources>
