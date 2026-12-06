@@ -77,6 +77,17 @@ data class PatchUnit(
     val isNative: Boolean get() = className.startsWith(NATIVE_PREFIX)
     val nativeLibrary: String get() = className.removePrefix(NATIVE_PREFIX)
 
+    /**
+     * A unit can also replace a value of the app's resources (resources.arsc). It is then kept as
+     * class `res:<type>` (string, bool, integer, color, dimen), method = the resource's name, and
+     * the new value as the return override.
+     */
+    val isResource: Boolean get() = className.startsWith(RESOURCE_PREFIX)
+    val resourceType: String get() = className.removePrefix(RESOURCE_PREFIX)
+
+    /** True for a unit that points at a method of the app's code, the usual kind. */
+    val isCode: Boolean get() = !isNative && !isResource
+
     /** The number a native unit returns: decimal, 0x hex, true or false. Null when it is none of these. */
     val nativeValue: Long? get() = number(returnOverride.value)
 
@@ -118,6 +129,12 @@ data class PatchUnit(
         /** How many texts are kept to find the method again. */
         const val MAX_HINTS = 8
         const val NATIVE_PREFIX = "lib:"
+        const val RESOURCE_PREFIX = "res:"
+
+        fun resource(type: String, name: String, value: String) = PatchUnit(
+            className = RESOURCE_PREFIX + type, methodName = name, paramTypes = emptyList(),
+            returnType = "Ljava/lang/Object;", isStatic = true, returnOverride = Override(Mode.VALUE, value)
+        )
 
         /** How many leading arguments of a native function can be replaced. */
         const val NATIVE_ARGS = 8

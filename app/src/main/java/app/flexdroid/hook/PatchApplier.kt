@@ -103,6 +103,14 @@ object PatchApplier {
         runCatching {
             NativeBridge.apply(patches.flatMap { it.units }.filter { it.isNative && it.enabled && it.hasEffect }.distinctBy { it.signature })
         }.onFailure { Log.e(Shared.TAG, "native: could not apply the native units", it) }
+        // Values of resources are answered where the app reads them.
+        runCatching {
+            ResourceHooks.install(
+                param, packageName,
+                patches.flatMap { it.units }.filter { it.isResource && it.enabled && it.hasEffect }.distinctBy { it.signature },
+                session.removers
+            )
+        }.onFailure { Log.e(Shared.TAG, "resources: could not apply the resource units", it) }
         if (patches.isEmpty()) {
             if (reloaded) Log.i(Shared.TAG, "$packageName (${param.processName}): patches changed, none active now")
             return
@@ -115,7 +123,7 @@ object PatchApplier {
             // Created on first use and shared by the script units of the patch.
             val engine = lazy { ScriptEngine(classLoader) }
             for (unit in patch.units) {
-                if (unit.isNative || !unit.enabled || !unit.hasEffect || !seen.add(unit.signature)) continue
+                if (!unit.isCode || !unit.enabled || !unit.hasEffect || !seen.add(unit.signature)) continue
                 runCatching { install(session, classLoader, unit, engine) }
                     .onSuccess { installed++ }
                     .onFailure {

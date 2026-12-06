@@ -443,4 +443,16 @@
         <item quantity="one">%d versão</item>
         <item quantity="other">%d versões</item>
     </plurals>
+    <string name="image_resources">Recursos</string>
+    <string name="image_resources_hint">Textos, flags, números, cores e tamanhos do app</string>
+    <string name="res_help">Toque em um valor para dar outro a ele enquanto o app roda. O arquivo em si não é alterado.</string>
+    <string name="res_count">%1$d valores</string>
+    <string name="res_none">Não foi possível ler os recursos deste app.</string>
+    <string name="res_value_help">O novo valor. O app passa a ler este no lugar do dele a partir da próxima vez que abrir.</string>
+    <string name="res_value_bad">Isso não é um valor deste tipo.</string>
+    <string name="res_hint_string">Texto</string>
+    <string name="res_hint_bool">true ou false</string>
+    <string name="res_hint_integer">Um número inteiro</string>
+    <string name="res_hint_color">#RRGGBB ou #AARRGGBB</string>
+    <string name="res_hint_dimen">16dp, 14sp, 10px…</string>
 </resources>

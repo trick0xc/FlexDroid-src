@@ -26,6 +26,11 @@ class NativeLibsActivity : BaseListActivity() {
                     .putExtra(Extras.PATCH_ID, patchId)
                     .putExtra(Extras.PACKAGE, targetPackage)
             )
+            RES -> startActivity(
+                android.content.Intent(this, ResourcesActivity::class.java)
+                    .putExtra(Extras.PATCH_ID, patchId)
+                    .putExtra(Extras.PACKAGE, targetPackage)
+            )
             // Any other function: the unit makes it return a number.
             is String -> opened?.let { library -> NativeUnitDialog.add(this, patchId, library.name, chosen) { } }
         }
@@ -112,6 +117,14 @@ class NativeLibsActivity : BaseListActivity() {
                     iconPackage = targetPackage,
                     chevron = true,
                     payload = APP
+                ),
+                band(R.string.image_resources),
+                Row(
+                    title = "resources.arsc",
+                    subtitle = getString(R.string.image_resources_hint),
+                    code = true,
+                    chevron = true,
+                    payload = RES
                 )
             )
             adapter.submit(
@@ -146,5 +159,6 @@ class NativeLibsActivity : BaseListActivity() {
     private companion object {
         const val MAX_ROWS = 2000
         const val APP = "app"
+        const val RES = "res"
     }
 }

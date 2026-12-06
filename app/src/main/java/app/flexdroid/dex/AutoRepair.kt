@@ -26,17 +26,17 @@ object AutoRepair {
     fun run(context: Context, patchId: String): Outcome {
         val patch = PatchStore.get(patchId) ?: return Outcome(0, 0)
         val installed = runCatching { context.packageManager.getApplicationInfo(patch.packageName, 0) }.isSuccess
-        if (!installed || patch.units.none { !it.isNative }) return Outcome(0, 0)
+        if (!installed || patch.units.none { it.isCode }) return Outcome(0, 0)
         val index = DexRepo.get(context, patch.packageName)
         fun exists(unit: PatchUnit) = index.methodsOf(unit.className).any {
             it.name == unit.methodName && it.paramTypes == unit.paramTypes && it.returnType == unit.returnType
         } || Platform.has(unit)
 
-        val taken = patch.units.filter { it.isNative || exists(it) }.map { it.signature }.toHashSet()
+        val taken = patch.units.filter { !it.isCode || exists(it) }.map { it.signature }.toHashSet()
         var moved = 0
         var left = 0
         val units = patch.units.map { unit ->
-            if (unit.isNative || unit.signature in taken) return@map unit
+            if (!unit.isCode || unit.signature in taken) return@map unit
             val found = index.findSimilar(
                 unit.paramTypes, unit.returnType, unit.isStatic, unit.isConstructor, unit.hints, 2
             )

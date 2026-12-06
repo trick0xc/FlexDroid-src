@@ -37,6 +37,7 @@ class PatchActivity : BaseListActivity() {
             when (val unit = row.payload) {
                 is PatchUnit -> when {
                     unit.isNative -> NativeUnitDialog.edit(this, patchId, unit) { refresh() }
+                    unit.isResource -> ResourceUnitDialog.edit(this, patchId, unit) { refresh() }
                     unit.signature in missing -> offerRepair(unit)
                     else -> editUnit(unit)
                 }
@@ -145,14 +146,17 @@ class PatchActivity : BaseListActivity() {
                 title = when {
                     unit.name.isNotBlank() -> unit.name
                     unit.isNative -> unit.methodName
+                    unit.isResource -> "@" + unit.resourceType + "/" + unit.methodName
                     else -> Summary.styled(unit)
                 },
                 subtitle = when {
                     unit.isNative -> unit.nativeLibrary
+                    unit.isResource -> "resources.arsc"
                     unit.name.isNotBlank() -> Summary.title(unit)
                     else -> unit.className
                 },
                 extra = if (unit.signature in missing) getString(R.string.unit_missing)
+                else if (unit.isResource) "= " + unit.returnOverride.value
                 else Summary.changes(this, unit),
                 code = true,
                 checked = unit.enabled,
@@ -186,7 +190,7 @@ class PatchActivity : BaseListActivity() {
             val hints = HashMap<String, List<String>>()
             for (unit in patch.units) {
                 // A function of a native library is not among the classes.
-                if (unit.isNative) continue
+                if (!unit.isCode) continue
                 val method = index.methodsOf(unit.className).firstOrNull {
                     it.name == unit.methodName && it.paramTypes == unit.paramTypes && it.returnType == unit.returnType
                 }
