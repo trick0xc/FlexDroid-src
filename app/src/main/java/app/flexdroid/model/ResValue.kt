@@ -75,6 +75,17 @@ object ResValue {
         }
     }
 
+    /**
+     * Apps that strip the names of their resources leave every one called "(name removed)".
+     * Such a resource is told by its number instead, written as its name: `0x7f120a3b`.
+     */
+    fun idOf(name: String): Int =
+        if (numbered.matches(name)) name.drop(2).toLong(16).toInt() else 0
+
+    fun nameOf(id: Int): String = "0x%08x".format(id)
+
+    private val numbered = Regex("^0x[0-9a-fA-F]{8}$")
+
     /** A short way to show a value in a list: a file is told by its size. */
     fun describe(typed: String): String =
         if (typed.startsWith(FILE_PREFIX)) "file · ${(typed.length - FILE_PREFIX.length) * 3 / 4 / 1024 + 1} KB"

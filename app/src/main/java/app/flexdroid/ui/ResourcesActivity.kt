@@ -60,6 +60,8 @@ class ResourcesActivity : BaseListActivity() {
      */
     private fun read(resources: Resources): List<Item> {
         val found = ArrayList<Item>()
+        // Names that cannot tell one resource from another: stripped by the app, or used twice.
+        val seen = HashSet<String>()
         val holder = TypedValue()
         var emptyTypes = 0
         var type = 1
@@ -94,7 +96,9 @@ class ResourcesActivity : BaseListActivity() {
                         }
                     }
                 }.getOrNull() ?: ""
-                found += Item(kind, name, if (kind == "dimen") value.replace("dip", "dp") else value)
+                val unique = name != "(name removed)" && name.isNotBlank() && seen.add("$kind/$name") &&
+                    runCatching { resources.getIdentifier(name, kind, targetPackage) }.getOrDefault(0) == id
+                found += Item(kind, if (unique) name else ResValue.nameOf(id), if (kind == "dimen") value.replace("dip", "dp") else value)
             }
             if (any) emptyTypes = 0 else emptyTypes++
             type++

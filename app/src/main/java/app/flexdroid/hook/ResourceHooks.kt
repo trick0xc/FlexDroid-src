@@ -45,7 +45,7 @@ internal object ResourceHooks {
         /** The id of the resource a unit points at, or 0 when the app has none by that name. */
         fun target(resources: Resources, redirect: ResValue.Redirect): Int {
             if (redirect.id == 0) {
-                redirect.id = runCatching { resources.getIdentifier(redirect.name, redirect.type, packageName) }.getOrDefault(0)
+                redirect.id = ResValue.idOf(redirect.name).takeIf { it != 0 } ?: runCatching { resources.getIdentifier(redirect.name, redirect.type, packageName) }.getOrDefault(0)
             }
             return redirect.id
         }
@@ -55,7 +55,9 @@ internal object ResourceHooks {
             byId?.let { return it }
             val found = HashMap<Int, Entry>()
             for (entry in entries) {
-                val id = runCatching { resources.getIdentifier(entry.name, entry.type, packageName) }.getOrDefault(0)
+                // A resource whose name the app stripped is kept by its number.
+                val id = ResValue.idOf(entry.name).takeIf { it != 0 }
+                    ?: runCatching { resources.getIdentifier(entry.name, entry.type, packageName) }.getOrDefault(0)
                 if (id != 0) found[id] = entry
             }
             // The first Resources seen may be the system's own, which knows none of the names.
