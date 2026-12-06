@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated: look ocean, accent 6. See Themes.kt. -->
+<resources>
+    <color name="background">#0F2630</color>
+    <color name="bar">#16323F</color>
+    <color name="surface">#16323F</color>
+    <color name="field">#0A1B22</color>
+    <color name="outline">#356070</color>
+    <color name="hint_text">#AFCAD3</color>
+    <color name="good">#8FD45A</color>
+    <color name="accent">#F06FB5</color>
+</resources>

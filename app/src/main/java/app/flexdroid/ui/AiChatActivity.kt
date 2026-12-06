@@ -43,14 +43,114 @@ class AiChatActivity : AppCompatActivity() {
     private var busy = false
     private var instructions = ""
 
-    private fun historyFile() = java.io.File(java.io.File(filesDir, "ai").apply { mkdirs() }, "$patchId.json")
+    private lateinit var barTitle: TextView
+
+    /** The conversation on screen: the name of its file, which is the moment it was started. */
+    private var conversation = ""
+
+    /** Every conversation about this patch is kept in its own file here. */
+    private fun historyDir(): java.io.File {
+        val dir = java.io.File(java.io.File(filesDir, "ai"), patchId)
+        dir.mkdirs()
+        // Versions that kept a single conversation per patch left it beside the folder.
+        val old = java.io.File(java.io.File(filesDir, "ai"), "$patchId.json")
+        if (old.exists()) old.renameTo(java.io.File(dir, "${old.lastModified()}.json"))
+        return dir
+    }
+
+    private fun conversations(): List<java.io.File> =
+        historyDir().listFiles { file -> file.name.endsWith(".json") }.orEmpty().sortedByDescending { it.name }
+
+    private fun historyFile() = java.io.File(historyDir(), "$conversation.json")
+
+    private fun newConversation() {
+        conversation = System.currentTimeMillis().toString()
+        restore()
+    }
+
+    private fun paintTitle() {
+        barTitle.text = Ai.profileName(this).ifEmpty { getString(R.string.ai_title) }
+    }
+
+    /** The earlier conversations about this patch: touch one to carry on from it. */
+    private fun showHistory() {
+        val files = conversations()
+        if (files.isEmpty()) {
+            Toast.makeText(this, R.string.ai_history_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val dates = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+        val labels = files.map { file ->
+            val first = runCatching {
+                val kept = JSONArray(file.readText())
+                (0 until kept.length()).map { kept.optJSONObject(it) }
+                    .firstOrNull { it?.optString("role") == "user" }?.optString("content")
+            }.getOrNull().orEmpty().replace("\n", " ")
+            val started = file.name.removeSuffix(".json").toLongOrNull() ?: file.lastModified()
+            dates.format(java.util.Date(started)) + (if (file.name == "$conversation.json") "  ·  " + getString(R.string.ai_history_open) else "") +
+                "\n" + first.take(70).ifEmpty { "…" }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ai_menu_history)
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (!busy) {
+                    conversation = files[which].name.removeSuffix(".json")
+                    restore()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** A name for the assistant and how it should answer; added to what the model is told first. */
+    private fun askProfile() {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        box.addView(text(getString(R.string.ai_profile_name), 12f, getColor(R.color.hint_text)), spaced(8))
+        val name = EditText(this)
+        name.setSingleLine()
+        name.setText(Ai.profileName(this))
+        name.setHint(R.string.ai_title)
+        box.addView(name)
+        box.addView(text(getString(R.string.ai_profile_text), 12f, getColor(R.color.hint_text)), spaced(8))
+        val manner = EditText(this)
+        manner.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        manner.minLines = 3
+        manner.maxLines = 8
+        manner.setText(Ai.profileText(this))
+        manner.setHint(R.string.ai_profile_hint)
+        box.addView(manner)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ai_menu_profile)
+            .setView(box)
+            .setNegativeButton(R.string.cancel, null)
+            .setNeutralButton(R.string.ai_profile_clear) { _, _ ->
+                Ai.setProfile(this, "", "")
+                applyProfile()
+            }
+            .setPositiveButton(R.string.ok) { _, _ ->
+                Ai.setProfile(this, name.text.toString(), manner.text.toString())
+                applyProfile()
+            }
+            .show()
+    }
+
+    /** The profile takes effect at once, also in the conversation that is open. */
+    private fun applyProfile() {
+        paintTitle()
+        if (messages.length() > 0) {
+            messages.optJSONObject(0)?.put("content", instructions + Ai.profilePrompt(this))
+        }
+        Toast.makeText(this, R.string.ai_saved, Toast.LENGTH_SHORT).show()
+    }
 
     /** Shows the conversation kept for this patch, or starts one. */
     private fun restore() {
         log.removeAllViews()
         while (messages.length() > 0) messages.remove(0)
         val kept = runCatching { JSONArray(historyFile().readText()) }.getOrNull()
-        messages.put(JSONObject().put("role", "system").put("content", instructions))
+        messages.put(JSONObject().put("role", "system").put("content", instructions + Ai.profilePrompt(this)))
         note(getString(R.string.ai_intro, Apps.label(this, targetPackage)))
         if (!DexRepo.isExtracted(this, targetPackage)) note(getString(R.string.ai_not_processed))
         if (kept != null) {
@@ -78,7 +178,9 @@ class AiChatActivity : AppCompatActivity() {
             }
             i++
         }
-        runCatching { historyFile().writeText(messages.toString()) }
+        // A conversation nobody wrote in is not worth a place in the history.
+        val written = (0 until messages.length()).any { messages.optJSONObject(it)?.optString("role") == "user" }
+        if (written) runCatching { historyFile().writeText(messages.toString()) }
     }
 
     private fun showMenu() {
@@ -86,7 +188,10 @@ class AiChatActivity : AppCompatActivity() {
         val items = arrayOf(
             getString(R.string.ai_menu_provider, active.name),
             getString(R.string.ai_menu_model, Ai.model(this).ifEmpty { "—" }),
-            getString(R.string.ai_menu_new)
+            getString(R.string.ai_menu_profile),
+            getString(R.string.ai_menu_history),
+            getString(R.string.ai_menu_new),
+            getString(R.string.ai_menu_delete)
         )
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.ai_title)
@@ -94,8 +199,14 @@ class AiChatActivity : AppCompatActivity() {
                 when (which) {
                     0 -> chooseProvider()
                     1 -> chooseModel(active.id)
+                    2 -> askProfile()
+                    3 -> showHistory()
+                    4 -> if (!busy) newConversation()
                     else -> if (!busy) {
                         historyFile().delete()
+                        // Back to the one before it, or to an empty one.
+                        conversation = conversations().firstOrNull()?.name?.removeSuffix(".json")
+                            ?: System.currentTimeMillis().toString()
                         restore()
                     }
                 }
@@ -236,6 +347,7 @@ class AiChatActivity : AppCompatActivity() {
         val bar = FrameLayout(this)
         bar.setBackgroundColor(getColor(R.color.bar))
         val title = text(getString(R.string.ai_title), 17f)
+        barTitle = title
         title.setTypeface(title.typeface, Typeface.BOLD)
         title.gravity = Gravity.CENTER
         bar.addView(title, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(48)))
@@ -276,6 +388,9 @@ class AiChatActivity : AppCompatActivity() {
         setContentView(root)
 
         instructions = AiTools.instructions(Apps.label(this, targetPackage), targetPackage, patch.name)
+        paintTitle()
+        // The last conversation about this patch comes back; the others are under Menu > History.
+        conversation = conversations().firstOrNull()?.name?.removeSuffix(".json") ?: System.currentTimeMillis().toString()
         restore()
         if (Ai.key(this).isEmpty()) chooseProvider()
     }

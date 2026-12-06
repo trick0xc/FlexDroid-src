@@ -66,6 +66,22 @@ object Ai {
     fun connect(context: Context, id: String, key: String) =
         prefs(context).edit().putString("key_$id", key.trim()).apply()
 
+    /** How the user wants the assistant to be: a name and a way of answering. Both may be empty. */
+    fun profileName(context: Context): String = prefs(context).getString("profile_name", "").orEmpty()
+
+    fun profileText(context: Context): String = prefs(context).getString("profile_text", "").orEmpty()
+
+    fun setProfile(context: Context, name: String, text: String) =
+        prefs(context).edit().putString("profile_name", name.trim().take(40)).putString("profile_text", text.trim().take(2000)).apply()
+
+    /** What the profile adds to the instructions the model starts with. */
+    fun profilePrompt(context: Context): String {
+        val name = profileName(context)
+        val text = profileText(context)
+        return (if (name.isEmpty()) "" else "\nYour name is $name.") +
+            (if (text.isEmpty()) "" else "\nThe user asked you to be like this, as long as it does not get in the way of the work: $text")
+    }
+
     fun setModel(context: Context, id: String, model: String) =
         prefs(context).edit().putString("model_$id", model.trim()).apply()
 

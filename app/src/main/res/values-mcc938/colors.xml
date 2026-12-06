@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated: look purple, accent 8. See Themes.kt. -->
+<resources>
+    <color name="background">#241B3A</color>
+    <color name="bar">#2E2349</color>
+    <color name="surface">#2E2349</color>
+    <color name="field">#1A132B</color>
+    <color name="outline">#56467E</color>
+    <color name="hint_text">#C3B8DC</color>
+    <color name="good">#8FD45A</color>
+    <color name="accent">#3CC8D8</color>
+</resources>

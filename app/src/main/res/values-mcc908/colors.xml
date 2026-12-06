@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated: look navy, accent 8. See Themes.kt. -->
+<resources>
+    <color name="background">#273959</color>
+    <color name="bar">#2F4166</color>
+    <color name="surface">#2F4166</color>
+    <color name="field">#1F2E4A</color>
+    <color name="outline">#4A5E88</color>
+    <color name="hint_text">#B5C0D8</color>
+    <color name="good">#8FD45A</color>
+    <color name="accent">#3CC8D8</color>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated: look red, accent 0. See Themes.kt. -->
+<resources>
+    <color name="background">#2B1A1E</color>
+    <color name="bar">#3A2328</color>
+    <color name="surface">#3A2328</color>
+    <color name="field">#1F1215</color>
+    <color name="outline">#70464E</color>
+    <color name="hint_text">#DCBCC1</color>
+    <color name="good">#8FD45A</color>
+    <color name="accent">#F0707F</color>
+</resources>

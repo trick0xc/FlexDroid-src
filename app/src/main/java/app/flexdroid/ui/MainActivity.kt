@@ -496,6 +496,46 @@ class MainActivity : AppCompatActivity() {
         }
         theme.addView(themeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
+        fun choice(label: Int, now: String, names: List<CharSequence>, selected: Int, onChosen: (Int) -> Unit) {
+            val title = TextView(this)
+            title.setText(label)
+            title.textSize = 16f
+            title.setPadding(0, dp(14), 0, 0)
+            theme.addView(title, matchWidth(0))
+            val button = MaterialButton(this)
+            button.text = now
+            button.setOnClickListener {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(label)
+                    .setSingleChoiceItems(names.toTypedArray(), selected) { dialog, which ->
+                        dialog.dismiss()
+                        if (which != selected) {
+                            onChosen(which)
+                            // The screen is built again on the new look.
+                            recreate()
+                        }
+                    }
+                    .show()
+            }
+            theme.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+        val accentNow = Themes.accent(this)
+        choice(
+            R.string.setting_accent, getString(accentNow.label),
+            Themes.accents.map { accent ->
+                // Each name is written in its own colour.
+                android.text.SpannableString("● " + getString(accent.label)).apply {
+                    if (accent.color != 0) setSpan(
+                        android.text.style.ForegroundColorSpan(accent.color), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+            },
+            Themes.accents.indexOf(accentNow)
+        ) { Themes.chooseAccent(this, Themes.accents[it]) }
+        val sizeNames = listOf(R.string.text_small, R.string.text_normal, R.string.text_large, R.string.text_larger).map { getString(it) }
+        val sizeNow = Themes.textSizes.indexOf(Themes.textSize(this)).takeIf { it >= 0 } ?: 1
+        choice(R.string.setting_text_size, sizeNames[sizeNow], sizeNames, sizeNow) { Themes.chooseTextSize(this, Themes.textSizes[it]) }
+
         val language = card()
         val tags = listOf("", "pt", "en", "es")
         val names = arrayOf(getString(R.string.language_system), "Português", "English", "Español")

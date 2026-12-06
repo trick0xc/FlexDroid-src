@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated: look coffee, accent 8. See Themes.kt. -->
+<resources>
+    <color name="background">#2A211B</color>
+    <color name="bar">#372B23</color>
+    <color name="surface">#372B23</color>
+    <color name="field">#1E1712</color>
+    <color name="outline">#6B5647</color>
+    <color name="hint_text">#D6C6B8</color>
+    <color name="good">#8FD45A</color>
+    <color name="accent">#3CC8D8</color>
+</resources>
