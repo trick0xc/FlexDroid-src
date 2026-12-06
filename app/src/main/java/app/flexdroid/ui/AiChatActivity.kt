@@ -355,7 +355,8 @@ class AiChatActivity : AppCompatActivity() {
     private fun showMenu() {
         val items = arrayOf(
             getString(R.string.ai_menu_key, Ai.name(this).ifEmpty { "—" }),
-            getString(R.string.ai_menu_model, Ai.model(this).ifEmpty { "—" }),
+            getString(R.string.ai_menu_model, Ai.model(this).ifEmpty { "—" }) +
+                costLabel().let { if (it.isEmpty() || Ai.key(this).isEmpty()) "" else "  ·  $it" },
             getString(R.string.ai_menu_profile),
             getString(R.string.ai_menu_history),
             getString(R.string.ai_menu_new),
@@ -447,21 +448,52 @@ class AiChatActivity : AppCompatActivity() {
         }
     }
 
+    /** "free", "free with a limit" or "paid" for the model in use, as short as a label. */
+    private fun costLabel(): String = when (Ai.plan(this)) {
+        Ai.PLAN_FREE -> getString(R.string.ai_free_limited)
+        Ai.PLAN_PAID -> getString(R.string.ai_paid)
+        else -> when (Ai.modelIsFree(this)) {
+            true -> getString(R.string.ai_free)
+            false -> getString(R.string.ai_paid)
+            else -> ""
+        }
+    }
+
     private fun showModels(found: List<Ai.ModelChoice>) {
+        val plan = Ai.plan(this)
+        val green = 0xFF3DBE6B.toInt()
+        val orange = 0xFFE08A2E.toInt()
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(20), dp(8), dp(20), 0)
+        // What using this key costs, said before anything is chosen.
+        val about = text(
+            getString(
+                when (plan) {
+                    Ai.PLAN_FREE -> R.string.ai_plan_free
+                    Ai.PLAN_PAID -> R.string.ai_plan_paid
+                    else -> R.string.ai_plan_mixed
+                }, Ai.name(this)
+            ), 13f, if (plan == Ai.PLAN_PAID) orange else if (plan == Ai.PLAN_FREE) green else null
+        )
+        box.addView(about)
         val typed = EditText(this)
         typed.setSingleLine()
         typed.setHint(R.string.ai_model_hint)
         typed.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        box.addView(typed)
+        box.addView(typed, spaced(4))
         box.addView(text(getString(R.string.ai_model_now, Ai.model(this).ifEmpty { "—" }), 12f, getColor(R.color.hint_text)), spaced(4))
+
+        // Where free and paid models are mixed, one touch leaves only one kind.
+        var only = 0
+        val mixed = plan == Ai.PLAN_MIXED && found.any { it.free } && found.any { !it.free }
+        val filters = LinearLayout(this)
         val list = LinearLayout(this)
         list.orientation = LinearLayout.VERTICAL
         val scroller = ScrollView(this)
         scroller.addView(list)
-        box.addView(scroller, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(320)))
+        if (mixed) box.addView(filters, spaced(8))
+        box.addView(scroller, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(300)))
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.ai_field_model) + "  ·  " + Ai.name(this))
             .setView(box)
@@ -474,26 +506,71 @@ class AiChatActivity : AppCompatActivity() {
                 }
             }
             .create()
-        fun fill(filter: String) {
+        fun pick(choice: Ai.ModelChoice, free: Boolean) {
+            Ai.setModel(this, choice.id)
+            Toast.makeText(this, if (free) R.string.ai_saved else R.string.ai_saved_paid, Toast.LENGTH_LONG).show()
+            dialog.dismiss()
+        }
+        fun fill() {
+            val filter = typed.text.toString().trim()
             list.removeAllViews()
-            found.asSequence().filter { filter.isEmpty() || it.id.contains(filter, true) }.take(200).forEach { choice ->
-                val row = text(choice.id + if (choice.free) "  ·  " + getString(R.string.ai_free) else "", 14f)
-                row.setPadding(0, dp(9), 0, dp(9))
-                row.setOnClickListener {
-                    Ai.setModel(this, choice.id)
-                    Toast.makeText(this, R.string.ai_saved, Toast.LENGTH_SHORT).show()
-                    dialog.dismiss()
+            val matching = found.filter { filter.isEmpty() || it.id.contains(filter, true) }
+            fun section(title: String, colour: Int, models: List<Ai.ModelChoice>, free: Boolean) {
+                if (models.isEmpty()) return
+                val header = text(title + "  (" + models.size + ")", 12f, colour)
+                header.setTypeface(header.typeface, Typeface.BOLD)
+                header.setPadding(0, dp(10), 0, dp(2))
+                list.addView(header)
+                models.take(150).forEach { choice ->
+                    val row = LinearLayout(this)
+                    row.orientation = LinearLayout.VERTICAL
+                    row.setPadding(0, dp(8), 0, dp(8))
+                    row.addView(text(choice.id, 14f))
+                    val cost = when {
+                        plan == Ai.PLAN_FREE -> getString(R.string.ai_free_limited)
+                        free -> getString(R.string.ai_free)
+                        choice.price.isNotEmpty() -> getString(R.string.ai_paid_price, choice.price)
+                        else -> getString(R.string.ai_paid)
+                    }
+                    row.addView(text(cost, 12f, colour))
+                    row.setOnClickListener { pick(choice, free) }
+                    list.addView(row)
                 }
-                list.addView(row)
             }
+            when (plan) {
+                Ai.PLAN_FREE -> section(getString(R.string.ai_section_free_limited), green, matching, true)
+                Ai.PLAN_PAID -> section(getString(R.string.ai_section_paid), orange, matching, false)
+                else -> {
+                    if (only != 2) section(getString(R.string.ai_section_free), green, matching.filter { it.free }, true)
+                    if (only != 1) section(getString(R.string.ai_section_paid), orange, matching.filter { !it.free }, false)
+                }
+            }
+        }
+        if (mixed) {
+            val names = intArrayOf(R.string.ai_filter_all, R.string.ai_section_free, R.string.ai_section_paid)
+            val chips = names.map { text(getString(it), 13f) }
+            fun paint() = chips.forEachIndexed { at, chip ->
+                chip.setTextColor(getColor(if (at == only) R.color.accent else R.color.hint_text))
+                chip.setTypeface(null, if (at == only) Typeface.BOLD else Typeface.NORMAL)
+            }
+            chips.forEachIndexed { at, chip ->
+                chip.setPadding(0, dp(4), dp(18), dp(4))
+                chip.setOnClickListener {
+                    only = at
+                    paint()
+                    fill()
+                }
+                filters.addView(chip)
+            }
+            paint()
         }
         // Typing narrows the list; what is typed can also be kept as it is.
         typed.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: android.text.Editable?) = fill(s?.toString().orEmpty().trim())
+            override fun afterTextChanged(s: android.text.Editable?) = fill()
         })
-        fill("")
+        fill()
         dialog.show()
     }
 

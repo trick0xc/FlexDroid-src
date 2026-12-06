@@ -52,7 +52,42 @@ object Ai {
     )
 
     /** A model a provider offers; [free] when the provider says it costs nothing. */
-    class ModelChoice(val id: String, val free: Boolean)
+    class ModelChoice(val id: String, val free: Boolean, val price: String = "")
+
+    /** Platforms that let a key be used without paying, within a daily or monthly allowance. */
+    private val FREE_PLAN = setOf("groq", "google", "cerebras", "nvidia", "mistral", "github", "huggingface", "sambanova", "cohere")
+
+    /** Platforms that tell, model by model, which ones cost nothing. */
+    private val TELLS_PRICE = setOf("openrouter", "opencode", "custom")
+
+    const val PLAN_FREE = "free"
+    const val PLAN_PAID = "paid"
+    const val PLAN_MIXED = "mixed"
+
+    /** What using the connected platform costs: nothing within an allowance, always, or it depends on the model. */
+    fun plan(context: Context): String = when (id(context)) {
+        in FREE_PLAN -> PLAN_FREE
+        in TELLS_PRICE -> PLAN_MIXED
+        else -> PLAN_PAID
+    }
+
+    /** Whether the model in use is one that costs nothing; null when the platform does not tell. */
+    fun modelIsFree(context: Context): Boolean? = when (plan(context)) {
+        PLAN_FREE -> true
+        PLAN_PAID -> false
+        else -> model(context).let { if (it.isEmpty()) null else looksFree(it) }
+    }
+
+    private fun looksFree(model: String) = model.endsWith(":free") || model.endsWith("-free") || model == "openrouter/free"
+
+    /** A price per token as platforms give it, told per million tokens. */
+    private fun perMillion(perToken: String): String? {
+        val value = perToken.toDoubleOrNull() ?: return null
+        if (value < 0) return null
+        val million = value * 1_000_000
+        return "$" + (if (million >= 10) "%.0f" else "%.2f").format(java.util.Locale.US, million)
+    }
+
 
     class AiException(message: String) : Exception(message)
 
@@ -183,9 +218,12 @@ object Ai {
             val name = item.optString("id").ifEmpty { item.optString("name") }.removePrefix("models/")
             if (name.isEmpty()) continue
             val pricing = item.optJSONObject("pricing")
-            val free = name.endsWith(":free") || name == "openrouter/free" ||
-                (pricing != null && pricing.optString("prompt") == "0" && pricing.optString("completion") == "0")
-            found += ModelChoice(name, free)
+            val asked = pricing?.optString("prompt").orEmpty()
+            val answered = pricing?.optString("completion").orEmpty()
+            val free = looksFree(name) || (pricing != null && asked.toDoubleOrNull() == 0.0 && answered.toDoubleOrNull() == 0.0)
+            // What is read and what is written are charged apart.
+            val price = if (free) "" else listOfNotNull(perMillion(asked), perMillion(answered)).joinToString(" / ")
+            found += ModelChoice(name, free, price)
         }
         return found.sortedWith(compareByDescending<ModelChoice> { it.free }.thenBy { it.id })
     }

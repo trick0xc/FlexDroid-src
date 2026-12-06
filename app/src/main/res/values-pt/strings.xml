@@ -549,4 +549,15 @@
     <string name="ai_model_now">Em uso: %1$s</string>
     <string name="ai_key_help">Qualquer plataforma: OpenRouter, Groq, Gemini, OpenAI, Anthropic, xAI, Mistral, DeepSeek, Cerebras, NVIDIA, Hugging Face, Together e outras. A própria chave diz de qual é, e os modelos dela aparecem em seguida.\n\nUma chave sem marca reconhecível é oferecida às plataformas suportadas até uma aceitar. Para uma plataforma fora da lista, cole o endereço antes da chave: https://… chave</string>
     <string name="ai_key_unknown">Nenhuma plataforma aceitou esta chave. Confira a chave, ou cole o endereço da API antes dela (https://… chave).</string>
+    <string name="ai_free_limited">grátis, com limite</string>
+    <string name="ai_paid">pago</string>
+    <string name="ai_paid_price">pago · %1$s por milhão de tokens (lido / escrito)</string>
+    <string name="ai_section_free">Grátis</string>
+    <string name="ai_section_free_limited">Grátis com limite</string>
+    <string name="ai_section_paid">Pagos</string>
+    <string name="ai_filter_all">Todos</string>
+    <string name="ai_saved_paid">Salvo. Este modelo é pago: cada pergunta gasta do seu saldo na plataforma.</string>
+    <string name="ai_plan_free">%1$s tem plano grátis: estes modelos não custam nada até um limite de perguntas por dia. Passou do limite, só volta a responder depois; nada é cobrado.</string>
+    <string name="ai_plan_paid">%1$s é pago: cada pergunta gasta do saldo da sua conta lá. Sem saldo, ele se recusa a responder.</string>
+    <string name="ai_plan_mixed">%1$s tem modelos grátis e pagos. Os grátis não custam nada; os pagos gastam do seu saldo.</string>
 </resources>

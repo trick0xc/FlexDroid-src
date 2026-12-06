@@ -549,4 +549,15 @@
     <string name="ai_model_now">In use: %1$s</string>
     <string name="ai_key_help">Any platform: OpenRouter, Groq, Gemini, OpenAI, Anthropic, xAI, Mistral, DeepSeek, Cerebras, NVIDIA, Hugging Face, Together and others. The key tells which one, and its models are listed next.\n\nA key with no recognisable mark is offered to the supported platforms until one accepts it. For a platform not on the list, paste its address before the key: https://… key</string>
     <string name="ai_key_unknown">No platform accepted this key. Check it, or paste the address of the API before it (https://… key).</string>
+    <string name="ai_free_limited">free, with a limit</string>
+    <string name="ai_paid">paid</string>
+    <string name="ai_paid_price">paid · %1$s per million tokens (read / written)</string>
+    <string name="ai_section_free">Free</string>
+    <string name="ai_section_free_limited">Free with a limit</string>
+    <string name="ai_section_paid">Paid</string>
+    <string name="ai_filter_all">All</string>
+    <string name="ai_saved_paid">Saved. This model is paid: each question spends your balance on the platform.</string>
+    <string name="ai_plan_free">%1$s has a free plan: these models cost nothing up to a limit of questions per day. Past the limit it only answers again later, nothing is charged.</string>
+    <string name="ai_plan_paid">%1$s is paid: every question spends the balance of your account there. With no balance it refuses to answer.</string>
+    <string name="ai_plan_mixed">%1$s has free and paid models. The free ones cost nothing; the paid ones spend your balance.</string>
 </resources>
