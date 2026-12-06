@@ -444,7 +444,6 @@
         <item quantity="other">%d versões</item>
     </plurals>
     <string name="image_resources">Recursos</string>
-    <string name="image_resources_hint">Textos, flags, números, cores e tamanhos do app</string>
     <string name="res_help">Toque em um valor para dar outro a ele enquanto o app roda. O arquivo em si não é alterado.</string>
     <string name="res_count">%1$d valores</string>
     <string name="res_none">Não foi possível ler os recursos deste app.</string>
@@ -455,7 +454,12 @@
     <string name="res_hint_integer">Um número inteiro</string>
     <string name="res_hint_color">#RRGGBB ou #AARRGGBB</string>
     <string name="res_hint_dimen">16dp, 14sp, 10px…</string>
-    <string name="res_hint_image" formatted="false">Uma cor no lugar da imagem: #RRGGBB</string>
+    <string name="res_hint_image" formatted="false">Uma cor (#RRGGBB) ou escolha um arquivo</string>
     <string name="res_hint_array" formatted="false">Um item por linha</string>
     <string name="res_hint_plurals" formatted="false">Um texto para qualquer quantidade (%d é o número)</string>
+    <string name="image_resources_hint">Textos, cores, tamanhos, imagens, fontes, layouts…</string>
+    <string name="res_link_hint">Ou outro recurso do app: @%1$s/nome</string>
+    <string name="res_file_chosen">Escolhido: %1$s</string>
+    <string name="res_pick_file">Escolher arquivo…</string>
+    <string name="res_file_too_big">O arquivo passa de %1$d KB.</string>
 </resources>

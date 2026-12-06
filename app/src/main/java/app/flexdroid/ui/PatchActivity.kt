@@ -156,7 +156,7 @@ class PatchActivity : BaseListActivity() {
                     else -> unit.className
                 },
                 extra = if (unit.signature in missing) getString(R.string.unit_missing)
-                else if (unit.isResource) "= " + unit.returnOverride.value
+                else if (unit.isResource) "= " + app.flexdroid.model.ResValue.describe(unit.returnOverride.value)
                 else Summary.changes(this, unit),
                 code = true,
                 checked = unit.enabled,

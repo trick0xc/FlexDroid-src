@@ -9,8 +9,8 @@ import app.flexdroid.model.PatchUnit
 import app.flexdroid.model.ResValue
 
 /**
- * The values kept in the app's resources.arsc: texts, yes/no flags, numbers, colours and sizes.
- * Touching one makes a unit that gives it another value while the app runs.
+ * What the app's resources.arsc lists: texts, flags, numbers, colours, sizes, and the files it
+ * names (pictures, fonts, layouts…). Touching one makes a unit that replaces it while the app runs.
  */
 class ResourcesActivity : BaseListActivity() {
 
@@ -80,7 +80,7 @@ class ResourcesActivity : BaseListActivity() {
                 misses = 0
                 any = true
                 if (typeName == null) typeName = runCatching { resources.getResourceTypeName(id) }.getOrNull()
-                // Layouts, drawables, ids and the like hold no plain value: leave the whole type.
+                // Ids, attributes and the like are not something to replace: leave the whole type.
                 val kind = typeName
                 if (kind == null || kind !in ResValue.TYPES) break
                 val value = runCatching {
@@ -120,7 +120,7 @@ class ResourcesActivity : BaseListActivity() {
                 rows += Row(
                     title = item.name,
                     subtitle = if (item.value.length > 200) item.value.take(200) + "…" else item.value,
-                    extra = unit?.let { "→ " + it.returnOverride.value },
+                    extra = unit?.let { "→ " + ResValue.describe(it.returnOverride.value) },
                     code = true,
                     payload = item
                 )
