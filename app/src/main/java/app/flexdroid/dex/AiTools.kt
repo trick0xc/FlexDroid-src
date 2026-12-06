@@ -334,6 +334,8 @@ class AiTools(
                 "units; a unit is one method plus a return value and/or argument values to force. A unit can also " +
                 "run a short script, replace a value of the app's resources (texts, colours, sizes, flags…) or force " +
                 "what a function of a native library returns.\n" +
+                "The user may send pictures, usually screenshots of the app: read the texts and the screen in " +
+                "them and use those to search (texts in search_resources, screen and button names in the classes).\n" +
                 "The user is editing the patch \"$patchName\" for $appLabel ($packageName). You can search that " +
                 "app's classes and methods with the tools. Many apps are obfuscated: when names are meaningless, " +
                 "search by the texts the code uses and read the class before concluding anything.\n" +

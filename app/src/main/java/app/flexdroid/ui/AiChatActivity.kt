@@ -45,6 +45,166 @@ class AiChatActivity : AppCompatActivity() {
 
     private lateinit var barTitle: TextView
 
+    /** Set by the Stop button; the conversation ends before the model is asked again. */
+    @Volatile private var stopRequested = false
+
+    /** Pictures waiting to go with the next message: what is shown, and what is sent. */
+    private class Picture(val shown: android.graphics.Bitmap, val url: String)
+
+    private val attached = ArrayList<Picture>()
+    private lateinit var attachedRow: LinearLayout
+
+    private val pickPictures = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        val room = MAX_PICTURES - attached.size
+        if (uris.size > room) Toast.makeText(this, getString(R.string.ai_image_limit, MAX_PICTURES), Toast.LENGTH_SHORT).show()
+        val chosen = uris.take(room.coerceAtLeast(0))
+        if (chosen.isNotEmpty()) {
+            val resolver = contentResolver
+            Bg.run({ chosen.mapNotNull { uri -> runCatching { encode(resolver.openInputStream(uri)!!.use { it.readBytes() }) }.getOrNull() } }) { result ->
+                if (isDestroyed) return@run
+                val read = result.getOrDefault(emptyList())
+                if (read.size < chosen.size) Toast.makeText(this, R.string.ai_image_unreadable, Toast.LENGTH_SHORT).show()
+                attached += read
+                paintAttached()
+            }
+        }
+    }
+
+    /** A picture made small enough to send: at most [MAX_PICTURE_SIDE] on its longer side, as JPEG. */
+    private fun encode(bytes: ByteArray): Picture {
+        val bounds = android.graphics.BitmapFactory.Options()
+        bounds.inJustDecodeBounds = true
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val options = android.graphics.BitmapFactory.Options()
+        options.inSampleSize = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / options.inSampleSize > MAX_PICTURE_SIDE * 2) options.inSampleSize *= 2
+        var bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)!!
+        val longer = maxOf(bitmap.width, bitmap.height)
+        if (longer > MAX_PICTURE_SIDE) {
+            val scale = MAX_PICTURE_SIDE.toFloat() / longer
+            bitmap = android.graphics.Bitmap.createScaledBitmap(
+                bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true
+            )
+        }
+        val out = java.io.ByteArrayOutputStream()
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 78, out)
+        return Picture(bitmap, "data:image/jpeg;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP))
+    }
+
+    /** The pictures waiting above the typing field; touching one takes it out. */
+    private fun paintAttached() {
+        attachedRow.removeAllViews()
+        attachedRow.visibility = if (attached.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        for (picture in attached.toList()) {
+            val view = android.widget.ImageView(this)
+            view.setImageBitmap(picture.shown)
+            view.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            view.setOnClickListener {
+                attached.remove(picture)
+                paintAttached()
+            }
+            val params = LinearLayout.LayoutParams(dp(56), dp(56))
+            params.marginEnd = dp(8)
+            attachedRow.addView(view, params)
+        }
+        if (attached.isNotEmpty()) attachedRow.addView(text(getString(R.string.ai_image_remove), 12f, getColor(R.color.hint_text)))
+    }
+
+    /** What a message says in words; one with pictures keeps its words in the first of its parts. */
+    private fun wordsOf(message: JSONObject): String {
+        val parts = message.optJSONArray("content")
+            ?: return if (message.isNull("content")) "" else message.optString("content").trim()
+        return (0 until parts.length()).mapNotNull { parts.optJSONObject(it) }
+            .filter { it.optString("type") == "text" }.joinToString("\n") { it.optString("text") }.trim()
+    }
+
+    private fun picturesOf(message: JSONObject): List<String> {
+        val parts = message.optJSONArray("content") ?: return emptyList()
+        return (0 until parts.length()).mapNotNull { parts.optJSONObject(it) }
+            .filter { it.optString("type") == "image_url" }
+            .map { it.optJSONObject("image_url")?.optString("url").orEmpty() }.filter { it.isNotEmpty() }
+    }
+
+    /** Leaves only the words of a message, for a model that takes no pictures and for old messages. */
+    private fun dropPictures(message: JSONObject) {
+        if (message.optJSONArray("content") == null) return
+        val count = picturesOf(message).size
+        message.put("content", (wordsOf(message) + if (count > 0) "\n[" + getString(R.string.ai_image_gone, count) + "]" else "").trim())
+    }
+
+    private fun picture(bitmap: android.graphics.Bitmap) {
+        val view = android.widget.ImageView(this)
+        view.setImageBitmap(bitmap)
+        view.adjustViewBounds = true
+        view.maxWidth = dp(200)
+        view.maxHeight = dp(260)
+        val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        params.topMargin = dp(8)
+        params.gravity = Gravity.END
+        log.addView(view, params)
+    }
+
+    private fun shown(url: String): android.graphics.Bitmap? = runCatching {
+        val bytes = android.util.Base64.decode(url.substringAfter(","), android.util.Base64.DEFAULT)
+        val options = android.graphics.BitmapFactory.Options()
+        options.inSampleSize = 2
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }.getOrNull()
+
+    /** Asks again from the last thing the user said, dropping the answer that came after it. */
+    private fun regenerate() {
+        if (busy) return
+        val last = (messages.length() - 1 downTo 1).firstOrNull { messages.optJSONObject(it)?.optString("role") == "user" }
+        if (last == null) {
+            Toast.makeText(this, R.string.ai_nothing_yet, Toast.LENGTH_SHORT).show()
+            return
+        }
+        while (messages.length() > last + 1) messages.remove(messages.length() - 1)
+        val withPictures = picturesOf(messages.getJSONObject(last)).isNotEmpty()
+        keep()
+        restore()
+        run(withPictures)
+    }
+
+    /** The conversation as plain text, handed to whatever app the user picks. */
+    private fun share() {
+        val me = getString(R.string.ai_you)
+        val them = Ai.profileName(this).ifEmpty { getString(R.string.ai_title) }
+        val lines = (1 until messages.length()).mapNotNull { messages.optJSONObject(it) }.mapNotNull { message ->
+            val role = message.optString("role")
+            val said = wordsOf(message)
+            if (said.isEmpty() || (role != "user" && role != "assistant")) null else (if (role == "user") me else them) + ": " + said
+        }
+        if (lines.isEmpty()) {
+            Toast.makeText(this, R.string.ai_nothing_yet, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND)
+        intent.type = "text/plain"
+        intent.putExtra(android.content.Intent.EXTRA_TEXT, lines.joinToString("\n\n"))
+        startActivity(android.content.Intent.createChooser(intent, getString(R.string.ai_menu_share)))
+    }
+
+    /** Ready-made requests for a conversation that has not started; touching one sends it. */
+    private fun suggest() {
+        for (id in intArrayOf(R.string.ai_try_1, R.string.ai_try_2, R.string.ai_try_3, R.string.ai_try_4)) {
+            val chip = text(getString(id), 14f, getColor(R.color.accent))
+            chip.setBackgroundResource(R.drawable.bg_field)
+            chip.setPadding(dp(12), dp(8), dp(12), dp(8))
+            chip.setOnClickListener {
+                if (!busy) {
+                    input.setText(chip.text)
+                    sendTyped()
+                }
+            }
+            val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            params.topMargin = dp(8)
+            log.addView(chip, params)
+        }
+    }
+
     /** The conversation on screen: the name of its file, which is the moment it was started. */
     private var conversation = ""
 
@@ -84,7 +244,7 @@ class AiChatActivity : AppCompatActivity() {
             val first = runCatching {
                 val kept = JSONArray(file.readText())
                 (0 until kept.length()).map { kept.optJSONObject(it) }
-                    .firstOrNull { it?.optString("role") == "user" }?.optString("content")
+                    .firstOrNull { it?.optString("role") == "user" }?.let { wordsOf(it) }
             }.getOrNull().orEmpty().replace("\n", " ")
             val started = file.name.removeSuffix(".json").toLongOrNull() ?: file.lastModified()
             dates.format(java.util.Date(started)) + (if (file.name == "$conversation.json") "  ·  " + getString(R.string.ai_history_open) else "") +
@@ -159,16 +319,25 @@ class AiChatActivity : AppCompatActivity() {
                 val role = message.optString("role")
                 if (role == "system") continue
                 messages.put(message)
-                val said = if (message.isNull("content")) "" else message.optString("content").trim()
+                val said = wordsOf(message)
+                if (role == "user") picturesOf(message).forEach { url -> shown(url)?.let { picture(it) } }
                 if (said.isNotEmpty() && (role == "user" || role == "assistant")) bubble(said, mine = role == "user")
             }
         }
+        if (messages.length() <= 1) suggest()
     }
 
     /** Keeps the conversation, cut down when it grows past what a model takes at once. */
     private fun keep() {
         // The oldest tool answers are the bulk and the least needed: they are shortened first.
-        var size = messages.toString().length
+        // Pictures are heavy to send again with every question: only the latest messages keep theirs.
+        var withPictures = 0
+        for (at in messages.length() - 1 downTo 1) {
+            val message = messages.optJSONObject(at) ?: continue
+            if (picturesOf(message).isNotEmpty() && ++withPictures > KEPT_PICTURE_MESSAGES) dropPictures(message)
+        }
+        var size = messages.toString().length -
+            (1 until messages.length()).sumOf { at -> messages.optJSONObject(at)?.let { picturesOf(it).sumOf { url -> url.length } } ?: 0 }
         var i = 1
         while (size > MAX_HISTORY_CHARS && i < messages.length() - 6) {
             val message = messages.optJSONObject(i)
@@ -191,6 +360,8 @@ class AiChatActivity : AppCompatActivity() {
             getString(R.string.ai_menu_profile),
             getString(R.string.ai_menu_history),
             getString(R.string.ai_menu_new),
+            getString(R.string.ai_menu_again),
+            getString(R.string.ai_menu_share),
             getString(R.string.ai_menu_delete)
         )
         MaterialAlertDialogBuilder(this)
@@ -202,6 +373,8 @@ class AiChatActivity : AppCompatActivity() {
                     2 -> askProfile()
                     3 -> showHistory()
                     4 -> if (!busy) newConversation()
+                    5 -> regenerate()
+                    6 -> share()
                     else -> if (!busy) {
                         historyFile().delete()
                         // Back to the one before it, or to an empty one.
@@ -369,10 +542,22 @@ class AiChatActivity : AppCompatActivity() {
         scroll.addView(log)
         root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
+        attachedRow = LinearLayout(this)
+        attachedRow.gravity = Gravity.CENTER_VERTICAL
+        attachedRow.setBackgroundColor(getColor(R.color.bar))
+        attachedRow.setPadding(dp(16), dp(8), dp(16), 0)
+        attachedRow.visibility = android.view.View.GONE
+        root.addView(attachedRow)
+
         val footer = LinearLayout(this)
         footer.gravity = Gravity.CENTER_VERTICAL
         footer.setBackgroundColor(getColor(R.color.bar))
-        footer.setPadding(dp(16), dp(8), dp(8), dp(8))
+        footer.setPadding(dp(4), dp(8), dp(8), dp(8))
+        val attach = text("＋", 24f, getColor(R.color.accent))
+        attach.gravity = Gravity.CENTER
+        attach.contentDescription = getString(R.string.ai_image_add)
+        attach.setOnClickListener { if (!busy) pickPictures.launch("image/*") }
+        footer.addView(attach, LinearLayout.LayoutParams(dp(44), dp(44)))
         input = EditText(this)
         input.setHint(R.string.ai_hint)
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
@@ -382,7 +567,12 @@ class AiChatActivity : AppCompatActivity() {
         send = text(getString(R.string.ai_send), 15f, getColor(R.color.accent))
         send.setTypeface(send.typeface, Typeface.BOLD)
         send.setPadding(dp(14), dp(10), dp(12), dp(10))
-        send.setOnClickListener { sendTyped() }
+        send.setOnClickListener {
+            if (busy) {
+                stopRequested = true
+                send.alpha = 0.4f
+            } else sendTyped()
+        }
         footer.addView(send)
         root.addView(footer)
         setContentView(root)
@@ -397,27 +587,55 @@ class AiChatActivity : AppCompatActivity() {
 
     private fun sendTyped() {
         val typed = input.text.toString().trim()
-        if (typed.isEmpty() || busy) return
+        if ((typed.isEmpty() && attached.isEmpty()) || busy) return
         if (Ai.key(this).isEmpty()) {
             chooseProvider()
             return
         }
         input.setText("")
-        bubble(typed, mine = true)
-        messages.put(JSONObject().put("role", "user").put("content", typed))
+        val pictures = attached.toList()
+        attached.clear()
+        paintAttached()
+        val words = typed.ifEmpty { getString(R.string.ai_image_only) }
+        pictures.forEach { picture(it.shown) }
+        bubble(words, mine = true)
+        if (pictures.isEmpty()) {
+            messages.put(JSONObject().put("role", "user").put("content", words))
+        } else {
+            val parts = JSONArray().put(JSONObject().put("type", "text").put("text", words))
+            pictures.forEach { parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", it.url))) }
+            messages.put(JSONObject().put("role", "user").put("content", parts))
+        }
+        run(pictures.isNotEmpty())
+    }
+
+    /** Lets the model answer what the conversation ends with. */
+    private fun run(withPictures: Boolean) {
         busy = true
-        send.alpha = 0.4f
+        stopRequested = false
+        send.setText(R.string.ai_stop)
         val waiting = note(getString(R.string.ai_thinking))
         val context = applicationContext
         val target = targetPackage
         Bg.run({ converse(context, target) }) { result ->
             busy = false
             if (isDestroyed) return@run
+            send.setText(R.string.ai_send)
             send.alpha = 1f
             log.removeView(waiting)
             result.onSuccess { tools ->
                 tools.proposals.forEach { propose(it) }
-            }.onFailure { note(explain(it)) }
+            }.onFailure {
+                if (it is java.util.concurrent.CancellationException) note(getString(R.string.ai_stopped)) else {
+                    note(explain(it))
+                    if (withPictures) {
+                        // Most likely a model that takes no pictures: the words stay, so the conversation goes on.
+                        (messages.length() - 1 downTo 1).mapNotNull { at -> messages.optJSONObject(at) }
+                            .filter { message -> message.optString("role") == "user" }.forEach { message -> dropPictures(message) }
+                        note(getString(R.string.ai_image_failed))
+                    }
+                }
+            }
             keep()
             scrollDown()
         }
@@ -431,6 +649,7 @@ class AiChatActivity : AppCompatActivity() {
         val tools = AiTools(DexRepo.get(context, target), context, target) { PatchStore.get(patchId)?.units.orEmpty() }
         val definitions = AiTools.definitions()
         for (round in 0 until MAX_ROUNDS) {
+            if (stopRequested) throw java.util.concurrent.CancellationException()
             val answer = Ai.chat(context, messages, definitions) { notice ->
                 main.post {
                     if (!isDestroyed) note(getString(if (notice == "no-tools") R.string.ai_no_tools else R.string.ai_free_router))
@@ -564,6 +783,9 @@ class AiChatActivity : AppCompatActivity() {
     private companion object {
         /** How many times in a row the model may call tools before it has to answer. */
         const val MAX_ROUNDS = 16
+        const val MAX_PICTURES = 3
+        const val MAX_PICTURE_SIDE = 1024
+        const val KEPT_PICTURE_MESSAGES = 2
         const val MAX_TOOL_OUTPUT = 6000
         const val MAX_HISTORY_CHARS = 90_000
     }

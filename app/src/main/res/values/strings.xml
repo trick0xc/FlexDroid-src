@@ -524,4 +524,21 @@
     <string name="ai_profile_text">How it should answer</string>
     <string name="ai_profile_hint">E.g.: explain step by step, as to a beginner; be direct; always answer in Portuguese…</string>
     <string name="ai_profile_clear">Clear</string>
+    <string name="ai_stop">Stop</string>
+    <string name="ai_stopped">Stopped.</string>
+    <string name="ai_image_add">Attach picture</string>
+    <string name="ai_image_limit">Up to %1$d pictures per message.</string>
+    <string name="ai_image_unreadable">Could not read one of the pictures.</string>
+    <string name="ai_image_remove">Touch to remove</string>
+    <string name="ai_image_gone">%1$d picture(s) sent</string>
+    <string name="ai_image_only">Look at this picture.</string>
+    <string name="ai_image_failed">This model may not take pictures. Choose one that sees images in Menu > Model (for example a Gemini one) and send it again.</string>
+    <string name="ai_nothing_yet">Nothing said yet.</string>
+    <string name="ai_you">You</string>
+    <string name="ai_menu_again">Redo last answer</string>
+    <string name="ai_menu_share">Share conversation</string>
+    <string name="ai_try_1">Find where the app checks premium or subscription</string>
+    <string name="ai_try_2">Find the methods that show ads</string>
+    <string name="ai_try_3">Explain what this patch does now</string>
+    <string name="ai_try_4">Find root or tampering checks</string>
 </resources>

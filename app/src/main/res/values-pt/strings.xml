@@ -524,4 +524,21 @@
     <string name="ai_profile_text">Como ela deve responder</string>
     <string name="ai_profile_hint">Ex.: explique passo a passo, como para iniciante; seja direta; responda sempre em português…</string>
     <string name="ai_profile_clear">Limpar</string>
+    <string name="ai_stop">Parar</string>
+    <string name="ai_stopped">Parado.</string>
+    <string name="ai_image_add">Anexar foto</string>
+    <string name="ai_image_limit">Até %1$d fotos por mensagem.</string>
+    <string name="ai_image_unreadable">Não deu para ler uma das fotos.</string>
+    <string name="ai_image_remove">Toque para tirar</string>
+    <string name="ai_image_gone">%1$d foto(s) enviada(s)</string>
+    <string name="ai_image_only">Veja esta foto.</string>
+    <string name="ai_image_failed">Este modelo talvez não aceite fotos. Escolha um que enxerga imagens em Menu > Modelo (por exemplo um Gemini) e envie de novo.</string>
+    <string name="ai_nothing_yet">Nada foi dito ainda.</string>
+    <string name="ai_you">Você</string>
+    <string name="ai_menu_again">Refazer última resposta</string>
+    <string name="ai_menu_share">Compartilhar conversa</string>
+    <string name="ai_try_1">Ache onde o app verifica premium ou assinatura</string>
+    <string name="ai_try_2">Ache os métodos que mostram anúncios</string>
+    <string name="ai_try_3">Explique o que este patch faz agora</string>
+    <string name="ai_try_4">Ache verificações de root ou de adulteração</string>
 </resources>
