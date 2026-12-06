@@ -20,11 +20,6 @@ object Prefs {
     fun setAutoRestart(context: Context, value: Boolean) =
         prefs(context).edit().putBoolean(AUTO_RESTART, value).apply()
 
-    /** Show the patches on the home as a grid of cards instead of a list. */
-    fun gridHome(context: Context): Boolean = prefs(context).getBoolean("grid_home", false)
-
-    fun setGridHome(context: Context, value: Boolean) =
-        prefs(context).edit().putBoolean("grid_home", value).apply()
 
     /** Look for a new version of the app when it opens. */
     fun autoUpdate(context: Context): Boolean = prefs(context).getBoolean("auto_update", true)

@@ -471,7 +471,6 @@ class PatchActivity : BaseListActivity() {
         menu.add(Menu.NONE, MENU_PUBLISH, Menu.NONE, R.string.cloud_publish)
             .setIcon(R.drawable.ic_tab_cloud).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         menu.add(Menu.NONE, MENU_RENAME, Menu.NONE, R.string.rename)
-        menu.add(Menu.NONE, MENU_COLOR, Menu.NONE, R.string.card_color)
         menu.add(Menu.NONE, MENU_SHARE, Menu.NONE, R.string.share_patch)
         menu.add(Menu.NONE, MENU_SAVE_FILE, Menu.NONE, R.string.save_file)
         menu.add(Menu.NONE, MENU_DUPLICATE, Menu.NONE, R.string.duplicate_patch)
@@ -485,7 +484,6 @@ class PatchActivity : BaseListActivity() {
         val patch = PatchStore.get(patchId) ?: return super.onOptionsItemSelected(item)
         when (item.itemId) {
             MENU_RENAME -> rename(patch)
-            MENU_COLOR -> pickColor(patch)
             MENU_SHARE -> share(patch)
             MENU_SAVE_FILE -> saveFile.launch(fileName(patch))
             MENU_PUBLISH -> confirmPublish(patch)
@@ -543,16 +541,6 @@ class PatchActivity : BaseListActivity() {
             .show()
     }
 
-    private fun pickColor(patch: Patch) {
-        val picker = Gradients.Picker(this, selected = Gradients.indexFor(patch))
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.card_color)
-            .setView(picker.view)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.ok) { _, _ -> PatchStore.put(patch.copy(color = picker.selected)) }
-            .show()
-    }
-
     private fun requestScope(patch: Patch) {
         toast(getString(R.string.scope_requested))
         ScopeHelper.request(patch.packageName) { approved, message ->
@@ -590,7 +578,6 @@ class PatchActivity : BaseListActivity() {
         const val MENU_SCOPE = 2
         const val MENU_RESTART = 3
         const val MENU_DELETE = 4
-        const val MENU_COLOR = 5
         const val MENU_SHARE = 6
         const val MENU_PUBLISH = 8
         const val MENU_DUPLICATE = 7

@@ -16,7 +16,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.recyclerview.widget.DividerItemDecoration
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -170,14 +169,6 @@ class MainActivity : AppCompatActivity() {
         // Posted so the list is not rebuilt while the switch is still animating.
         header.post { refresh() }
     }
-
-    /** The grid of cards, kept as an option in the settings. */
-    private val cardAdapter = PatchCardAdapter(
-        onCreate = { createPatch() },
-        onOpen = { patch -> openPatch(patch.id) },
-        onLongClick = { patch -> confirmDelete(patch) },
-        onToggle = { patch, checked -> toggle(patch, checked) }
-    )
 
     /** The default look: one line per patch with its switch, as in a table. */
     private val rowAdapter: RowAdapter = RowAdapter(
@@ -372,27 +363,15 @@ class MainActivity : AppCompatActivity() {
                 patch.packageName.contains(query, true) ||
                 Apps.label(this, patch.packageName).contains(query, true)
         }
-        val grid = Prefs.gridHome(this)
-        if (gridShown != grid) {
-            gridShown = grid
-            if (grid) {
-                list.layoutManager = GridLayoutManager(this, 2)
-                list.adapter = cardAdapter
-                list.background = null
-                list.removeItemDecoration(divider)
-            } else {
-                list.layoutManager = LinearLayoutManager(this)
-                list.adapter = rowAdapter
-                list.setBackgroundResource(R.drawable.bg_group)
-                list.addItemDecoration(divider)
-            }
-            // The grid has its own "create" card.
+        if (gridShown != false) {
+            gridShown = false
+            list.layoutManager = LinearLayoutManager(this)
+            list.adapter = rowAdapter
+            list.setBackgroundResource(R.drawable.bg_group)
+            list.addItemDecoration(divider)
             createButton.visibility = View.GONE
         }
-        if (grid) {
-            cardAdapter.submit(visible, withCreateCard = query.isEmpty())
-            homeEmpty.visibility = View.GONE
-        } else {
+        run {
             // A row caught half swiped when the list is redrawn would stay pushed aside.
             patchDrag.attachToRecyclerView(null)
             patchDrag.attachToRecyclerView(list)
@@ -491,19 +470,6 @@ class MainActivity : AppCompatActivity() {
         }
         restart.addView(restartSwitch, matchWidth(0))
         note(restart, R.string.setting_auto_restart_help)
-
-        val look = card()
-        val gridSwitch = MaterialSwitch(this).apply {
-            setText(R.string.setting_grid)
-            textSize = 16f
-            isChecked = Prefs.gridHome(this@MainActivity)
-            setOnCheckedChangeListener { _, checked ->
-                Prefs.setGridHome(this@MainActivity, checked)
-                refresh()
-            }
-        }
-        look.addView(gridSwitch, matchWidth(0))
-        note(look, R.string.setting_grid_help)
 
         val theme = card()
         val themeLabel = TextView(this)

@@ -33,8 +33,8 @@ android {
         minSdk = 28
         //noinspection OldTargetApi
         targetSdk = 34
-        versionCode = 68
-        versionName = "0.45.2 ($gitHash)"
+        versionCode = 69
+        versionName = "0.45.3 ($gitHash)"
         // libflexnative.so: forces the return value of functions of an app's native libraries.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
