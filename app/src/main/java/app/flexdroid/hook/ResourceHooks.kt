@@ -36,10 +36,22 @@ internal object ResourceHooks {
         @Volatile private var byId: Map<Int, Entry>? = null
         private var tries = 0
 
-        fun find(resources: Resources, id: Int): Entry? {
+        /** [owner] is whatever was asked (Resources, TypedArray, Theme); it is only looked into until the ids are known. */
+        fun find(owner: Any, id: Int): Entry? {
             // Ids of the system (0x01…) are never the app's.
             if (id ushr 24 == 1 || id == 0) return null
-            return (byId ?: resolve(resources))[id]
+            // The usual case, on every reading call of the app: one look in a map.
+            byId?.let { return it[id] }
+            return resolve(resourcesOf(owner) ?: return null)[id]
+        }
+
+        /** Tells the ids apart ahead of the first call when the app is already running. */
+        fun prepare() {
+            runCatching {
+                val app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null)
+                    as? android.content.Context ?: return
+                resolve(app.resources)
+            }
         }
 
         /** The id of the resource a unit points at, or 0 when the app has none by that name. */
@@ -77,12 +89,14 @@ internal object ResourceHooks {
     /** Set while this code asks a TypedArray which resource is at a position, so the answer is the real one. */
     private val asking = ThreadLocal<Boolean>()
 
+    private val themeResources by lazy {
+        runCatching { Resources.Theme::class.java.getMethod("getResources") }.getOrNull()
+    }
+
     private fun resourcesOf(self: Any): Resources? = when (self) {
         is Resources -> self
         is TypedArray -> self.resources
-        is Resources.Theme -> runCatching {
-            Resources.Theme::class.java.getMethod("getResources").invoke(self) as? Resources
-        }.getOrNull()
+        is Resources.Theme -> runCatching { themeResources?.invoke(self) as? Resources }.getOrNull()
         else -> null
     }
 
@@ -112,6 +126,7 @@ internal object ResourceHooks {
         }
         if (entries.isEmpty()) return
         val table = Table(packageName, entries)
+        table.prepare()
         val types = entries.map { it.type }.toSet()
         val redirects = entries.any { it.redirect != null }
         val int = Int::class.javaPrimitiveType!!
@@ -189,9 +204,9 @@ internal object ResourceHooks {
                             val self = instanceOrNull ?: return@before
                             val asked = args.getOrNull(0) as? Int ?: return@before
                             runCatching {
-                                val resources = resourcesOf(self) ?: return@runCatching
                                 val id = if (fromArray) realId(self as TypedArray, asked) else asked
-                                val entry = table.find(resources, id) ?: return@runCatching
+                                val entry = table.find(self, id) ?: return@runCatching
+                                val resources = resourcesOf(self) ?: return@runCatching
                                 val redirect = entry.redirect
                                 if (redirect != null) {
                                     val other = table.target(resources, redirect)
@@ -269,9 +284,8 @@ internal object ResourceHooks {
                                 // The value is in one of the arguments, or is what the call gave back.
                                 val out = args.firstOrNull { it is TypedValue } as? TypedValue
                                     ?: result as? TypedValue ?: return@runCatching
-                                val resources = resourcesOf(self) ?: return@runCatching
                                 val id = if (fromArray) realId(self as TypedArray, asked) else asked
-                                val entry = table.find(resources, id) ?: return@runCatching
+                                val entry = table.find(self, id) ?: return@runCatching
                                 if (entry.redirect == null && entry.type in RAW_TYPES) rewrite(entry, out)
                             }
                         }

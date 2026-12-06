@@ -30,12 +30,16 @@ object PatchApplier {
     private class Session(val param: PackageParam, val packageName: String, val classLoader: ClassLoader) {
         var current: List<Patch> = emptyList()
 
+        /** The text the patches were last read from, so the same text is not parsed again. */
+        var lastJson: String? = null
+        var lastRead: List<Patch> = emptyList()
+
         /** One per installed hook; calling it takes the hook out again. */
         val removers = ArrayList<() -> Unit>()
     }
 
     /** How often a running app looks for changed patches. */
-    private const val WATCH_MILLIS = 2000L
+    private const val WATCH_MILLIS = 400L
 
     @Volatile
     private var watchingLoaders = false
@@ -78,7 +82,11 @@ object PatchApplier {
         }.getOrNull()
         // An app repackaged to run without root has no framework to bring the patches: ask FlexDroid.
         val json = if (remote.isNullOrBlank()) fromApp() ?: remote.orEmpty() else remote
-        Patch.listFromJson(json).filter { it.enabled && it.packageName == session.packageName }
+        if (json != session.lastJson) {
+            session.lastRead = Patch.listFromJson(json).filter { it.enabled && it.packageName == session.packageName }
+            session.lastJson = json
+        }
+        session.lastRead
     }.onFailure { Log.e(Shared.TAG, "Could not read patches for ${session.packageName}", it) }.getOrNull()
 
     /** The patches as FlexDroid's own provider gives them, or null when it cannot be reached. */
@@ -98,6 +106,7 @@ object PatchApplier {
         session.removers.forEach { remove -> runCatching { remove() } }
         session.removers.clear()
         synchronized(pending) { pending.removeAll { it.session === session } }
+        val resourcesBefore = resourceUnits(session.current)
         session.current = patches
         // Functions of native libraries go to the native side; the rest is hooked from here.
         runCatching {
@@ -111,6 +120,8 @@ object PatchApplier {
                 session.removers
             )
         }.onFailure { Log.e(Shared.TAG, "resources: could not apply the resource units", it) }
+        // What is on screen was drawn with the old values: draw it again, so the change shows at once.
+        if (reloaded && resourcesBefore != resourceUnits(patches)) redrawScreens()
         if (patches.isEmpty()) {
             if (reloaded) Log.i(Shared.TAG, "$packageName (${param.processName}): patches changed, none active now")
             return
@@ -146,6 +157,26 @@ object PatchApplier {
         if (waiting > 0 && !watchingLoaders) {
             watchingLoaders = true
             watchClassLoaders(param)
+        }
+    }
+
+    private fun resourceUnits(patches: List<Patch>): List<String> =
+        patches.flatMap { it.units }.filter { it.isResource && it.enabled && it.hasEffect }
+            .map { it.signature + "=" + it.returnOverride.value }
+
+    /** Makes the app's open screens build themselves again, which reads every resource anew. */
+    private fun redrawScreens() {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            runCatching {
+                val threadClass = Class.forName("android.app.ActivityThread")
+                val thread = threadClass.getMethod("currentActivityThread").invoke(null)
+                val records = threadClass.getDeclaredField("mActivities").apply { isAccessible = true }.get(thread) as Map<*, *>
+                for (record in records.values.toList()) {
+                    val activity = record?.javaClass?.getDeclaredField("activity")?.apply { isAccessible = true }
+                        ?.get(record) as? android.app.Activity ?: continue
+                    if (!activity.isFinishing && !activity.isDestroyed) activity.recreate()
+                }
+            }.onFailure { Log.w(Shared.TAG, "resources: could not redraw the open screens", it) }
         }
     }
 

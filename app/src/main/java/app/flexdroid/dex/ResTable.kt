@@ -10,7 +10,7 @@ object ResTable {
 
     class Item(val type: String, val name: String, val value: String)
 
-    private const val MAX_MISSES = 4096
+    private const val MAX_MISSES = 512
     private const val MAX_EMPTY_TYPES = 4
 
     @Volatile private var cachedFor = ""
@@ -19,7 +19,17 @@ object ResTable {
     /** The resources of an installed app; the last app read is kept, as reading takes a while. */
     fun of(context: Context, packageName: String): List<Item> {
         if (cachedFor == packageName && cached.isNotEmpty()) return cached
-        val read = read(context.packageManager.getResourcesForApplication(packageName), packageName)
+        // Kept on disk for as long as the app is not updated: opening the list again costs nothing.
+        val stamp = runCatching { context.packageManager.getPackageInfo(packageName, 0).lastUpdateTime }.getOrDefault(0L)
+        val dir = java.io.File(context.cacheDir, "res")
+        val file = java.io.File(dir, "$packageName-$stamp.bin")
+        val read = load(file) ?: read(context.packageManager.getResourcesForApplication(packageName)).also { fresh ->
+            runCatching {
+                dir.mkdirs()
+                dir.listFiles()?.forEach { if (it.name.startsWith("$packageName-")) it.delete() }
+                save(file, fresh)
+            }
+        }
         cached = read
         cachedFor = packageName
         return read
@@ -29,7 +39,42 @@ object ResTable {
      * Walks the app's own resource ids (0x7f, type, entry) and keeps the ones of a kind a unit can
      * replace. Entries are numbered in a row inside each type, so a long run of misses ends the type.
      */
-    private fun read(resources: Resources, packageName: String): List<Item> {
+    private fun save(file: java.io.File, items: List<Item>) {
+        val part = java.io.File(file.path + ".part")
+        java.io.DataOutputStream(part.outputStream().buffered(1 shl 16)).use { out ->
+            out.writeInt(items.size)
+            for (item in items) {
+                for (text in arrayOf(item.type, item.name, item.value)) {
+                    val bytes = text.toByteArray()
+                    out.writeInt(bytes.size)
+                    out.write(bytes)
+                }
+            }
+        }
+        part.renameTo(file)
+    }
+
+    private fun load(file: java.io.File): List<Item>? = runCatching {
+        if (!file.exists()) return null
+        java.io.DataInputStream(file.inputStream().buffered(1 shl 16)).use { input ->
+            val count = input.readInt()
+            // Kinds repeat thousands of times: one String for each.
+            val kinds = HashMap<String, String>()
+            fun text(): String {
+                val bytes = ByteArray(input.readInt())
+                input.readFully(bytes)
+                return String(bytes)
+            }
+            val items = ArrayList<Item>(count)
+            repeat(count) {
+                val kind = text()
+                items += Item(kinds.getOrPut(kind) { kind }, text(), text())
+            }
+            items.takeIf { it.isNotEmpty() }
+        }
+    }.getOrNull()
+
+    private fun read(resources: Resources): List<Item> {
         val found = ArrayList<Item>()
         // Names that cannot tell one resource from another: stripped by the app, or used twice.
         val seen = HashSet<String>()
@@ -67,8 +112,9 @@ object ResTable {
                         }
                     }
                 }.getOrNull() ?: ""
-                val unique = name != "(name removed)" && name.isNotBlank() && seen.add("$kind/$name") &&
-                    runCatching { resources.getIdentifier(name, kind, packageName) }.getOrDefault(0) == id
+                // Asking the system whether the name leads back here would search the whole table
+                // for every resource; the first one to carry a name keeps it, as the system does.
+                val unique = name != "(name removed)" && name.isNotBlank() && seen.add("$kind/$name")
                 found += Item(kind, if (unique) name else ResValue.nameOf(id), if (kind == "dimen") value.replace("dip", "dp") else value)
             }
             if (any) emptyTypes = 0 else emptyTypes++
