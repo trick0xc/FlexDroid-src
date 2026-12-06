@@ -24,11 +24,12 @@ internal object ResourceHooks {
         @Volatile private var byId: Map<Int, Entry>? = null
         private var tries = 0
 
-        fun find(resources: Resources, id: Int, type: String): Entry? {
+        fun find(resources: Resources, id: Int, type: String): Entry? = find(resources, id)?.takeIf { it.type == type }
+
+        fun find(resources: Resources, id: Int): Entry? {
             // Ids of the system (0x01…) are never the app's.
             if (id ushr 24 == 1 || id == 0) return null
-            val known = byId ?: resolve(resources)
-            return known[id]?.takeIf { it.type == type }
+            return (byId ?: resolve(resources))[id]
         }
 
         @Synchronized
@@ -49,6 +50,9 @@ internal object ResourceHooks {
     }
 
     private const val MAX_TRIES = 400
+
+    /** The kinds whose value fits the raw form (one TypedValue). */
+    private val RAW_TYPES = setOf("string", "bool", "integer", "color", "dimen")
 
     /** Installs what the resource [units] need; every hook's remover goes to [removers]. */
     fun install(param: PackageParam, packageName: String, units: List<PatchUnit>, removers: MutableList<() -> Unit>) {
@@ -84,6 +88,84 @@ internal object ResourceHooks {
             val exact = pixels(resources, entry)
             val rounded = (if (exact >= 0) exact + 0.5f else exact - 0.5f).toInt()
             if (rounded != 0) rounded else if (exact == 0f) 0 else if (exact > 0) 1 else -1
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        fun lines(entry: Entry) = entry.value as List<String>
+        val asStrings: (Resources, Entry) -> Any? = { _, entry -> lines(entry).toTypedArray() }
+        val asTexts: (Resources, Entry) -> Any? = { _, entry -> lines(entry).map { it as CharSequence }.toTypedArray() }
+        // Lines that are not all numbers make this fail, and the app keeps its own array.
+        val asNumbers: (Resources, Entry) -> Any? = { _, entry -> lines(entry).map { it.trim().toInt() }.toIntArray() }
+        val asImage: (Resources, Entry) -> Any? = { _, entry -> android.graphics.drawable.ColorDrawable(entry.value as Int) }
+
+        /** A size the way resources keep it: 24 bits of number, how far its point is moved, and the unit. */
+        fun packed(size: ResValue.Dimension): Int {
+            val unit = when (size.unit) {
+                "dp" -> TypedValue.COMPLEX_UNIT_DIP
+                "sp" -> TypedValue.COMPLEX_UNIT_SP
+                "pt" -> TypedValue.COMPLEX_UNIT_PT
+                "in" -> TypedValue.COMPLEX_UNIT_IN
+                "mm" -> TypedValue.COMPLEX_UNIT_MM
+                else -> TypedValue.COMPLEX_UNIT_PX
+            }
+            // Radix 3 keeps 23 bits of fraction, radix 0 none: the finest one the number fits in.
+            for ((radix, shift) in listOf(3 to 23, 2 to 15, 1 to 7, 0 to 0)) {
+                val mantissa = Math.round(size.amount.toDouble() * (1L shl shift))
+                if (mantissa in -0x800000L..0x7FFFFFL) return (mantissa.toInt() shl 8) or (radix shl 4) or unit
+            }
+            return unit
+        }
+
+        /** Writes the entry over a value the app has just read in its raw form. */
+        fun rewrite(entry: Entry, out: TypedValue) {
+            when (entry.type) {
+                "string" -> {
+                    out.type = TypedValue.TYPE_STRING
+                    out.string = entry.value as String
+                }
+                "bool" -> {
+                    out.type = TypedValue.TYPE_INT_BOOLEAN
+                    out.data = if (entry.value as Boolean) -1 else 0
+                }
+                "integer" -> {
+                    out.type = TypedValue.TYPE_INT_DEC
+                    out.data = entry.value as Int
+                }
+                "color" -> {
+                    out.type = TypedValue.TYPE_INT_COLOR_ARGB8
+                    out.data = entry.value as Int
+                }
+                "dimen" -> {
+                    out.type = TypedValue.TYPE_DIMENSION
+                    out.data = packed(entry.value as ResValue.Dimension)
+                }
+            }
+        }
+
+        /** The calls that hand out the raw value, which libraries read instead of the usual ones. */
+        fun hookRaw(owner: Class<*>, name: String, params: Array<Class<*>>) {
+            if (types.none { it in RAW_TYPES }) return
+            runCatching {
+                val method = owner.getDeclaredMethod(name, *params)
+                val fromArray = owner == TypedArray::class.java
+                with(param) {
+                    val handle = method.hook {
+                        after {
+                            val self = instanceOrNull ?: return@after
+                            val asked = args.getOrNull(0) as? Int ?: return@after
+                            runCatching {
+                                // The value is in the second argument, or is what the call gave back.
+                                val out = args.firstOrNull { it is TypedValue } as? TypedValue
+                                    ?: result as? TypedValue ?: return@runCatching
+                                val resources = if (fromArray) (self as TypedArray).resources else self as Resources
+                                val id = if (fromArray) (self as TypedArray).getResourceId(asked, 0) else asked
+                                table.find(resources, id)?.let { rewrite(it, out) }
+                            }
+                        }
+                    }
+                    synchronized(removers) { removers += { handle.remove() } }
+                }
+            }.onFailure { Log.w(Shared.TAG, "resources: could not hook ${owner.simpleName}.$name", it) }
         }
 
         fun hook(owner: Class<*>, name: String, params: Array<Class<*>>, type: String, give: (Resources, Entry) -> Any?) {
@@ -135,5 +217,25 @@ internal object ResourceHooks {
         hook(array, "getDimension", arrayOf(int, float), "dimen", asSize)
         hook(array, "getDimensionPixelSize", arrayOf(int, int), "dimen", asPixelSize)
         hook(array, "getDimensionPixelOffset", arrayOf(int, int), "dimen", asOffset)
+        hook(array, "getLayoutDimension", arrayOf(int, int), "dimen", asPixelSize)
+        hook(array, "getLayoutDimension", arrayOf(int, String::class.java), "dimen", asPixelSize)
+        hook(array, "getTextArray", arrayOf(int), "array", asTexts)
+        hook(res, "getStringArray", arrayOf(int), "array", asStrings)
+        hook(res, "getTextArray", arrayOf(int), "array", asTexts)
+        hook(res, "getIntArray", arrayOf(int), "array", asNumbers)
+        hook(res, "getQuantityText", arrayOf(int, int), "plurals", asIs)
+        hook(res, "getQuantityString", arrayOf(int, int), "plurals", asIs)
+        for (image in listOf("drawable", "mipmap")) {
+            hook(res, "getDrawable", arrayOf(int), image, asImage)
+            hook(res, "getDrawable", arrayOf(int, theme), image, asImage)
+            hook(res, "getDrawableForDensity", arrayOf(int, int), image, asImage)
+            hook(res, "getDrawableForDensity", arrayOf(int, int, theme), image, asImage)
+            hook(array, "getDrawable", arrayOf(int), image, asImage)
+        }
+        val raw = TypedValue::class.java
+        hookRaw(res, "getValue", arrayOf(int, raw, bool))
+        hookRaw(res, "getValueForDensity", arrayOf(int, int, raw, bool))
+        hookRaw(array, "getValue", arrayOf(int, raw))
+        hookRaw(array, "peekValue", arrayOf(int))
     }
 }

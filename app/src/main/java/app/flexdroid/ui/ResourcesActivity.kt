@@ -84,9 +84,16 @@ class ResourcesActivity : BaseListActivity() {
                 val kind = typeName
                 if (kind == null || kind !in ResValue.TYPES) break
                 val value = runCatching {
-                    resources.getValue(id, holder, true)
-                    holder.coerceToString()?.toString()
-                }.getOrNull() ?: continue
+                    when (kind) {
+                        // These hold several values, which the raw form cannot carry.
+                        "array" -> resources.getTextArray(id).joinToString("\n")
+                        "plurals" -> resources.getQuantityText(id, 2).toString()
+                        else -> {
+                            resources.getValue(id, holder, true)
+                            holder.coerceToString()?.toString()
+                        }
+                    }
+                }.getOrNull() ?: ""
                 found += Item(kind, name, if (kind == "dimen") value.replace("dip", "dp") else value)
             }
             if (any) emptyTypes = 0 else emptyTypes++
@@ -102,7 +109,7 @@ class ResourcesActivity : BaseListActivity() {
             .associateBy { it.signature }
         val matching = items.asSequence().filter {
             query.isEmpty() || it.name.contains(query, true) || it.value.contains(query, true) || it.type.contains(query, true)
-        }.take(MAX_ROWS).toList()
+        }.toList()
         val rows = ArrayList<Row>()
         for (type in ResValue.TYPES) {
             val ofType = matching.filter { it.type == type }
@@ -125,8 +132,7 @@ class ResourcesActivity : BaseListActivity() {
     }
 
     private companion object {
-        const val MAX_ROWS = 1500
-        const val MAX_MISSES = 256
+        const val MAX_MISSES = 4096
         const val MAX_EMPTY_TYPES = 4
     }
 }

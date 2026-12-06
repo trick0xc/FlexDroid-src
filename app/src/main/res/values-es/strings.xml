@@ -455,4 +455,7 @@
     <string name="res_hint_integer">Un número entero</string>
     <string name="res_hint_color">#RRGGBB o #AARRGGBB</string>
     <string name="res_hint_dimen">16dp, 14sp, 10px…</string>
+    <string name="res_hint_image" formatted="false">Un color en lugar de la imagen: #RRGGBB</string>
+    <string name="res_hint_array" formatted="false">Un elemento por línea</string>
+    <string name="res_hint_plurals" formatted="false">Un texto para cualquier cantidad (%d es el número)</string>
 </resources>

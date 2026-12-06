@@ -3,7 +3,7 @@ package app.flexdroid.model
 /** The values of an app's resources that a unit can replace, and how the typed text is read. */
 object ResValue {
     /** The kinds of resource that hold one plain value. */
-    val TYPES = listOf("string", "bool", "integer", "color", "dimen")
+    val TYPES = listOf("string", "plurals", "array", "bool", "integer", "color", "dimen", "drawable", "mipmap")
 
     /** A size as written in resources: the number and its unit (dp, sp, px, pt, in, mm). */
     class Dimension(val amount: Float, val unit: String)
@@ -11,13 +11,16 @@ object ResValue {
     private val dimension = Regex("^(-?\\d+(?:\\.\\d+)?)\\s*(dp|dip|sp|px|pt|in|mm)$")
 
     /**
-     * The typed text as a value of [type]: a String, a Boolean, an Int (integer and colour) or a
-     * [Dimension]. Null when the text is not a value of that type.
+     * The typed text as a value of [type]: a String (also for plurals, one text for every amount),
+     * a list of lines (array), a Boolean, an Int (integer, colour, and the colour that stands in
+     * for an image) or a [Dimension]. Null when the text is not a value of that type.
      */
     fun parse(type: String, typed: String): Any? {
         val text = typed.trim()
         return when (type) {
-            "string" -> typed
+            "string", "plurals" -> typed
+            "array" -> typed.split("\n")
+            "drawable", "mipmap" -> color(text)
             "bool" -> when (text.lowercase()) {
                 "true" -> true
                 "false" -> false
