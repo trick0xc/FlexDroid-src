@@ -424,17 +424,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun askName(packageName: String) {
         val input = EditText(this).apply {
-            setText(Apps.label(this@MainActivity, packageName))
+            setText(getString(R.string.patch_default_name, Apps.label(this@MainActivity, packageName)))
             setSingleLine()
             selectAll()
         }
-        val picker = Gradients.Picker(this, selected = (0 until Gradients.count).random())
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val margin = dp(20)
             setPadding(margin, margin / 2, margin, 0)
             addView(input)
-            addView(picker.view)
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.patch_name)
@@ -443,8 +441,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(R.string.ok) { _, _ ->
                 val name = input.text.toString().trim().ifEmpty { packageName }
                 val patch = Patch(
-                    UUID.randomUUID().toString(), name, packageName,
-                    color = picker.selected, author = Prefs.author(this)
+                    UUID.randomUUID().toString(), name, packageName, author = Prefs.author(this)
                 )
                 PatchStore.put(patch)
                 // Best effort: LSPosed asks the user to confirm the new scope.
