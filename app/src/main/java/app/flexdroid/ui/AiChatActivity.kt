@@ -130,8 +130,6 @@ class AiChatActivity : AppCompatActivity() {
             box.addView(view)
             return view
         }
-        val custom = provider.id == Ai.CUSTOM
-        val address = if (custom) field(R.string.ai_field_url, Ai.url(this, provider.id), secret = false) else null
         val key = field(R.string.ai_field_key, Ai.key(this, provider.id), secret = true)
         if (provider.keyPage.isNotEmpty()) {
             box.addView(text(getString(R.string.ai_key_where, provider.keyPage), 12f, getColor(R.color.hint_text)), spaced(4))
@@ -144,14 +142,14 @@ class AiChatActivity : AppCompatActivity() {
             .setPositiveButton(R.string.ai_connect) { _, _ ->
                 val typed = key.text.toString().trim()
                 if (typed.isEmpty()) return@setPositiveButton
-                Ai.connect(this, provider.id, typed, address?.text?.toString().orEmpty())
+                Ai.connect(this, provider.id, typed)
                 Ai.setActive(this, provider.id)
                 // Listing the models is also how the key is checked.
                 chooseModel(provider.id)
             }
         if (Ai.connected(this, provider.id)) {
             builder.setNeutralButton(R.string.ai_disconnect) { _, _ ->
-                Ai.connect(this, provider.id, "", Ai.url(this, provider.id))
+                Ai.connect(this, provider.id, "")
                 Toast.makeText(this, R.string.ai_disconnected, Toast.LENGTH_SHORT).show()
             }
         }
@@ -190,8 +188,11 @@ class AiChatActivity : AppCompatActivity() {
                 .setView(box)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.ok) { _, _ ->
-                    Ai.setModel(this, providerId, typed.text.toString())
-                    Toast.makeText(this, R.string.ai_saved, Toast.LENGTH_SHORT).show()
+                    val wanted = typed.text.toString().trim()
+                    if (Ai.isFree(providerId, wanted)) {
+                        Ai.setModel(this, providerId, wanted)
+                        Toast.makeText(this, R.string.ai_saved, Toast.LENGTH_SHORT).show()
+                    } else Toast.makeText(this, R.string.ai_only_free, Toast.LENGTH_LONG).show()
                 }
                 .create()
             fun fill(filter: String) {

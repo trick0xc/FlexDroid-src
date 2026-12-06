@@ -496,4 +496,5 @@
     <string name="ai_no_model">Elige un modelo primero (Menú → Modelo).</string>
     <string name="ai_no_tools">Este modelo no usa herramientas, así que responde sin buscar en la app. Elige otro modelo para que pueda buscar.</string>
     <string name="ai_free_router">Ese modelo gratis no está disponible ahora; el enrutador gratis de OpenRouter responde en su lugar.</string>
+    <string name="ai_only_free">Aquí solo se usan modelos gratis: elige uno de la lista.</string>
 </resources>

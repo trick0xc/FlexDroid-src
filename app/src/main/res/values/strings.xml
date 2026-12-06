@@ -496,4 +496,5 @@
     <string name="ai_no_model">Choose a model first (Menu → Model).</string>
     <string name="ai_no_tools">This model cannot use tools, so it answers without searching the app. Choose another model to let it search.</string>
     <string name="ai_free_router">That free model is not available right now; OpenRouter\'s free router is answering instead.</string>
+    <string name="ai_only_free">Only free models can be used here: choose one from the list.</string>
 </resources>

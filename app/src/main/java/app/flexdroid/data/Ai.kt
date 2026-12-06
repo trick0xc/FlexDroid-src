@@ -12,10 +12,15 @@ import java.net.URL
  * in the requests to its own provider.
  */
 object Ai {
+    /**
+     * Only providers with a free tier are offered, so nobody is charged for using the assistant.
+     * OpenRouter also sells paid models: there, only the free ones can be chosen.
+     */
+    fun isFree(providerId: String, model: String): Boolean =
+        providerId != "openrouter" || model.endsWith(":free") || model == "openrouter/free"
+
     /** A provider that can be connected: where its interface is, a model to start with, where keys are made. */
     class Provider(val id: String, val name: String, val url: String, val model: String, val keyPage: String)
-
-    const val CUSTOM = "custom"
 
     val PROVIDERS = listOf(
         Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "openrouter/free", "openrouter.ai/keys"),
@@ -26,17 +31,7 @@ object Ai {
         ),
         Provider("cerebras", "Cerebras", "https://api.cerebras.ai/v1", "llama-3.3-70b", "cloud.cerebras.ai"),
         Provider("nvidia", "NVIDIA", "https://integrate.api.nvidia.com/v1", "meta/llama-3.3-70b-instruct", "build.nvidia.com"),
-        Provider("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-small-latest", "console.mistral.ai/api-keys"),
-        Provider("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", "", "opencode.ai/auth"),
-        Provider("openai", "OpenAI", "https://api.openai.com/v1", "gpt-4o-mini", "platform.openai.com/api-keys"),
-        Provider("anthropic", "Anthropic", "https://api.anthropic.com/v1", "", "console.anthropic.com/settings/keys"),
-        Provider("xai", "xAI", "https://api.x.ai/v1", "", "console.x.ai"),
-        Provider("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat", "platform.deepseek.com/api_keys"),
-        Provider("together", "Together", "https://api.together.xyz/v1", "", "api.together.ai/settings/api-keys"),
-        Provider("fireworks", "Fireworks", "https://api.fireworks.ai/inference/v1", "", "fireworks.ai/account/api-keys"),
-        Provider("moonshot", "Moonshot", "https://api.moonshot.ai/v1", "", "platform.moonshot.ai"),
-        Provider("zai", "Z.AI", "https://api.z.ai/api/v1", "", "z.ai"),
-        Provider(CUSTOM, "Custom (OpenAI-compatible)", "", "", "")
+        Provider("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-small-latest", "console.mistral.ai/api-keys")
     )
 
     /** A model a provider offers; [free] when the provider says it costs nothing. */
@@ -60,19 +55,16 @@ object Ai {
         prefs(context).getString("key_$id", "").orEmpty()
 
     fun url(context: Context, id: String = active(context).id): String =
-        if (id == CUSTOM) prefs(context).getString("url_$id", "").orEmpty() else provider(id).url
+        provider(id).url
 
     fun model(context: Context, id: String = active(context).id): String =
         prefs(context).getString("model_$id", provider(id).model).orEmpty()
 
     fun connected(context: Context, id: String): Boolean = key(context, id).isNotEmpty()
 
-    /** Keeps a provider's key (and, for the custom one, its address). An empty key disconnects it. */
-    fun connect(context: Context, id: String, key: String, customUrl: String = "") {
-        val edit = prefs(context).edit().putString("key_$id", key.trim())
-        if (id == CUSTOM) edit.putString("url_$id", customUrl.trim().trimEnd('/'))
-        edit.apply()
-    }
+    /** Keeps a provider's key. An empty key disconnects it. */
+    fun connect(context: Context, id: String, key: String) =
+        prefs(context).edit().putString("key_$id", key.trim()).apply()
 
     fun setModel(context: Context, id: String, model: String) =
         prefs(context).edit().putString("model_$id", model.trim()).apply()
@@ -92,6 +84,7 @@ object Ai {
                 (pricing != null && pricing.optString("prompt") == "0" && pricing.optString("completion") == "0")
             found += ModelChoice(name, free)
         }
+        if (id == "openrouter") found.retainAll { it.free }
         return found.sortedWith(compareByDescending<ModelChoice> { it.free }.thenBy { it.id })
     }
 
@@ -109,7 +102,8 @@ object Ai {
             .also { if (withTools && tools.length() > 0) it.put("tools", tools) }
 
         var withTools = true
-        var useModel = model
+        // A paid model kept from an older version is not used: the free router answers instead.
+        var useModel = if (isFree(id, model)) model else "openrouter/free"
         var lastError: AiException? = null
         for (attempt in 0 until 4) {
             try {
@@ -188,10 +182,6 @@ object Ai {
             connection.readTimeout = 180_000
             connection.setRequestProperty("Authorization", "Bearer $key")
             connection.setRequestProperty("X-Title", "FlexDroid")
-            if (id == "anthropic") {
-                connection.setRequestProperty("x-api-key", key)
-                connection.setRequestProperty("anthropic-version", "2023-06-01")
-            }
             if (body != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
