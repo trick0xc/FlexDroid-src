@@ -1,10 +1,9 @@
 package app.flexdroid.ui
 
-import android.content.res.Resources
 import android.os.Bundle
-import android.util.TypedValue
 import app.flexdroid.R
 import app.flexdroid.data.PatchStore
+import app.flexdroid.dex.ResTable
 import app.flexdroid.model.PatchUnit
 import app.flexdroid.model.ResValue
 
@@ -14,16 +13,14 @@ import app.flexdroid.model.ResValue
  */
 class ResourcesActivity : BaseListActivity() {
 
-    private class Item(val type: String, val name: String, val value: String)
-
     private val adapter = RowAdapter(onClick = { row ->
-        (row.payload as? Item)?.let { item ->
+        (row.payload as? ResTable.Item)?.let { item ->
             ResourceUnitDialog.add(this, patchId, item.type, item.name, item.value) { render() }
         }
     })
     private var patchId = ""
     private var targetPackage = ""
-    private var items: List<Item> = emptyList()
+    private var items: List<ResTable.Item> = emptyList()
     private var loaded = false
     private var query = ""
 
@@ -41,7 +38,7 @@ class ResourcesActivity : BaseListActivity() {
         showHeader(getString(R.string.cloud_loading))
         val context = applicationContext
         val target = targetPackage
-        Bg.run({ read(context.packageManager.getResourcesForApplication(target)) }) { result ->
+        Bg.run({ ResTable.of(context, target) }) { result ->
             if (isDestroyed) return@run
             items = result.getOrDefault(emptyList())
             loaded = true
@@ -52,58 +49,6 @@ class ResourcesActivity : BaseListActivity() {
     override fun onSupportNavigateUp(): Boolean {
         finish()
         return true
-    }
-
-    /**
-     * Walks the app's own resource ids (0x7f, type, entry) and keeps the ones of a plain kind.
-     * Entries are numbered in a row inside each type, so a long run of misses ends the type.
-     */
-    private fun read(resources: Resources): List<Item> {
-        val found = ArrayList<Item>()
-        // Names that cannot tell one resource from another: stripped by the app, or used twice.
-        val seen = HashSet<String>()
-        val holder = TypedValue()
-        var emptyTypes = 0
-        var type = 1
-        while (type <= 0xFF && emptyTypes < MAX_EMPTY_TYPES) {
-            var misses = 0
-            var entry = 0
-            var typeName: String? = null
-            var any = false
-            while (entry <= 0xFFFF && misses < MAX_MISSES) {
-                val id = (0x7F shl 24) or (type shl 16) or entry
-                entry++
-                val name = try {
-                    resources.getResourceEntryName(id)
-                } catch (e: Resources.NotFoundException) {
-                    misses++
-                    continue
-                }
-                misses = 0
-                any = true
-                if (typeName == null) typeName = runCatching { resources.getResourceTypeName(id) }.getOrNull()
-                // Ids, attributes and the like are not something to replace: leave the whole type.
-                val kind = typeName
-                if (kind == null || kind !in ResValue.TYPES) break
-                val value = runCatching {
-                    when (kind) {
-                        // These hold several values, which the raw form cannot carry.
-                        "array" -> resources.getTextArray(id).joinToString("\n")
-                        "plurals" -> resources.getQuantityText(id, 2).toString()
-                        else -> {
-                            resources.getValue(id, holder, true)
-                            holder.coerceToString()?.toString()
-                        }
-                    }
-                }.getOrNull() ?: ""
-                val unique = name != "(name removed)" && name.isNotBlank() && seen.add("$kind/$name") &&
-                    runCatching { resources.getIdentifier(name, kind, targetPackage) }.getOrDefault(0) == id
-                found += Item(kind, if (unique) name else ResValue.nameOf(id), if (kind == "dimen") value.replace("dip", "dp") else value)
-            }
-            if (any) emptyTypes = 0 else emptyTypes++
-            type++
-        }
-        return found
     }
 
     private fun render() {
@@ -136,7 +81,6 @@ class ResourcesActivity : BaseListActivity() {
     }
 
     private companion object {
-        const val MAX_MISSES = 4096
-        const val MAX_EMPTY_TYPES = 4
+        const val UNUSED = 0
     }
 }

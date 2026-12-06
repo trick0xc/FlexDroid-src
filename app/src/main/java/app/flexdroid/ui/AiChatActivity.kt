@@ -41,6 +41,182 @@ class AiChatActivity : AppCompatActivity() {
     /** The conversation as the model sees it, from the first instructions on. */
     private val messages = JSONArray()
     private var busy = false
+    private var instructions = ""
+
+    private fun historyFile() = java.io.File(java.io.File(filesDir, "ai").apply { mkdirs() }, "$patchId.json")
+
+    /** Shows the conversation kept for this patch, or starts one. */
+    private fun restore() {
+        log.removeAllViews()
+        while (messages.length() > 0) messages.remove(0)
+        val kept = runCatching { JSONArray(historyFile().readText()) }.getOrNull()
+        messages.put(JSONObject().put("role", "system").put("content", instructions))
+        note(getString(R.string.ai_intro, Apps.label(this, targetPackage)))
+        if (!DexRepo.isExtracted(this, targetPackage)) note(getString(R.string.ai_not_processed))
+        if (kept != null) {
+            for (i in 0 until kept.length()) {
+                val message = kept.optJSONObject(i) ?: continue
+                val role = message.optString("role")
+                if (role == "system") continue
+                messages.put(message)
+                val said = if (message.isNull("content")) "" else message.optString("content").trim()
+                if (said.isNotEmpty() && (role == "user" || role == "assistant")) bubble(said, mine = role == "user")
+            }
+        }
+    }
+
+    /** Keeps the conversation, cut down when it grows past what a model takes at once. */
+    private fun keep() {
+        // The oldest tool answers are the bulk and the least needed: they are shortened first.
+        var size = messages.toString().length
+        var i = 1
+        while (size > MAX_HISTORY_CHARS && i < messages.length() - 6) {
+            val message = messages.optJSONObject(i)
+            if (message != null && message.optString("role") == "tool" && message.optString("content").length > 80) {
+                size -= message.optString("content").length
+                message.put("content", "(shortened)")
+            }
+            i++
+        }
+        runCatching { historyFile().writeText(messages.toString()) }
+    }
+
+    private fun showMenu() {
+        val active = Ai.active(this)
+        val items = arrayOf(
+            getString(R.string.ai_menu_provider, active.name),
+            getString(R.string.ai_menu_model, Ai.model(this).ifEmpty { "—" }),
+            getString(R.string.ai_menu_new)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ai_title)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> chooseProvider()
+                    1 -> chooseModel(active.id)
+                    else -> if (!busy) {
+                        historyFile().delete()
+                        restore()
+                    }
+                }
+            }
+            .show()
+    }
+
+    /** "Connect": the providers, the connected ones marked; touching one asks for its key. */
+    private fun chooseProvider() {
+        val labels = Ai.PROVIDERS.map { provider ->
+            (if (Ai.connected(this, provider.id)) "✓ " else "") + provider.name +
+                if (provider.id == Ai.active(this).id && Ai.connected(this, provider.id)) "  ·  " + getString(R.string.ai_in_use) else ""
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ai_connect_title)
+            .setItems(labels.toTypedArray()) { _, which -> askKey(Ai.PROVIDERS[which]) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun askKey(provider: Ai.Provider) {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        fun field(label: Int, value: String, secret: Boolean): EditText {
+            box.addView(text(getString(label), 12f, getColor(R.color.hint_text)), spaced(8))
+            val view = EditText(this)
+            view.setText(value)
+            view.setSingleLine()
+            view.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
+                if (secret) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_VARIATION_URI
+            box.addView(view)
+            return view
+        }
+        val custom = provider.id == Ai.CUSTOM
+        val address = if (custom) field(R.string.ai_field_url, Ai.url(this, provider.id), secret = false) else null
+        val key = field(R.string.ai_field_key, Ai.key(this, provider.id), secret = true)
+        if (provider.keyPage.isNotEmpty()) {
+            box.addView(text(getString(R.string.ai_key_where, provider.keyPage), 12f, getColor(R.color.hint_text)), spaced(4))
+        }
+        box.addView(text(getString(R.string.ai_privacy), 12f, getColor(R.color.hint_text)), spaced(10))
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(provider.name)
+            .setView(box)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ai_connect) { _, _ ->
+                val typed = key.text.toString().trim()
+                if (typed.isEmpty()) return@setPositiveButton
+                Ai.connect(this, provider.id, typed, address?.text?.toString().orEmpty())
+                Ai.setActive(this, provider.id)
+                // Listing the models is also how the key is checked.
+                chooseModel(provider.id)
+            }
+        if (Ai.connected(this, provider.id)) {
+            builder.setNeutralButton(R.string.ai_disconnect) { _, _ ->
+                Ai.connect(this, provider.id, "", Ai.url(this, provider.id))
+                Toast.makeText(this, R.string.ai_disconnected, Toast.LENGTH_SHORT).show()
+            }
+        }
+        builder.show()
+    }
+
+    /** The models the provider lists for the key, free ones first; one can also be typed. */
+    private fun chooseModel(providerId: String) {
+        if (!Ai.connected(this, providerId)) {
+            chooseProvider()
+            return
+        }
+        val waiting = note(getString(R.string.ai_loading_models))
+        val context = applicationContext
+        Bg.run({ Ai.models(context, providerId) }) { result ->
+            if (isDestroyed) return@run
+            log.removeView(waiting)
+            val found = result.getOrDefault(emptyList())
+            if (result.isFailure) note(getString(R.string.ai_key_failed, result.exceptionOrNull()?.message.orEmpty()))
+            val box = LinearLayout(this)
+            box.orientation = LinearLayout.VERTICAL
+            box.setPadding(dp(20), dp(8), dp(20), 0)
+            val typed = EditText(this)
+            typed.setSingleLine()
+            typed.setHint(R.string.ai_model_hint)
+            typed.setText(Ai.model(this, providerId))
+            typed.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            box.addView(typed)
+            val list = LinearLayout(this)
+            list.orientation = LinearLayout.VERTICAL
+            val scroller = ScrollView(this)
+            scroller.addView(list)
+            box.addView(scroller, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(320)))
+            val dialog = MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.ai_field_model)
+                .setView(box)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.ok) { _, _ ->
+                    Ai.setModel(this, providerId, typed.text.toString())
+                    Toast.makeText(this, R.string.ai_saved, Toast.LENGTH_SHORT).show()
+                }
+                .create()
+            fun fill(filter: String) {
+                list.removeAllViews()
+                found.asSequence().filter { filter.isEmpty() || it.id.contains(filter, true) }.take(200).forEach { choice ->
+                    val row = text(choice.id + if (choice.free) "  ·  " + getString(R.string.ai_free) else "", 14f)
+                    row.setPadding(0, dp(9), 0, dp(9))
+                    row.setOnClickListener {
+                        Ai.setModel(this, providerId, choice.id)
+                        Toast.makeText(this, R.string.ai_saved, Toast.LENGTH_SHORT).show()
+                        dialog.dismiss()
+                    }
+                    list.addView(row)
+                }
+            }
+            // Typing narrows the list; what is typed can also be kept as it is.
+            typed.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: android.text.Editable?) = fill(s?.toString().orEmpty().trim())
+            })
+            fill("")
+            dialog.show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,7 +245,7 @@ class AiChatActivity : AppCompatActivity() {
         val setup = text(getString(R.string.ai_setup), 15f, getColor(R.color.accent))
         setup.gravity = Gravity.CENTER
         setup.setPadding(dp(14), 0, dp(16), 0)
-        setup.setOnClickListener { askSetup() }
+        setup.setOnClickListener { showMenu() }
         bar.addView(setup, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, dp(48), Gravity.END))
         root.addView(bar)
 
@@ -98,21 +274,16 @@ class AiChatActivity : AppCompatActivity() {
         root.addView(footer)
         setContentView(root)
 
-        messages.put(
-            JSONObject().put("role", "system").put(
-                "content", AiTools.instructions(Apps.label(this, targetPackage), targetPackage, patch.name)
-            )
-        )
-        note(getString(R.string.ai_intro, Apps.label(this, targetPackage)))
-        if (!DexRepo.isExtracted(this, targetPackage)) note(getString(R.string.ai_not_processed))
-        if (Ai.key(this).isEmpty()) askSetup()
+        instructions = AiTools.instructions(Apps.label(this, targetPackage), targetPackage, patch.name)
+        restore()
+        if (Ai.key(this).isEmpty()) chooseProvider()
     }
 
     private fun sendTyped() {
         val typed = input.text.toString().trim()
         if (typed.isEmpty() || busy) return
         if (Ai.key(this).isEmpty()) {
-            askSetup()
+            chooseProvider()
             return
         }
         input.setText("")
@@ -131,6 +302,7 @@ class AiChatActivity : AppCompatActivity() {
             result.onSuccess { tools ->
                 tools.proposals.forEach { propose(it) }
             }.onFailure { note(explain(it)) }
+            keep()
             scrollDown()
         }
     }
@@ -140,10 +312,14 @@ class AiChatActivity : AppCompatActivity() {
      * Runs off the main thread; what happens on the way is posted to the screen.
      */
     private fun converse(context: android.content.Context, target: String): AiTools {
-        val tools = AiTools(DexRepo.get(context, target))
+        val tools = AiTools(DexRepo.get(context, target), context, target) { PatchStore.get(patchId)?.units.orEmpty() }
         val definitions = AiTools.definitions()
         for (round in 0 until MAX_ROUNDS) {
-            val answer = Ai.chat(context, messages, definitions)
+            val answer = Ai.chat(context, messages, definitions) { notice ->
+                main.post {
+                    if (!isDestroyed) note(getString(if (notice == "no-tools") R.string.ai_no_tools else R.string.ai_free_router))
+                }
+            }
             messages.put(answer)
             val said = answer.optString("content").takeIf { !answer.isNull("content") }.orEmpty().trim()
             if (said.isNotEmpty()) main.post { if (!isDestroyed) bubble(said, mine = false) }
@@ -157,7 +333,7 @@ class AiChatActivity : AppCompatActivity() {
                 main.post { if (!isDestroyed) note("› $name ${arguments.take(120)}") }
                 val output = tools.run(name, arguments)
                 messages.put(
-                    JSONObject().put("role", "tool").put("tool_call_id", call.optString("id"))
+                    JSONObject().put("role", "tool").put("tool_call_id", call.optString("id")).put("name", name)
                         .put("content", output.take(MAX_TOOL_OUTPUT))
                 )
             }
@@ -167,6 +343,7 @@ class AiChatActivity : AppCompatActivity() {
 
     private fun explain(error: Throwable): String = when (error.message) {
         Ai.NO_KEY -> getString(R.string.ai_no_key)
+        Ai.NO_MODEL -> getString(R.string.ai_no_model)
         else -> getString(R.string.ai_failed, error.message ?: error.javaClass.simpleName)
     }
 
@@ -176,18 +353,43 @@ class AiChatActivity : AppCompatActivity() {
         card.orientation = LinearLayout.VERTICAL
         card.setBackgroundResource(R.drawable.bg_card)
         card.setPadding(dp(14), dp(12), dp(14), dp(12))
-        val signature = text(Summary.title(proposal.unit), 13f)
+        val unit = proposal.unit
+        val signature = text(
+            when {
+                unit.isResource -> "@" + unit.resourceType + "/" + unit.methodName
+                unit.isNative -> unit.methodName
+                else -> Summary.title(unit)
+            }, 13f
+        )
         signature.typeface = Typeface.MONOSPACE
         card.addView(signature)
-        card.addView(text(proposal.unit.className, 12f, getColor(R.color.hint_text)))
-        card.addView(text(Summary.changes(this, proposal.unit), 13f, getColor(R.color.accent)))
+        card.addView(
+            text(
+                when {
+                    unit.isResource -> "resources.arsc"
+                    unit.isNative -> unit.nativeLibrary
+                    else -> unit.className
+                }, 12f, getColor(R.color.hint_text)
+            )
+        )
+        card.addView(
+            text(
+                if (unit.isResource) "= " + app.flexdroid.model.ResValue.describe(unit.returnOverride.value)
+                else Summary.changes(this, unit), 13f, getColor(R.color.accent)
+            )
+        )
+        if (unit.script.isNotBlank()) {
+            val code = text(unit.script, 12f)
+            code.typeface = Typeface.MONOSPACE
+            code.setTextIsSelectable(true)
+            card.addView(code, spaced(6))
+        }
         if (proposal.reason.isNotBlank()) card.addView(text(proposal.reason, 13f), spaced(6))
         val add = text(getString(R.string.ai_add_unit), 14f, getColor(R.color.accent))
         add.setTypeface(add.typeface, Typeface.BOLD)
         add.setPadding(0, dp(10), 0, dp(2))
         add.setOnClickListener {
             val patch = PatchStore.get(patchId) ?: return@setOnClickListener
-            val unit = proposal.unit
             val units = if (patch.units.any { it.signature == unit.signature }) {
                 patch.units.map { if (it.signature == unit.signature) unit else it }
             } else patch.units + unit
@@ -198,57 +400,6 @@ class AiChatActivity : AppCompatActivity() {
         }
         card.addView(add)
         log.addView(card, spaced(8))
-    }
-
-    /** Where the provider, the model and the user's key are chosen. */
-    private fun askSetup() {
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        box.setPadding(dp(20), dp(8), dp(20), 0)
-        fun field(label: Int, value: String, secret: Boolean = false): EditText {
-            box.addView(text(getString(label), 12f, getColor(R.color.hint_text)), spaced(8))
-            val view = EditText(this)
-            view.setText(value)
-            view.setSingleLine()
-            view.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
-                if (secret) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_VARIATION_URI
-            box.addView(view)
-            return view
-        }
-        val presets = LinearLayout(this)
-        box.addView(presets, spaced(4))
-        val url = field(R.string.ai_field_url, Ai.url(this))
-        val model = field(R.string.ai_field_model, Ai.model(this))
-        val key = field(R.string.ai_field_key, Ai.key(this), secret = true)
-        val where = text("", 12f, getColor(R.color.hint_text))
-        box.addView(where, spaced(4))
-        fun showWhere(address: String) {
-            val preset = Ai.PRESETS.firstOrNull { it.url == address.trim().trimEnd('/') }
-            where.text = if (preset == null) "" else getString(R.string.ai_key_where, preset.keyPage)
-        }
-        showWhere(Ai.url(this))
-        Ai.PRESETS.forEach { preset ->
-            val chip = text(preset.name, 13f, getColor(R.color.accent))
-            chip.setPadding(0, dp(6), dp(16), dp(6))
-            chip.setOnClickListener {
-                url.setText(preset.url)
-                model.setText(preset.model)
-                showWhere(preset.url)
-            }
-            presets.addView(chip)
-        }
-        box.addView(text(getString(R.string.ai_privacy), 12f, getColor(R.color.hint_text)), spaced(10))
-        val scroller = ScrollView(this)
-        scroller.addView(box)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.ai_setup_title)
-            .setView(scroller)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.ok) { _, _ ->
-                Ai.save(this, url.text.toString(), model.text.toString(), key.text.toString())
-                Toast.makeText(this, R.string.ai_saved, Toast.LENGTH_SHORT).show()
-            }
-            .show()
     }
 
     private fun bubble(words: String, mine: Boolean) {
@@ -296,7 +447,8 @@ class AiChatActivity : AppCompatActivity() {
 
     private companion object {
         /** How many times in a row the model may call tools before it has to answer. */
-        const val MAX_ROUNDS = 10
+        const val MAX_ROUNDS = 16
         const val MAX_TOOL_OUTPUT = 6000
+        const val MAX_HISTORY_CHARS = 90_000
     }
 }

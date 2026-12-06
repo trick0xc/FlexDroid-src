@@ -12,7 +12,13 @@ import org.json.JSONObject
  * classes and methods, read what a class has, and propose a unit. It never changes a patch by
  * itself: a proposal is shown to the user, who adds it or not.
  */
-class AiTools(private val index: DexIndex) {
+class AiTools(
+    private val index: DexIndex,
+    private val context: android.content.Context,
+    private val packageName: String,
+    /** The units the patch has now, for the model to see what is already there. */
+    private val currentUnits: () -> List<PatchUnit>
+) {
 
     /** A unit the assistant thinks should be in the patch, and why. */
     class Proposal(val unit: PatchUnit, val reason: String)
@@ -28,6 +34,12 @@ class AiTools(private val index: DexIndex) {
             "search_methods" -> searchMethods(args.optString("query"), args.optString("returns"), args.optInt("limit", 40))
             "list_methods" -> listMethods(args.optString("class"))
             "propose_unit" -> propose(args)
+            "search_resources" -> searchResources(args.optString("query"), args.optString("type"), args.optInt("limit", 40))
+            "propose_resource" -> proposeResource(args)
+            "list_native_libraries" -> nativeLibraries()
+            "search_native_functions" -> nativeFunctions(args.optString("library"), args.optString("query"), args.optInt("limit", 60))
+            "propose_native" -> proposeNative(args)
+            "get_patch" -> patchNow()
             else -> "Unknown tool: $name"
         }
     }.getOrElse { "Error: ${it.message}" }
@@ -102,17 +114,102 @@ class AiTools(private val index: DexIndex) {
                     ?: return "\"$text\" is not a value for argument $key (${Types.readable(method.paramTypes[position])})."
             }
         }
-        if (returnOverride.mode == Mode.KEEP && argOverrides.isEmpty()) {
-            return "Say what to change: return_value, arg_values, or both."
+        val script = args.optString("script").trim()
+        val logCalls = args.optBoolean("log_calls", false)
+        if (returnOverride.mode == Mode.KEEP && argOverrides.isEmpty() && script.isEmpty() && !logCalls) {
+            return "Say what to change: return_value, arg_values, script or log_calls."
         }
         val unit = PatchUnit(
             className = className, methodName = method.name, paramTypes = method.paramTypes,
             returnType = method.returnType, isStatic = method.isStatic,
-            returnOverride = returnOverride, argOverrides = argOverrides,
+            returnOverride = returnOverride, argOverrides = argOverrides, script = script, logCalls = logCalls,
             hints = method.strings.take(PatchUnit.MAX_HINTS)
         )
         proposals += Proposal(unit, args.optString("reason"))
         return "Shown to the user as a proposal. Only the user can add it to the patch."
+    }
+
+    private fun searchResources(query: String, type: String, limit: Int): String {
+        val all = ResTable.of(context, packageName)
+        val found = all.asSequence().filter { item ->
+            (type.isBlank() || item.type == type.trim()) &&
+                (query.isBlank() || item.name.contains(query, true) || item.value.contains(query, true))
+        }.take(limit.coerceIn(1, MAX)).toList()
+        if (found.isEmpty()) return "No resource matches. Kinds: " + app.flexdroid.model.ResValue.TYPES.joinToString(", ")
+        return found.joinToString("\n") { "@${it.type}/${it.name} = ${it.value.replace("\n", "\\n").take(120)}" }
+    }
+
+    private fun proposeResource(args: JSONObject): String {
+        val type = args.optString("type")
+        val name = args.optString("name")
+        val value = args.optString("value")
+        if (ResTable.of(context, packageName).none { it.type == type && it.name == name }) {
+            return "The app has no resource @$type/$name. Use search_resources and copy the name exactly."
+        }
+        if (app.flexdroid.model.ResValue.parse(type, value) == null || value.startsWith(app.flexdroid.model.ResValue.FILE_PREFIX)) {
+            return "\"$value\" is not a value for a $type. bool: true/false; integer: a number; color: #RRGGBB; dimen: 16dp; " +
+                "string/plurals: text; array: one item per line; drawable/mipmap: a colour; any kind: @$type/other_name."
+        }
+        proposals += Proposal(PatchUnit.resource(type, name, value), args.optString("reason"))
+        return "Shown to the user as a proposal. Only the user can add it to the patch."
+    }
+
+    private fun nativeLibraries(): String {
+        val found = NativeLibs.list(context, packageName)
+        return if (found.isEmpty()) "This app has no native libraries." else found.joinToString("\n") { "${it.name} (${it.abi}, ${it.size / 1024} KB)" }
+    }
+
+    private fun library(name: String) = NativeLibs.list(context, packageName).firstOrNull { it.name == name }
+
+    private fun nativeFunctions(libraryName: String, query: String, limit: Int): String {
+        val library = library(libraryName) ?: return "The app has no library named $libraryName. Use list_native_libraries."
+        val found = NativeLibs.functions(library).asSequence().filter { query.isBlank() || it.contains(query, true) }
+            .take(limit.coerceIn(1, 200)).toList()
+        return if (found.isEmpty()) "No exported function matches." else found.joinToString("\n")
+    }
+
+    private fun proposeNative(args: JSONObject): String {
+        val libraryName = args.optString("library")
+        val function = args.optString("function")
+        val library = library(libraryName) ?: return "The app has no library named $libraryName."
+        if (function !in NativeLibs.functions(library)) return "$libraryName exports no function named $function."
+        var unit = PatchUnit.native(libraryName, function, "")
+        var returnOverride = Override.KEEP
+        if (args.has("return_value") && !args.isNull("return_value")) {
+            val text = args.get("return_value").toString()
+            if (PatchUnit.number(text) == null) return "A native function returns a whole number: decimal, 0x hex, true or false."
+            returnOverride = Override(Mode.VALUE, text)
+        }
+        val argOverrides = HashMap<Int, Override>()
+        args.optJSONObject("arg_values")?.let { values ->
+            for (key in values.keys()) {
+                val position = key.toIntOrNull()?.minus(1)
+                val text = values.get(key).toString()
+                if (position == null || position !in 0 until PatchUnit.NATIVE_ARGS || PatchUnit.number(text) == null) {
+                    return "Arguments 1 to ${PatchUnit.NATIVE_ARGS} take whole numbers."
+                }
+                argOverrides[position] = Override(Mode.VALUE, text)
+            }
+        }
+        if (returnOverride.mode == Mode.KEEP && argOverrides.isEmpty()) return "Say what to change: return_value, arg_values, or both."
+        unit = unit.copy(returnOverride = returnOverride, argOverrides = argOverrides)
+        proposals += Proposal(unit, args.optString("reason"))
+        return "Shown to the user as a proposal. Only the user can add it to the patch."
+    }
+
+    private fun patchNow(): String {
+        val units = currentUnits()
+        if (units.isEmpty()) return "The patch has no units yet."
+        return units.joinToString("\n") { unit ->
+            val what = when {
+                unit.isResource -> "@${unit.resourceType}/${unit.methodName} = ${unit.returnOverride.value.take(60)}"
+                unit.isNative -> "native ${unit.nativeLibrary} :: ${unit.methodName}"
+                else -> unit.className + " :: " + unit.methodName + unit.paramTypes.joinToString(", ", "(", ")") { Types.readable(it) } +
+                    (if (unit.returnOverride.mode != Mode.KEEP) " returns " + unit.returnOverride.value.ifEmpty { unit.returnOverride.mode.name } else "") +
+                    (if (unit.script.isNotBlank()) " [script]" else "")
+            }
+            (if (unit.enabled) "on  " else "off ") + what
+        }
     }
 
     private fun overloads(candidates: List<MethodInfo>): String =
@@ -176,21 +273,72 @@ class AiTools(private val index: DexIndex) {
                             JSONObject().put("type", "object")
                                 .put("description", "Values for arguments, by position counted from 1, e.g. {\"1\": \"true\"}")
                         )
+                        .put(
+                            "script",
+                            text(
+                                "Only when a fixed value is not enough: the body of a Java-like method (BeanShell) that runs " +
+                                    "before the original. It sees args, arg0, arg1…, self (null if static) and " +
+                                    "hook.callOriginal(), hook.log(x), hook.findClass(\"name\"). A return ends the method " +
+                                    "with that value; without one the original runs. Classes cannot be declared."
+                            )
+                        )
+                        .put("log_calls", JSONObject().put("type", "boolean").put("description", "Write every call and its arguments to FlexDroid's log"))
                         .put("reason", text("One sentence for the user: what this unit does")),
                     "class", "method", "reason"
                 )
             )
+            .put(
+                tool(
+                    "search_resources",
+                    "Searches the app's resources (resources.arsc) by name or present value. Kinds: string, plurals, array, " +
+                        "bool, integer, color, dimen, drawable, mipmap, raw, font, layout, menu, anim, animator, xml, style.",
+                    JSONObject().put("query", text("Part of a name or of a value")).put("type", text("Optional kind"))
+                        .put("limit", JSONObject().put("type", "integer")),
+                    "query"
+                )
+            )
+            .put(
+                tool(
+                    "propose_resource", "Proposes a unit that gives a resource another value while the app runs.",
+                    JSONObject().put("type", text("The resource's kind")).put("name", text("Its name exactly as search_resources shows it"))
+                        .put("value", text("The new value, or @kind/name to use another resource of the app in its place"))
+                        .put("reason", text("One sentence for the user")),
+                    "type", "name", "value", "reason"
+                )
+            )
+            .put(tool("list_native_libraries", "Lists the native libraries (.so) inside the app.", JSONObject()))
+            .put(
+                tool(
+                    "search_native_functions", "Lists functions a native library exports, optionally filtered.",
+                    JSONObject().put("library", text("File name, e.g. libfoo.so")).put("query", text("Part of a function name"))
+                        .put("limit", JSONObject().put("type", "integer")),
+                    "library"
+                )
+            )
+            .put(
+                tool(
+                    "propose_native", "Proposes a unit that forces what a native function returns and/or its first arguments (whole numbers).",
+                    JSONObject().put("library", text("File name")).put("function", text("Exported function name"))
+                        .put("return_value", text("Whole number, 0x hex, true or false"))
+                        .put("arg_values", JSONObject().put("type", "object").put("description", "By position from 1, whole numbers"))
+                        .put("reason", text("One sentence for the user")),
+                    "library", "function", "reason"
+                )
+            )
+            .put(tool("get_patch", "Shows the units the patch has now.", JSONObject()))
 
         /** What the model is told before the conversation starts. */
         fun instructions(appLabel: String, packageName: String, patchName: String): String =
             "You are the assistant inside FlexDroid, an Android app (root + LSPosed) that changes how other apps " +
                 "behave by overriding what their methods return or receive, like Flex on iOS. A patch is a list of " +
-                "units; a unit is one method plus a return value and/or argument values to force.\n" +
+                "units; a unit is one method plus a return value and/or argument values to force. A unit can also " +
+                "run a short script, replace a value of the app's resources (texts, colours, sizes, flags…) or force " +
+                "what a function of a native library returns.\n" +
                 "The user is editing the patch \"$patchName\" for $appLabel ($packageName). You can search that " +
                 "app's classes and methods with the tools. Many apps are obfuscated: when names are meaningless, " +
                 "search by the texts the code uses and read the class before concluding anything.\n" +
                 "Look before you answer: never invent a class or a method. When you find a method that does what " +
-                "the user wants, call propose_unit; the user decides whether it goes into the patch. Say plainly " +
+                "the user wants, call propose_unit (propose_resource or propose_native for the other kinds); the user decides whether it goes into the patch. Say plainly " +
                 "when you could not find something. Keep answers short and reply in the user's language."
     }
 }

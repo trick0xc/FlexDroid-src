@@ -464,13 +464,12 @@
     <string name="res_file_too_big">El archivo supera %1$d KB.</string>
     <string name="patch_default_name">%1$s Patch</string>
     <string name="ai_title">Asistente IA</string>
-    <string name="ai_setup">Configurar</string>
     <string name="ai_hint">Pregunta sobre esta app…</string>
     <string name="ai_send">Enviar</string>
     <string name="ai_intro">Pide ayuda para encontrar clases y métodos de %1$s, o di qué quieres que haga el parche. El asistente busca en la app y propone units; tú decides qué entra.</string>
     <string name="ai_not_processed">Esta app aún no fue procesada: abre “Añadir units…” una vez para poder buscar sus clases.</string>
     <string name="ai_thinking">Pensando…</string>
-    <string name="ai_no_key">Configura un proveedor y tu clave primero (Configurar, arriba).</string>
+    <string name="ai_no_key">Configura un proveedor y tu clave primero (Menú, arriba).</string>
     <string name="ai_failed">No se pudo obtener respuesta: %1$s</string>
     <string name="ai_add_unit">Añadir al parche</string>
     <string name="ai_added">Añadida</string>
@@ -481,4 +480,20 @@
     <string name="ai_key_where">Consigue una clave gratis en %1$s</string>
     <string name="ai_saved">Guardado</string>
     <string name="ai_privacy">Tu clave se queda en este dispositivo. Tus mensajes y los nombres de clases y métodos de la app se envían al proveedor que elijas.</string>
+    <string name="ai_setup">Menú</string>
+    <string name="ai_menu_provider">Proveedor: %1$s</string>
+    <string name="ai_menu_model">Modelo: %1$s</string>
+    <string name="ai_menu_new">Nueva conversación</string>
+    <string name="ai_in_use">en uso</string>
+    <string name="ai_connect_title">Conectar proveedor</string>
+    <string name="ai_connect">Conectar</string>
+    <string name="ai_disconnect">Desconectar</string>
+    <string name="ai_disconnected">Desconectado</string>
+    <string name="ai_loading_models">Comprobando la clave y cargando los modelos…</string>
+    <string name="ai_key_failed">No se pudieron listar los modelos (%1$s). Revisa la clave; aún puedes escribir el nombre de un modelo.</string>
+    <string name="ai_model_hint">Busca o escribe un modelo</string>
+    <string name="ai_free">gratis</string>
+    <string name="ai_no_model">Elige un modelo primero (Menú → Modelo).</string>
+    <string name="ai_no_tools">Este modelo no usa herramientas, así que responde sin buscar en la app. Elige otro modelo para que pueda buscar.</string>
+    <string name="ai_free_router">Ese modelo gratis no está disponible ahora; el enrutador gratis de OpenRouter responde en su lugar.</string>
 </resources>
