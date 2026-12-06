@@ -78,6 +78,9 @@
         <activity android:name=".ui.ClassBrowserActivity" />
         <activity android:name=".ui.NativeLibsActivity" />
         <activity android:name=".ui.ResourcesActivity" />
+        <activity
+            android:name=".ui.AiChatActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.ProfileActivity" />
         <!-- Present only in builds made with -Pnonroot. -->
         <activity

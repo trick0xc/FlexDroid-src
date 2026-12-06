@@ -471,6 +471,7 @@ class PatchActivity : BaseListActivity() {
         menu.add(Menu.NONE, MENU_PUBLISH, Menu.NONE, R.string.cloud_publish)
             .setIcon(R.drawable.ic_tab_cloud).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         menu.add(Menu.NONE, MENU_RENAME, Menu.NONE, R.string.rename)
+        menu.add(Menu.NONE, MENU_AI, Menu.NONE, R.string.ai_title)
         menu.add(Menu.NONE, MENU_SHARE, Menu.NONE, R.string.share_patch)
         menu.add(Menu.NONE, MENU_SAVE_FILE, Menu.NONE, R.string.save_file)
         menu.add(Menu.NONE, MENU_DUPLICATE, Menu.NONE, R.string.duplicate_patch)
@@ -487,6 +488,11 @@ class PatchActivity : BaseListActivity() {
             MENU_SHARE -> share(patch)
             MENU_SAVE_FILE -> saveFile.launch(fileName(patch))
             MENU_PUBLISH -> confirmPublish(patch)
+            MENU_AI -> startActivity(
+                Intent(this, AiChatActivity::class.java)
+                    .putExtra(Extras.PATCH_ID, patchId)
+                    .putExtra(Extras.PACKAGE, patch.packageName)
+            )
             MENU_DUPLICATE -> duplicate(patch)
             MENU_SCOPE -> requestScope(patch)
             MENU_RESTART -> restartTarget(patch)
@@ -582,5 +588,6 @@ class PatchActivity : BaseListActivity() {
         const val MENU_PUBLISH = 8
         const val MENU_DUPLICATE = 7
         const val MENU_SAVE_FILE = 9
+        const val MENU_AI = 10
     }
 }

@@ -463,4 +463,22 @@
     <string name="res_pick_file">Elegir archivo…</string>
     <string name="res_file_too_big">El archivo supera %1$d KB.</string>
     <string name="patch_default_name">%1$s Patch</string>
+    <string name="ai_title">Asistente IA</string>
+    <string name="ai_setup">Configurar</string>
+    <string name="ai_hint">Pregunta sobre esta app…</string>
+    <string name="ai_send">Enviar</string>
+    <string name="ai_intro">Pide ayuda para encontrar clases y métodos de %1$s, o di qué quieres que haga el parche. El asistente busca en la app y propone units; tú decides qué entra.</string>
+    <string name="ai_not_processed">Esta app aún no fue procesada: abre “Añadir units…” una vez para poder buscar sus clases.</string>
+    <string name="ai_thinking">Pensando…</string>
+    <string name="ai_no_key">Configura un proveedor y tu clave primero (Configurar, arriba).</string>
+    <string name="ai_failed">No se pudo obtener respuesta: %1$s</string>
+    <string name="ai_add_unit">Añadir al parche</string>
+    <string name="ai_added">Añadida</string>
+    <string name="ai_setup_title">Proveedor de IA</string>
+    <string name="ai_field_url">Dirección (compatible con OpenAI)</string>
+    <string name="ai_field_model">Modelo</string>
+    <string name="ai_field_key">Tu clave de API</string>
+    <string name="ai_key_where">Consigue una clave gratis en %1$s</string>
+    <string name="ai_saved">Guardado</string>
+    <string name="ai_privacy">Tu clave se queda en este dispositivo. Tus mensajes y los nombres de clases y métodos de la app se envían al proveedor que elijas.</string>
 </resources>

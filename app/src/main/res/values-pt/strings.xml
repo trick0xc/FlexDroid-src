@@ -463,4 +463,22 @@
     <string name="res_pick_file">Escolher arquivo…</string>
     <string name="res_file_too_big">O arquivo passa de %1$d KB.</string>
     <string name="patch_default_name">%1$s Patch</string>
+    <string name="ai_title">Assistente IA</string>
+    <string name="ai_setup">Configurar</string>
+    <string name="ai_hint">Pergunte sobre este app…</string>
+    <string name="ai_send">Enviar</string>
+    <string name="ai_intro">Peça ajuda para achar classes e métodos do %1$s, ou diga o que você quer que o patch faça. O assistente busca no app e propõe units; você decide o que entra.</string>
+    <string name="ai_not_processed">Este app ainda não foi processado: abra “Adicionar units…” uma vez para as classes poderem ser buscadas.</string>
+    <string name="ai_thinking">Pensando…</string>
+    <string name="ai_no_key">Configure um provedor e a sua chave primeiro (Configurar, no topo).</string>
+    <string name="ai_failed">Não foi possível obter resposta: %1$s</string>
+    <string name="ai_add_unit">Adicionar ao patch</string>
+    <string name="ai_added">Adicionada</string>
+    <string name="ai_setup_title">Provedor de IA</string>
+    <string name="ai_field_url">Endereço (compatível com OpenAI)</string>
+    <string name="ai_field_model">Modelo</string>
+    <string name="ai_field_key">Sua chave de API</string>
+    <string name="ai_key_where">Pegue uma chave grátis em %1$s</string>
+    <string name="ai_saved">Salvo</string>
+    <string name="ai_privacy">Sua chave fica só neste aparelho. Suas mensagens e os nomes de classes e métodos do app são enviados ao provedor que você escolher.</string>
 </resources>
