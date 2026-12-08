@@ -222,8 +222,8 @@
     <string name="account_name_help">Aparece en todo lo que publiques y es solo tuyo. De 3 a 24 caracteres: letras sin acento, números, _ y -. No se puede cambiar después.</string>
     <string name="account_name_choose">Quedarme con este nombre</string>
     <string name="account_name_label">Nombre de autor: %1$s</string>
-    <string name="backup_export">Exportar todos los parches</string>
-    <string name="backup_help">“Importar” acepta uno o varios archivos .json, cada uno con un parche o con una lista de parches (como la copia). Con más de un parche, eliges cuáles entran.</string>
+    <string name="backup_export">Copia de seguridad de todo</string>
+    <string name="backup_help">“Copia de seguridad de todo” guarda en un solo archivo los parches, el aspecto y los ajustes de la app y el perfil de la IA (la clave de la IA queda fuera). “Importar” acepta ese archivo, o uno o varios .json con un parche o una lista de parches. Con más de un parche, eliges cuáles entran.</string>
     <string name="backup_exported">%1$d parche(s) guardados en el archivo.</string>
     <string name="backup_imported">%1$d parche(s) importados.</string>
     <string name="backup_failed">No se pudo leer o escribir el archivo de copia.</string>
@@ -560,4 +560,10 @@
     <string name="ai_plan_free">%1$s tiene plan gratis: estos modelos no cuestan nada hasta un límite de preguntas al día. Pasado el límite, solo vuelve a responder más tarde; no se cobra nada.</string>
     <string name="ai_plan_paid">%1$s es de pago: cada pregunta gasta el saldo de tu cuenta allí. Sin saldo, se niega a responder.</string>
     <string name="ai_plan_mixed">%1$s tiene modelos gratis y de pago. Los gratis no cuestan nada; los de pago gastan tu saldo.</string>
+    <string name="undo">Deshacer</string>
+    <string name="unit_removed">Unit borrada</string>
+    <string name="unit_fired">se ejecutó %1$d×</string>
+    <string name="log_hits">se ejecutó %1$s×: %2$s (%3$s)</string>
+    <string name="backup_settings_restored">Ajustes de la copia restaurados.</string>
+    <string name="ai_add_test">Añadir y probar</string>
 </resources>

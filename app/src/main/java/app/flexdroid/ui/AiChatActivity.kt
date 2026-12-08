@@ -721,14 +721,36 @@ class AiChatActivity : AppCompatActivity() {
         val definitions = AiTools.definitions()
         for (round in 0 until MAX_ROUNDS) {
             if (stopRequested) throw java.util.concurrent.CancellationException()
-            val answer = Ai.chat(context, messages, definitions) { notice ->
+            // The bubble the answer is written into while it arrives; touched on the main thread only.
+            var live: TextView? = null
+            var shownAt = 0L
+            val answer = Ai.chat(context, messages, definitions, onNotice = { notice ->
                 main.post {
                     if (!isDestroyed) note(getString(if (notice == "no-tools") R.string.ai_no_tools else R.string.ai_free_router))
                 }
-            }
+            }, onText = { soFar ->
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - shownAt > 70) {
+                    shownAt = now
+                    main.post {
+                        if (!isDestroyed) {
+                            val view = live ?: bubble(soFar, mine = false).also { live = it }
+                            view.text = soFar
+                            scrollDown()
+                        }
+                    }
+                }
+            })
             messages.put(answer)
             val said = answer.optString("content").takeIf { !answer.isNull("content") }.orEmpty().trim()
-            if (said.isNotEmpty()) main.post { if (!isDestroyed) bubble(said, mine = false) }
+            main.post {
+                if (!isDestroyed) {
+                    val view = live
+                    if (view != null) {
+                        if (said.isEmpty()) log.removeView(view) else view.text = said
+                    } else if (said.isNotEmpty()) bubble(said, mine = false)
+                }
+            }
             val calls = answer.optJSONArray("tool_calls")
             if (calls == null || calls.length() == 0) return tools
             for (i in 0 until calls.length()) {
@@ -794,8 +816,11 @@ class AiChatActivity : AppCompatActivity() {
         val add = text(getString(R.string.ai_add_unit), 14f, getColor(R.color.accent))
         add.setTypeface(add.typeface, Typeface.BOLD)
         add.setPadding(0, dp(10), 0, dp(2))
-        add.setOnClickListener {
-            val patch = PatchStore.get(patchId) ?: return@setOnClickListener
+        val test = text(getString(R.string.ai_add_test), 14f, getColor(R.color.accent))
+        test.setTypeface(test.typeface, Typeface.BOLD)
+        test.setPadding(dp(20), dp(10), 0, dp(2))
+        fun put(): Boolean {
+            val patch = PatchStore.get(patchId) ?: return false
             val units = if (patch.units.any { it.signature == unit.signature }) {
                 patch.units.map { if (it.signature == unit.signature) unit else it }
             } else patch.units + unit
@@ -803,12 +828,25 @@ class AiChatActivity : AppCompatActivity() {
             add.setText(R.string.ai_added)
             add.isEnabled = false
             add.alpha = 0.5f
+            return true
         }
-        card.addView(add)
+        add.setOnClickListener { put() }
+        // Adds the unit and opens the app again, to see at once what it changed.
+        test.setOnClickListener {
+            if (put()) {
+                // A patch that is switched off would make the test show nothing.
+                PatchStore.get(patchId)?.takeIf { !it.enabled }?.let { PatchStore.put(it.copy(enabled = true)) }
+                Restarter.restart(this, targetPackage, onlyIfRunning = false)
+            }
+        }
+        val buttons = LinearLayout(this)
+        buttons.addView(add)
+        buttons.addView(test)
+        card.addView(buttons)
         log.addView(card, spaced(8))
     }
 
-    private fun bubble(words: String, mine: Boolean) {
+    private fun bubble(words: String, mine: Boolean): TextView {
         val view = text(words, 15f)
         view.setTextIsSelectable(true)
         view.setBackgroundResource(if (mine) R.drawable.bg_segment else R.drawable.bg_field)
@@ -821,6 +859,7 @@ class AiChatActivity : AppCompatActivity() {
         if (mine) params.marginStart = dp(40) else params.marginEnd = dp(40)
         log.addView(view, params)
         scrollDown()
+        return view
     }
 
     /** A small grey line: what the assistant is doing, or something that went wrong. */

@@ -84,6 +84,11 @@ class NativeLibsActivity : BaseListActivity() {
         return true
     }
 
+    private val readableNames = HashMap<String, String?>()
+
+    private fun readable(symbol: String): String? =
+        if (!symbol.startsWith("_Z")) null else readableNames.getOrPut(symbol) { app.flexdroid.dex.Demangler.demangle(symbol) }
+
     private fun open(library: NativeLibs.Library) {
         opened = library
         functions = emptyList()
@@ -136,7 +141,9 @@ class NativeLibsActivity : BaseListActivity() {
         } else {
             showHeader(getString(R.string.native_view_only))
             showSection(getString(R.string.native_functions, library.name, functions.size))
-            val shown = functions.asSequence().filter { query.isEmpty() || it.contains(query, true) }.take(MAX_ROWS).toList()
+            val shown = functions.asSequence().filter {
+                query.isEmpty() || it.contains(query, true) || readable(it)?.contains(query, true) == true
+            }.take(MAX_ROWS).toList()
             // The functions that can be patched come first: those that implement a Java method.
             val (java, plain) = shown.partition { NativeLibs.jni(it) != null }
             adapter.submit(
@@ -150,7 +157,11 @@ class NativeLibsActivity : BaseListActivity() {
                         chevron = patchId.isNotEmpty(),
                         payload = if (patchId.isNotEmpty()) Pair(owner, method) else null
                     )
-                } + plain.map { Row(title = it, code = true, payload = if (patchId.isNotEmpty()) it else null) }
+                } + plain.map {
+                    // A C++ function is shown as it was written, with the name the library keeps below.
+                    val written = readable(it)
+                    Row(title = written ?: it, subtitle = if (written == null) null else it, code = true, payload = if (patchId.isNotEmpty()) it else null)
+                }
             )
             showEmpty(if (functions.isEmpty()) getString(R.string.native_no_functions) else null)
         }

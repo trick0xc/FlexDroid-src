@@ -222,8 +222,8 @@
     <string name="account_name_help">Aparece em tudo o que você publicar e é só seu. 3 a 24 caracteres: letras sem acento, números, _ e -. Não dá para trocar depois.</string>
     <string name="account_name_choose">Ficar com este nome</string>
     <string name="account_name_label">Nome de autor: %1$s</string>
-    <string name="backup_export">Exportar todos os patches</string>
-    <string name="backup_help">“Importar” aceita um ou vários arquivos .json, cada um com um patch ou com uma lista de patches (como o backup). Com mais de um patch, você escolhe quais entram.</string>
+    <string name="backup_export">Fazer backup de tudo</string>
+    <string name="backup_help">“Fazer backup de tudo” guarda num arquivo só os patches, a aparência e as configurações do app e o perfil da IA (a chave da IA fica de fora). “Importar” aceita esse arquivo, ou um ou vários .json com um patch ou uma lista de patches. Com mais de um patch, você escolhe quais entram.</string>
     <string name="backup_exported">%1$d patch(es) salvos no arquivo.</string>
     <string name="backup_imported">%1$d patch(es) importados.</string>
     <string name="backup_failed">Não foi possível ler ou gravar o arquivo de backup.</string>
@@ -560,4 +560,10 @@
     <string name="ai_plan_free">%1$s tem plano grátis: estes modelos não custam nada até um limite de perguntas por dia. Passou do limite, só volta a responder depois; nada é cobrado.</string>
     <string name="ai_plan_paid">%1$s é pago: cada pergunta gasta do saldo da sua conta lá. Sem saldo, ele se recusa a responder.</string>
     <string name="ai_plan_mixed">%1$s tem modelos grátis e pagos. Os grátis não custam nada; os pagos gastam do seu saldo.</string>
+    <string name="undo">Desfazer</string>
+    <string name="unit_removed">Unit apagada</string>
+    <string name="unit_fired">disparou %1$d×</string>
+    <string name="log_hits">disparou %1$s×: %2$s (%3$s)</string>
+    <string name="backup_settings_restored">Configurações do backup restauradas.</string>
+    <string name="ai_add_test">Adicionar e testar</string>
 </resources>

@@ -65,7 +65,7 @@ class MainActivity : AppCompatActivity() {
         if (uri == null) return@registerForActivityResult
         val patches = PatchStore.all()
         val done = runCatching {
-            contentResolver.openOutputStream(uri)!!.use { it.write(Patch.listToJson(patches).toByteArray()) }
+            contentResolver.openOutputStream(uri)!!.use { it.write(app.flexdroid.data.Backup.export(this, patches).toByteArray()) }
         }
         val text = if (done.isSuccess) getString(R.string.backup_exported, patches.size) else getString(R.string.backup_failed)
         Toast.makeText(this, text, Toast.LENGTH_LONG).show()
@@ -107,6 +107,7 @@ class MainActivity : AppCompatActivity() {
         if (uris.isEmpty()) return
         val single = ArrayList<Patch>()
         val listed = ArrayList<Patch>()
+        var settingsRestored = false
         for (uri in uris) {
             val text = runCatching {
                 contentResolver.openInputStream(uri)!!.use { input ->
@@ -115,6 +116,13 @@ class MainActivity : AppCompatActivity() {
                     if (bytes.size > MAX_IMPORT_BYTES) "" else bytes.toString(Charsets.UTF_8)
                 }
             }.getOrDefault("").trim().removePrefix("\uFEFF")
+            // A whole backup: its patches are offered like a list, its settings come back at once.
+            val backup = if (fromOutside) null else app.flexdroid.data.Backup.patches(text)
+            if (backup != null) {
+                listed += backup
+                if (app.flexdroid.data.Backup.restoreSettings(this, text)) settingsRestored = true
+                continue
+            }
             runCatching {
                 if (text.startsWith("[")) {
                     listed += Patch.listFromJson(text)
@@ -126,7 +134,9 @@ class MainActivity : AppCompatActivity() {
         }
         val off: (Patch) -> Patch = { if (fromOutside) it.copy(enabled = false) else it }
         val found = single.map(off) + listed.map(off)
+        if (settingsRestored) Toast.makeText(this, R.string.backup_settings_restored, Toast.LENGTH_LONG).show()
         when {
+            found.isEmpty() && settingsRestored -> recreate()
             found.isEmpty() -> Toast.makeText(this, R.string.import_failed, Toast.LENGTH_LONG).show()
             found.size == 1 && listed.isEmpty() -> {
                 PatchStore.put(found[0])
@@ -606,7 +616,7 @@ class MainActivity : AppCompatActivity() {
         tools.addView(importButton, matchWidth(0))
         val exportAll = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
         exportAll.setText(R.string.backup_export)
-        exportAll.setOnClickListener { saveBackup.launch("flexdroid-patches.json") }
+        exportAll.setOnClickListener { saveBackup.launch("flexdroid-backup.json") }
         tools.addView(exportAll, matchWidth(8))
         note(tools, R.string.backup_help)
         val forget = MaterialButton(this)

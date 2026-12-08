@@ -233,7 +233,11 @@ object Ai {
      * a request to call some of the [tools]. A busy provider is tried again; a model that
      * cannot use tools is asked without them, and [onNotice] is told so.
      */
-    fun chat(context: Context, messages: JSONArray, tools: JSONArray, onNotice: (String) -> Unit = {}): JSONObject {
+    fun chat(
+        context: Context, messages: JSONArray, tools: JSONArray, onNotice: (String) -> Unit = {},
+        /** Given the answer's words so far, each time more of them arrive. */
+        onText: ((String) -> Unit)? = null
+    ): JSONObject {
         val id = id(context)
         val model = model(context)
         if (key(context).isEmpty()) throw AiException(NO_KEY)
@@ -246,6 +250,9 @@ object Ai {
         var lastError: AiException? = null
         for (attempt in 0 until 4) {
             try {
+                if (onText != null) {
+                    return normalized(streamed(context, body(withTools, useModel).put("stream", true).toString(), onText))
+                }
                 val answer = request(context, "POST", "/chat/completions", body(withTools, useModel).toString())
                 val message = runCatching {
                     JSONObject(answer).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
@@ -307,6 +314,92 @@ object Ai {
         // Extras some providers add and others reject on the way back.
         listOf("reasoning", "reasoning_content", "reasoning_details", "refusal", "annotations", "audio").forEach { message.remove(it) }
         return message
+    }
+
+    /**
+     * Asks for the answer piece by piece and puts the pieces together into the message a plain
+     * request would have given. A platform that answers in one piece all the same is understood too.
+     */
+    private fun streamed(context: Context, body: String, onText: (String) -> Unit): JSONObject {
+        val key = key(context)
+        if (key.isEmpty()) throw AiException(NO_KEY)
+        val base = url(context)
+        if (!base.startsWith("https://")) throw AiException("The address must start with https://")
+        val connection = URL("$base/chat/completions").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 20_000
+            connection.readTimeout = 180_000
+            connection.setRequestProperty("Authorization", "Bearer $key")
+            connection.setRequestProperty("X-Title", "FlexDroid")
+            connection.setRequestProperty("Accept", "text/event-stream")
+            if (id(context) == "anthropic") {
+                connection.setRequestProperty("x-api-key", key)
+                connection.setRequestProperty("anthropic-version", "2023-06-01")
+            }
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.outputStream.use { it.write(body.toByteArray()) }
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val answer = connection.errorStream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+                throw AiException(errorText(answer, code))
+            }
+            val content = StringBuilder()
+            val calls = java.util.TreeMap<Int, JSONObject>()
+            val whole = StringBuilder()
+            var pieces = false
+            connection.inputStream.bufferedReader().useLines { lines ->
+                for (line in lines) {
+                    if (!line.startsWith("data:")) {
+                        if (!pieces) whole.append(line)
+                        continue
+                    }
+                    pieces = true
+                    val data = line.removePrefix("data:").trim()
+                    if (data.isEmpty() || data == "[DONE]") continue
+                    val json = runCatching { JSONObject(data) }.getOrNull() ?: continue
+                    if (json.has("error") && !json.isNull("error")) throw AiException(errorText(data, 200))
+                    val delta = json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: continue
+                    if (!delta.isNull("content")) {
+                        val piece = delta.optString("content")
+                        if (piece.isNotEmpty()) {
+                            content.append(piece)
+                            onText(content.toString())
+                        }
+                    }
+                    val asked = delta.optJSONArray("tool_calls") ?: continue
+                    for (i in 0 until asked.length()) {
+                        val part = asked.optJSONObject(i) ?: continue
+                        val call = calls.getOrPut(part.optInt("index", i)) {
+                            JSONObject().put("id", "").put("type", "function")
+                                .put("function", JSONObject().put("name", "").put("arguments", ""))
+                        }
+                        if (call.optString("id").isEmpty() && part.optString("id").isNotEmpty()) call.put("id", part.optString("id"))
+                        val function = part.optJSONObject("function") ?: continue
+                        val kept = call.getJSONObject("function")
+                        // The name comes whole, once; the arguments come in pieces.
+                        if (kept.optString("name").isEmpty() && !function.isNull("name")) kept.put("name", function.optString("name"))
+                        if (!function.isNull("arguments")) kept.put("arguments", kept.optString("arguments") + function.optString("arguments"))
+                    }
+                }
+            }
+            if (!pieces) {
+                val message = runCatching {
+                    JSONObject(whole.toString()).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+                }.getOrNull() ?: throw AiException(errorText(whole.toString(), 200))
+                return message
+            }
+            val message = JSONObject().put("role", "assistant")
+            message.put("content", if (content.isEmpty() && calls.isNotEmpty()) JSONObject.NULL else content.toString())
+            if (calls.isNotEmpty()) message.put("tool_calls", JSONArray(calls.values.filter { it.getJSONObject("function").optString("name").isNotEmpty() }))
+            if (content.isEmpty() && calls.isEmpty()) throw AiException("No answer")
+            return message
+        } catch (e: java.io.IOException) {
+            throw AiException(e.message ?: e.javaClass.simpleName)
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun request(context: Context, method: String, path: String, body: String?): String {

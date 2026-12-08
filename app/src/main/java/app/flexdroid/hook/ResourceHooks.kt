@@ -26,7 +26,7 @@ import java.io.File
  */
 internal object ResourceHooks {
 
-    private class Entry(val type: String, val name: String, val value: Any) {
+    private class Entry(val type: String, val name: String, val value: Any, val hits: Hits.Counter) {
         val redirect: ResValue.Redirect? get() = value as? ResValue.Redirect
         val blob: ResValue.Blob? get() = value as? ResValue.Blob
     }
@@ -122,7 +122,7 @@ internal object ResourceHooks {
     fun install(param: PackageParam, packageName: String, units: List<PatchUnit>, removers: MutableList<() -> Unit>) {
         val entries = units.mapNotNull { unit ->
             val value = ResValue.parse(unit.resourceType, unit.returnOverride.value) ?: return@mapNotNull null
-            Entry(unit.resourceType, unit.methodName, value)
+            Entry(unit.resourceType, unit.methodName, value, Hits.counter(unit.signature))
         }
         if (entries.isEmpty()) return
         val table = Table(packageName, entries)
@@ -211,10 +211,12 @@ internal object ResourceHooks {
                                 if (redirect != null) {
                                     val other = table.target(resources, redirect)
                                     if (other == 0) return@runCatching
+                                    entry.hits.hit()
                                     if (!fromArray) args[0] = other
                                     else if (through != null) result = through(resources, other)
                                 } else if (give != null && entry.type in kinds) {
                                     result = give(resources, entry)
+                                    entry.hits.hit()
                                 }
                             }
                         }
@@ -286,7 +288,10 @@ internal object ResourceHooks {
                                     ?: result as? TypedValue ?: return@runCatching
                                 val id = if (fromArray) realId(self as TypedArray, asked) else asked
                                 val entry = table.find(self, id) ?: return@runCatching
-                                if (entry.redirect == null && entry.type in RAW_TYPES) rewrite(entry, out)
+                                if (entry.redirect == null && entry.type in RAW_TYPES) {
+                                    rewrite(entry, out)
+                                    entry.hits.hit()
+                                }
                             }
                         }
                     }

@@ -121,6 +121,7 @@ class PatchActivity : BaseListActivity() {
         super.onResume()
         refresh()
         checkUnits()
+        readFired()
     }
 
     private fun refresh() {
@@ -155,9 +156,13 @@ class PatchActivity : BaseListActivity() {
                     unit.name.isNotBlank() -> Summary.title(unit)
                     else -> unit.className
                 },
-                extra = if (unit.signature in missing) getString(R.string.unit_missing)
+                extra = (if (unit.signature in missing) getString(R.string.unit_missing)
                 else if (unit.isResource) "= " + app.flexdroid.model.ResValue.describe(unit.returnOverride.value)
-                else Summary.changes(this, unit),
+                else Summary.changes(this, unit)).let { told ->
+                    // Proof that the unit took: the hooks counted its calls in the running app.
+                    val count = fired[unit.signature]
+                    if (count == null) told else told.toString() + "  ·  " + getString(R.string.unit_fired, count)
+                },
                 code = true,
                 checked = unit.enabled,
                 dim = !unit.enabled,
@@ -451,19 +456,49 @@ class PatchActivity : BaseListActivity() {
         finish()
     }
 
+    /** Removes the unit at once; a bar at the bottom puts it back where it was. */
     private fun confirmRemove(unit: PatchUnit) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.remove_unit_title)
-            .setMessage(Summary.title(unit))
-            // A swiped row has left the screen; bring it back when nothing is removed.
-            .setOnDismissListener { refresh() }
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.delete) { _, _ ->
-                val patch = PatchStore.get(patchId) ?: return@setPositiveButton
-                PatchStore.put(patch.copy(units = patch.units.filter { it.signature != unit.signature }))
-                refresh()
+        val patch = PatchStore.get(patchId) ?: return
+        val before = patch.units
+        PatchStore.put(patch.copy(units = before.filter { it.signature != unit.signature }))
+        refresh()
+        com.google.android.material.snackbar.Snackbar
+            .make(list, getString(R.string.unit_removed), 6000)
+            .setAction(R.string.undo) {
+                val now = PatchStore.get(patchId) ?: return@setAction
+                if (now.units.none { it.signature == unit.signature }) {
+                    val units = now.units.toMutableList()
+                    units.add(before.indexOfFirst { it.signature == unit.signature }.coerceIn(0, units.size), unit)
+                    PatchStore.put(now.copy(units = units))
+                    refresh()
+                }
             }
             .show()
+    }
+
+    /** How many times each unit did something in the running app, as the hooks wrote to the log. */
+    private var fired: Map<String, Int> = emptyMap()
+
+    private fun readFired() {
+        val target = PatchStore.get(patchId)?.packageName ?: return
+        Bg.run({
+            val (ok, output) = app.flexdroid.data.Root.run("logcat -d -v raw -s FlexDroid -t 4000")
+            val found = HashMap<String, Int>()
+            if (ok) for (line in output.lineSequence()) {
+                if (!line.startsWith("hits|")) continue
+                val parts = line.split('|', limit = 4)
+                // Later lines carry higher counts; an app started again begins from one.
+                if (parts.size == 4 && parts[1] == target) parts[2].toIntOrNull()?.let { found[parts[3]] = it }
+            }
+            found
+        }) { result ->
+            if (isDestroyed) return@run
+            val found = result.getOrDefault(HashMap())
+            if (found != fired) {
+                fired = found
+                refresh()
+            }
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {

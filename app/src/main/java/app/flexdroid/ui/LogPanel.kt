@@ -96,7 +96,10 @@ class LogPanel(
     /** `12-04 10:00:01.123 I/FlexDroid( 1234): text` becomes the text with the time below it. */
     private fun toRow(line: String): Row {
         val match = LINE.find(line) ?: return Row(title = line, code = true)
-        val (time, level, message) = match.destructured
+        val (time, level, said) = match.destructured
+        // The count of a unit's calls comes as "hits|package|count|unit": said in words here.
+        val parts = if (said.startsWith("hits|")) said.split('|', limit = 4) else emptyList()
+        val message = if (parts.size == 4) activity.getString(R.string.log_hits, parts[2], parts[3], parts[1]) else said
         // Errors and warnings stand out; the rest keeps the normal colour.
         val color = when (level) {
             "E" -> ERROR

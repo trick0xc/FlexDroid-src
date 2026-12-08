@@ -57,6 +57,7 @@ object PatchApplier {
         val session = Session(param, packageName, classLoader)
         load(session, read(session).orEmpty(), reloaded = false)
 
+        var rounds = 0
         val watcher = Thread({
             while (true) {
                 try {
@@ -64,6 +65,8 @@ object PatchApplier {
                     // Null means the patches could not be read just now; keep what is installed.
                     val fresh = read(session) ?: continue
                     if (fresh != session.current) load(session, fresh, reloaded = true)
+                    // Every couple of seconds: which units did something since the last look.
+                    if (++rounds % 5 == 0) Hits.report(packageName)
                 } catch (e: InterruptedException) {
                     return@Thread
                 } catch (e: Throwable) {
@@ -253,6 +256,7 @@ object PatchApplier {
         val isConstructor = unit.isConstructor
         val returnType = unit.returnType
         val label = unit.signature
+        val hits = Hits.counter(label)
 
         // hook() is declared inside PackageParam as an extension of Member.
         with(session.param) {
@@ -260,6 +264,7 @@ object PatchApplier {
                 before {
                     val self = instanceOrNull
                     if (onlyClass != null && !onlyClass.isInstance(self)) return@before
+                    hits.hit()
                     if (logCalls) Log.i(Shared.TAG, describeCall(shortLabel, self, args))
                     for (planned in arguments) {
                         if (planned.index < args.size) args[planned.index] = planned.producer.get(self, args)

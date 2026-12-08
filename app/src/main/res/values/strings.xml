@@ -222,8 +222,8 @@
     <string name="account_name_help">Shown on everything you publish, and yours alone. 3 to 24 characters: plain letters, digits, _ and -. It cannot be changed later.</string>
     <string name="account_name_choose">Take this name</string>
     <string name="account_name_label">Author name: %1$s</string>
-    <string name="backup_export">Export all patches</string>
-    <string name="backup_help">“Import” takes one or several .json files, each with one patch or a list of patches (like the backup). With more than one patch, you choose which come in.</string>
+    <string name="backup_export">Back up everything</string>
+    <string name="backup_help">“Back up everything” saves the patches, the look and settings of the app and the assistant\'s profile in one file (the assistant\'s key is left out). “Import” takes that file, or one or more .json files with a patch or a list of patches. With more than one patch, you choose which come in.</string>
     <string name="backup_exported">%1$d patch(es) saved to the file.</string>
     <string name="backup_imported">%1$d patch(es) imported.</string>
     <string name="backup_failed">Could not read or write the backup file.</string>
@@ -560,4 +560,10 @@
     <string name="ai_plan_free">%1$s has a free plan: these models cost nothing up to a limit of questions per day. Past the limit it only answers again later, nothing is charged.</string>
     <string name="ai_plan_paid">%1$s is paid: every question spends the balance of your account there. With no balance it refuses to answer.</string>
     <string name="ai_plan_mixed">%1$s has free and paid models. The free ones cost nothing; the paid ones spend your balance.</string>
+    <string name="undo">Undo</string>
+    <string name="unit_removed">Unit removed</string>
+    <string name="unit_fired">ran %1$d×</string>
+    <string name="log_hits">ran %1$s×: %2$s (%3$s)</string>
+    <string name="backup_settings_restored">Settings of the backup restored.</string>
+    <string name="ai_add_test">Add and test</string>
 </resources>
