@@ -94,7 +94,7 @@ class NativeLibsActivity : BaseListActivity() {
         functions = emptyList()
         showHeader(getString(R.string.cloud_loading))
         adapter.submit(emptyList())
-        Bg.run({ NativeLibs.functions(library) }) { result ->
+        Bg.run({ NativeLibs.functions(applicationContext, library) }) { result ->
             if (isDestroyed || opened !== library) return@run
             functions = result.getOrDefault(emptyList())
             render()

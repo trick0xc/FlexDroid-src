@@ -163,7 +163,7 @@ class AiTools(
 
     private fun nativeFunctions(libraryName: String, query: String, limit: Int): String {
         val library = library(libraryName) ?: return "The app has no library named $libraryName. Use list_native_libraries."
-        val found = NativeLibs.functions(library).asSequence().filter { query.isBlank() || it.contains(query, true) }
+        val found = NativeLibs.functions(context, library).asSequence().filter { query.isBlank() || it.contains(query, true) }
             .take(limit.coerceIn(1, 200)).toList()
         return if (found.isEmpty()) "No exported function matches." else found.joinToString("\n")
     }
@@ -172,7 +172,7 @@ class AiTools(
         val libraryName = args.optString("library")
         val function = args.optString("function")
         val library = library(libraryName) ?: return "The app has no library named $libraryName."
-        if (function !in NativeLibs.functions(library)) return "$libraryName exports no function named $function."
+        if (function !in NativeLibs.functions(context, library)) return "$libraryName exports no function named $function."
         var unit = PatchUnit.native(libraryName, function, "")
         var returnOverride = Override.KEEP
         if (args.has("return_value") && !args.isNull("return_value")) {
