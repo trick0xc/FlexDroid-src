@@ -296,6 +296,21 @@ class MainActivity : AppCompatActivity() {
 
         log = LogPanel(this, findViewById(R.id.log_list), findViewById(R.id.log_status))
         findViewById<View>(R.id.log_clear).setOnClickListener { log.clear() }
+        val copyLog = findViewById<View>(R.id.log_copy)
+        copyLog.setOnClickListener {
+            Toast.makeText(this, if (log.copy()) R.string.log_copied else R.string.log_nothing, Toast.LENGTH_SHORT).show()
+        }
+        // Held: the log goes to another app as text, for when it is too long to paste.
+        copyLog.setOnLongClickListener {
+            val text = log.text()
+            if (text.isEmpty()) Toast.makeText(this, R.string.log_nothing, Toast.LENGTH_SHORT).show()
+            else startActivity(
+                Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), getString(R.string.log_copy)
+                )
+            )
+            true
+        }
         buildSettings(findViewById(R.id.settings_content))
         pageDash = findViewById(R.id.page_dash)
         dash = DashPanel(

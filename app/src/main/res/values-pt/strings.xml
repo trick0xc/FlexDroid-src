@@ -566,4 +566,7 @@
     <string name="log_hits">disparou %1$s×: %2$s (%3$s)</string>
     <string name="backup_settings_restored">Configurações do backup restauradas.</string>
     <string name="ai_add_test">Adicionar e testar</string>
+    <string name="log_copy">Copiar</string>
+    <string name="log_copied">Log copiado.</string>
+    <string name="log_nothing">O log está vazio.</string>
 </resources>

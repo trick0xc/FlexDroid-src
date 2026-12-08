@@ -566,4 +566,7 @@
     <string name="log_hits">se ejecutó %1$s×: %2$s (%3$s)</string>
     <string name="backup_settings_restored">Ajustes de la copia restaurados.</string>
     <string name="ai_add_test">Añadir y probar</string>
+    <string name="log_copy">Copiar</string>
+    <string name="log_copied">Registro copiado.</string>
+    <string name="log_nothing">El registro está vacío.</string>
 </resources>

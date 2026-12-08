@@ -566,4 +566,7 @@
     <string name="log_hits">ran %1$s×: %2$s (%3$s)</string>
     <string name="backup_settings_restored">Settings of the backup restored.</string>
     <string name="ai_add_test">Add and test</string>
+    <string name="log_copy">Copy</string>
+    <string name="log_copied">Log copied.</string>
+    <string name="log_nothing">The log is empty.</string>
 </resources>

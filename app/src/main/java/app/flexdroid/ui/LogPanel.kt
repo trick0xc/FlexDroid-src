@@ -69,6 +69,18 @@ class LogPanel(
         process = null
     }
 
+    /** Puts every line shown on the clipboard, as logcat gave them; false when there is none. */
+    fun copy(): Boolean {
+        val text = synchronized(lines) { lines.joinToString("\n") }
+        if (text.isEmpty()) return false
+        val clipboard = activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("FlexDroid log", text))
+        return true
+    }
+
+    /** The lines shown, for sending to another app. */
+    fun text(): String = synchronized(lines) { lines.joinToString("\n") }
+
     fun clear() {
         synchronized(lines) { lines.clear() }
         requestUpdate()
