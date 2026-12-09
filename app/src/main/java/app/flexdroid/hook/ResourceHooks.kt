@@ -83,6 +83,17 @@ internal object ResourceHooks {
 
     private const val MAX_TRIES = 400
 
+    /** Stands for a unit's .xml that could not be compiled, so it is not tried at every read. */
+    private val BROKEN = Any()
+
+    /** How Android itself reads a compiled XML file that is not inside an APK. */
+    private val xmlBlock by lazy {
+        Class.forName("android.content.res.XmlBlock").getDeclaredConstructor(ByteArray::class.java).apply { isAccessible = true }
+    }
+    private val xmlParser by lazy {
+        Class.forName("android.content.res.XmlBlock").getDeclaredMethod("newParser").apply { isAccessible = true }
+    }
+
     /** The kinds whose value fits the raw form (one TypedValue). */
     private val RAW_TYPES = setOf("string", "bool", "integer", "color", "dimen")
 
@@ -166,9 +177,33 @@ internal object ResourceHooks {
         val asStrings: (Resources, Entry) -> Any? = { _, entry -> lines(entry).toTypedArray() }
         val asTexts: (Resources, Entry) -> Any? = { _, entry -> lines(entry).map { it as CharSequence }.toTypedArray() }
         val asNumbers: (Resources, Entry) -> Any? = { _, entry -> lines(entry).map { it.trim().toInt() }.toIntArray() }
+        /** A reader over the unit's .xml, compiled the first time when it came as written. */
+        val asParser: (Resources, Entry) -> Any? = { resources, entry ->
+            val blob = entry.blob!!
+            if (!blob.isXml) throw IllegalStateException("not an XML file")
+            var block = blob.decoded
+            if (block == null) {
+                block = try {
+                    val compiled = if (ResValue.isCompiledXml(blob.bytes)) blob.bytes
+                    else AxmlWriter.compile(String(blob.bytes, Charsets.UTF_8), resources, packageName)
+                    xmlBlock.newInstance(compiled)
+                } catch (e: Throwable) {
+                    Log.e(Shared.TAG, "resources: the .xml given for @${entry.type}/${entry.name} cannot be used", e)
+                    BROKEN
+                }
+                blob.decoded = block
+            }
+            if (block === BROKEN) throw IllegalStateException("broken XML")
+            xmlParser.invoke(block)
+        }
         val asImage: (Resources, Entry) -> Any? = { resources, entry ->
             val blob = entry.blob
-            if (blob == null) ColorDrawable(entry.value as Int) else {
+            if (blob == null) ColorDrawable(entry.value as Int) else if (blob.isXml) {
+                // A drawable is built anew each time: built ones are not to be shared between views.
+                android.graphics.drawable.Drawable.createFromXml(
+                    resources, asParser(resources, entry) as org.xmlpull.v1.XmlPullParser, null
+                )
+            } else {
                 val bitmap = blob.decoded as? android.graphics.Bitmap
                     ?: BitmapFactory.decodeByteArray(blob.bytes, 0, blob.bytes.size).also { blob.decoded = it }
                 BitmapDrawable(resources, bitmap!!)
@@ -334,9 +369,10 @@ internal object ResourceHooks {
         hook(res, "openRawResource", arrayOf(int, raw), listOf("raw"), give = asStream)
         hook(res, "openRawResourceFd", arrayOf(int), listOf("raw"), give = asDescriptor)
         // Read whole, these can only be sent to another resource of the same kind.
-        hook(res, "getLayout", arrayOf(int), none, give = null)
-        hook(res, "getXml", arrayOf(int), none, give = null)
-        hook(res, "getAnimation", arrayOf(int), none, give = null)
+        // Or, with a .xml chosen for the unit, read from that file.
+        hook(res, "getLayout", arrayOf(int), listOf("layout", "menu"), give = asParser)
+        hook(res, "getXml", arrayOf(int), ResValue.XML_FILES + image, give = asParser)
+        hook(res, "getAnimation", arrayOf(int), listOf("anim", "animator"), give = asParser)
         hook(res, "obtainTypedArray", arrayOf(int), none, give = null)
         hook(theme, "applyStyle", arrayOf(int, bool), none, give = null)
         hook(theme, "obtainStyledAttributes", arrayOf(int, IntArray::class.java), none, give = null)

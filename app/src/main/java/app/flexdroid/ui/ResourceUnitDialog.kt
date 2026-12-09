@@ -35,9 +35,21 @@ object ResourceUnitDialog {
     fun edit(activity: ComponentActivity, patchId: String, unit: PatchUnit, done: () -> Unit) =
         ask(activity, patchId, unit, done)
 
+    /** What is wrong with a written .xml for the app [packageName], or null when it compiles. */
+    private fun xmlProblem(activity: ComponentActivity, packageName: String, bytes: ByteArray): String? = try {
+        val resources = activity.packageManager.getResourcesForApplication(packageName)
+        app.flexdroid.hook.AxmlWriter.compile(String(bytes, Charsets.UTF_8), resources, packageName)
+        null
+    } catch (e: app.flexdroid.hook.AxmlWriter.Failure) {
+        activity.getString(R.string.res_xml_unknown, e.message)
+    } catch (e: Throwable) {
+        e.message ?: e.javaClass.simpleName
+    }
+
     private fun ask(activity: ComponentActivity, patchId: String, unit: PatchUnit, done: () -> Unit) {
         val type = unit.resourceType
-        val takesFile = type in ResValue.FILES
+        val takesFile = type in ResValue.FILES || type in ResValue.XML_FILES
+        val targetPackage = PatchStore.get(patchId)?.packageName.orEmpty()
         val before = unit.returnOverride.value
         // A file is kept apart from the text field: it is far too long to show.
         var file: String? = before.takeIf { it.startsWith(ResValue.FILE_PREFIX) }
@@ -96,6 +108,13 @@ object ResourceUnitDialog {
                 bytes.size > ResValue.MAX_FILE_BYTES -> Toast.makeText(
                     activity, activity.getString(R.string.res_file_too_big, ResValue.MAX_FILE_BYTES / 1024), Toast.LENGTH_LONG
                 ).show()
+                type in ResValue.XML_FILES && !ResValue.isXml(bytes) ->
+                    Toast.makeText(activity, R.string.res_xml_needed, Toast.LENGTH_LONG).show()
+                // A written .xml is tried against the app's own resources now, so a mistake shows here and not in the app.
+                type != "raw" && type != "font" && ResValue.isXml(bytes) && !ResValue.isCompiledXml(bytes) &&
+                    xmlProblem(activity, targetPackage, bytes) != null -> Toast.makeText(
+                    activity, activity.getString(R.string.res_xml_bad, xmlProblem(activity, targetPackage, bytes)), Toast.LENGTH_LONG
+                ).show()
                 else -> {
                     file = ResValue.FILE_PREFIX + java.util.Base64.getEncoder().encodeToString(bytes)
                     input.setText("")
@@ -107,7 +126,7 @@ object ResourceUnitDialog {
         dialog.setOnShowListener {
             // Set here so that a wrong value, or choosing a file, does not close the dialog.
             dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL)?.setOnClickListener {
-                picker?.launch(if (type == "drawable" || type == "mipmap") "image/*" else "*/*")
+                picker?.launch("*/*")
             }
             dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val typed = input.text.toString()

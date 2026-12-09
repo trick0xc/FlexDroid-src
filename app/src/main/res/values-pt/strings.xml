@@ -454,7 +454,7 @@
     <string name="res_hint_integer">Um número inteiro</string>
     <string name="res_hint_color">#RRGGBB ou #AARRGGBB</string>
     <string name="res_hint_dimen">16dp, 14sp, 10px…</string>
-    <string name="res_hint_image" formatted="false">Uma cor (#RRGGBB) ou escolha um arquivo</string>
+    <string name="res_hint_image" formatted="false">Uma cor (#RRGGBB), ou escolha um arquivo: imagem ou .xml</string>
     <string name="res_hint_array" formatted="false">Um item por linha</string>
     <string name="res_hint_plurals" formatted="false">Um texto para qualquer quantidade (%d é o número)</string>
     <string name="image_resources_hint">Textos, cores, tamanhos, imagens, fontes, layouts…</string>
@@ -569,4 +569,7 @@
     <string name="log_copy">Copiar</string>
     <string name="log_copied">Log copiado.</string>
     <string name="log_nothing">O log está vazio.</string>
+    <string name="res_xml_needed">Este recurso aceita um arquivo .xml.</string>
+    <string name="res_xml_bad">Este .xml não pode ser usado: %1$s</string>
+    <string name="res_xml_unknown">o app não tem %1$s</string>
 </resources>

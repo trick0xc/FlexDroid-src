@@ -454,7 +454,7 @@
     <string name="res_hint_integer">A whole number</string>
     <string name="res_hint_color">#RRGGBB or #AARRGGBB</string>
     <string name="res_hint_dimen">16dp, 14sp, 10px…</string>
-    <string name="res_hint_image" formatted="false">A colour (#RRGGBB) or choose a file</string>
+    <string name="res_hint_image" formatted="false">A colour (#RRGGBB), or choose a file: a picture or an .xml</string>
     <string name="res_hint_array" formatted="false">One item per line</string>
     <string name="res_hint_plurals" formatted="false">One text for every amount (%d is the number)</string>
     <string name="image_resources_hint">Texts, colours, sizes, pictures, fonts, layouts…</string>
@@ -569,4 +569,7 @@
     <string name="log_copy">Copy</string>
     <string name="log_copied">Log copied.</string>
     <string name="log_nothing">The log is empty.</string>
+    <string name="res_xml_needed">This resource takes an .xml file.</string>
+    <string name="res_xml_bad">This .xml cannot be used: %1$s</string>
+    <string name="res_xml_unknown">the app has no %1$s</string>
 </resources>

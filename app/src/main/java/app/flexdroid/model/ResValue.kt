@@ -8,8 +8,21 @@ object ResValue {
     /** The kinds that are a file inside the app: they take another file, or another resource. */
     val FILES = listOf("drawable", "mipmap", "raw", "font")
 
-    /** The kinds that can only be pointed at another resource of the same kind (`@layout/other`). */
-    val LINKS = listOf("layout", "menu", "anim", "animator", "xml", "style")
+    /** The kinds that are always an XML file: they take another .xml, or another resource of the same kind. */
+    val XML_FILES = listOf("layout", "menu", "anim", "animator", "xml")
+
+    /** The kinds that can only be pointed at another resource of the same kind (`@style/other`). */
+    val LINKS = XML_FILES + "style"
+
+    /** Whether [bytes] are an XML file: as written, or as it is kept compiled inside an APK. */
+    fun isXml(bytes: ByteArray): Boolean = isCompiledXml(bytes) || run {
+        var at = if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) 3 else 0
+        while (at < bytes.size && bytes[at].toInt().toChar().isWhitespace()) at++
+        at < bytes.size && bytes[at] == '<'.code.toByte()
+    }
+
+    fun isCompiledXml(bytes: ByteArray): Boolean =
+        bytes.size > 8 && bytes[0].toInt() == 3 && bytes[1].toInt() == 0 && bytes[2].toInt() == 8 && bytes[3].toInt() == 0
 
     val TYPES = PLAIN + FILES + LINKS
 
@@ -30,6 +43,8 @@ object ResValue {
 
     /** A file that takes the place of the resource. */
     class Blob(val bytes: ByteArray) {
+        val isXml: Boolean by lazy { isXml(bytes) }
+
         /** What was made of the bytes (a picture, a font), kept for the next reads. */
         @Volatile var decoded: Any? = null
     }
@@ -53,9 +68,9 @@ object ResValue {
             if (type in LINKS || type in FILES) return null
         }
         if (text.startsWith(FILE_PREFIX)) {
-            if (type !in FILES) return if (type == "string" || type == "plurals") typed else null
+            if (type !in FILES && type !in XML_FILES) return if (type == "string" || type == "plurals") typed else null
             val bytes = runCatching { java.util.Base64.getDecoder().decode(text.removePrefix(FILE_PREFIX)) }.getOrNull()
-            return bytes?.takeIf { it.isNotEmpty() && it.size <= MAX_FILE_BYTES }?.let { Blob(it) }
+            return bytes?.takeIf { it.isNotEmpty() && it.size <= MAX_FILE_BYTES && (type !in XML_FILES || isXml(it)) }?.let { Blob(it) }
         }
         return when (type) {
             "string", "plurals" -> typed
