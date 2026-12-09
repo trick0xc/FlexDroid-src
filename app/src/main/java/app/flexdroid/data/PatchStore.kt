@@ -73,12 +73,29 @@ object PatchStore {
         push()
     }
 
+    /** How many parts the last sending had, to empty the ones a shorter sending leaves over. */
+    private var partsSent = 0
+
     @Synchronized
     private fun push() {
         if (!serviceAvailable) return
         runCatching {
-            appContext.preferences(Shared.PREFS_NAME).edit()
-                .putString(Shared.KEY_PATCHES, Patch.listToJson(patches))
+            // Only what an app acts on is sent: what is switched off and what only this app uses stays here.
+            val json = Patch.listToJson(
+                patches.filter { it.enabled }.map { patch ->
+                    patch.copy(units = patch.units.filter { it.enabled && it.hasEffect }.map { it.copy(hints = emptyList()) })
+                }
+            )
+            val parts = json.chunked(Shared.PART_CHARS)
+            val prefs = appContext.preferences(Shared.PREFS_NAME)
+            // One part per sending, so none is too big to go through; the note that tells them apart goes last.
+            parts.forEachIndexed { index, part -> prefs.edit().putString(Shared.KEY_PART + index, part).apply() }
+            for (index in parts.size until maxOf(partsSent, parts.size)) prefs.edit().putString(Shared.KEY_PART + index, "").apply()
+            partsSent = parts.size
+            prefs.edit()
+                .putString(Shared.KEY_META, System.nanoTime().toString() + "|" + parts.size + "|" + json.length)
+                // Versions before the parts read this one; left empty, it cannot hold them to an old state.
+                .putString(Shared.KEY_PATCHES, "")
                 .apply()
         }.onFailure { Log.e(Shared.TAG, "Could not send patches to the framework", it) }
     }

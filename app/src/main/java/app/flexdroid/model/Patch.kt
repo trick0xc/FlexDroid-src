@@ -269,6 +269,15 @@ data class Patch(
 object Shared {
     const val PREFS_NAME = "flexdroid_patches"
     const val KEY_PATCHES = "patches"
+
+    /**
+     * The patches go to the framework cut in parts, because it takes no more than about a
+     * megabyte at a time and a patch may carry files. KEY_META says how to put them together:
+     * `stamp|number of parts|length of the whole`. It is written last.
+     */
+    const val KEY_META = "patches_meta"
+    const val KEY_PART = "patches_part_"
+    const val PART_CHARS = 100_000
     const val TAG = "FlexDroid"
 
     /** FlexDroid's own package: patches for it are never applied nor listed. */

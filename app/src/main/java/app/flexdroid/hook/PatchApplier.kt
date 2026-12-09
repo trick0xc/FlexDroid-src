@@ -32,6 +32,7 @@ object PatchApplier {
 
         /** The text the patches were last read from, so the same text is not parsed again. */
         var lastJson: String? = null
+        var lastMeta: String? = null
         var lastRead: List<Patch> = emptyList()
 
         /** One per installed hook; calling it takes the hook out again. */
@@ -80,9 +81,23 @@ object PatchApplier {
 
     /** The enabled patches of the session's package, or null when they cannot be read. */
     private fun read(session: Session): List<Patch>? = runCatching {
-        val remote = runCatching {
-            session.param.preferences(Shared.PREFS_NAME).getString(Shared.KEY_PATCHES, "")
-        }.getOrNull()
+        val prefs = runCatching { session.param.preferences(Shared.PREFS_NAME) }.getOrNull()
+        val meta = runCatching { prefs?.getString(Shared.KEY_META, "") }.getOrNull().orEmpty()
+        if (meta.isNotEmpty()) {
+            // Nothing was sent since the last look: nothing to put together or to read again.
+            if (meta == session.lastMeta) return@runCatching session.lastRead
+            val told = meta.split('|')
+            val count = told.getOrNull(1)?.toIntOrNull() ?: 0
+            val length = told.getOrNull(2)?.toIntOrNull() ?: -1
+            val whole = StringBuilder(maxOf(length, 0))
+            for (index in 0 until count) whole.append(prefs!!.getString(Shared.KEY_PART + index, ""))
+            // Caught in the middle of a sending: what is installed stays until the next look.
+            if (whole.length != length) return@runCatching null
+            session.lastRead = Patch.listFromJson(whole.toString()).filter { it.enabled && it.packageName == session.packageName }
+            session.lastMeta = meta
+            return@runCatching session.lastRead
+        }
+        val remote = runCatching { prefs?.getString(Shared.KEY_PATCHES, "") }.getOrNull()
         // An app repackaged to run without root has no framework to bring the patches: ask FlexDroid.
         val json = if (remote.isNullOrBlank()) fromApp() ?: remote.orEmpty() else remote
         if (json != session.lastJson) {
